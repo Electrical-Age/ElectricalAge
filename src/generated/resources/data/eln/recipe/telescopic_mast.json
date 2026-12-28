@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "eln:chassis_frame",
+    "P": "minecraft:piston",
+    "m": "eln:advanced_electrical_motor",
+    "p": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    "pmp",
+    " F ",
+    " P "
+  ],
+  "result": {
+    "id": "eln:telescopic_mast"
+  }
+}

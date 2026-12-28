@@ -2689,6 +2689,35 @@ public final class ElnRecipes extends ElnRecipesBase {
             'p', "plateIron",
             'C', findItemStack("Advanced Chip"),
             'b', stack(Items.STONE_BUTTON));
+        // what bolts onto a robot
+        addRecipe(stack(mods.eln.robotics.Robotics.CHASSIS_FRAME.get(), 2),
+            "bpb",
+            "p p",
+            "bpb",
+            'b', stack(Items.IRON_BARS),
+            'p', "plateIron");
+        addRecipe(stack(mods.eln.robotics.Robotics.CRATE_BAY.get()),
+            " p ",
+            "cFc",
+            " p ",
+            'c', stack(Items.CHEST),
+            'F', stack(mods.eln.robotics.Robotics.CHASSIS_FRAME.get()),
+            'p', "plateIron");
+        addRecipe(stack(mods.eln.robotics.Robotics.TELESCOPIC_MAST.get()),
+            "pmp",
+            " F ",
+            " P ",
+            'm', findItemStack("Advanced Electrical Motor"),
+            'F', stack(mods.eln.robotics.Robotics.CHASSIS_FRAME.get()),
+            'P', stack(Items.PISTON),
+            'p', "plateIron");
+        addRecipe(stack(mods.eln.robotics.Robotics.ROBOT_SAW.get()),
+            " d ",
+            "dmd",
+            " F ",
+            'm', findItemStack("Advanced Electrical Motor"),
+            'F', stack(mods.eln.robotics.Robotics.CHASSIS_FRAME.get()),
+            'd', stack(Items.DIAMOND));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.RAM_CHIP.get(), 1),
             dictCheapChip, dictCheapChip, dictCheapChip, findItemStack("Silicon Ingot"), stack(Items.GOLD_NUGGET));
         addShapelessRecipe(stack(mods.eln.robotics.Robotics.JANET_ROM.get(), 1),

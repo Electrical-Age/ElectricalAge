@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "b": "minecraft:iron_bars",
+    "p": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    "bpb",
+    "p p",
+    "bpb"
+  ],
+  "result": {
+    "count": 2,
+    "id": "eln:chassis_frame"
+  }
+}

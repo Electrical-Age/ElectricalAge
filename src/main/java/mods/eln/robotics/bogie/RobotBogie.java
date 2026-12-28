@@ -6,7 +6,13 @@ import mods.eln.i18n.I18N;
 import mods.eln.misc.Utils;
 import mods.eln.robotics.Robotics;
 import mods.eln.robotics.bogie.Protocol.Result;
-import mods.eln.robotics.motion.Drive;
+import mods.eln.robotics.module.ModuleType;
+import mods.eln.robotics.module.RobotModule;
+import mods.eln.robotics.module.RobotModuleItem;
+import mods.eln.robotics.module.RobotModules;
+import mods.eln.robotics.module.RobotModulesPayload;
+import mods.eln.robotics.module.RobotPart;
+import mods.eln.robotics.mixin.ServerLevelParts;
 import mods.eln.robotics.motion.Footprint;
 import mods.eln.robotics.motion.MotionFollower;
 import mods.eln.robotics.motion.Pose;
@@ -15,8 +21,11 @@ import mods.eln.robotics.rail.RailGraph;
 import mods.eln.robotics.rail.RailGraphData;
 import mods.eln.robotics.rail.RailNet;
 import mods.eln.robotics.rail.RobotRailBlock;
+import mods.eln.server.PlayerKeys;
+import mods.eln.node.BuildRights;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -26,7 +35,11 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -34,18 +47,23 @@ import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.PositionPath;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiPredicate;
@@ -58,6 +76,9 @@ import java.util.function.Consumer;
  * <p>
  * Out of a loaded chunk, or where nothing ticks, it stands still in time: it keeps its places (RailGraphData) and leaves
  * the bus. Only a player can break it.
+ * <p>
+ * Its modules (RobotModules) are parts of it: one RobotPart each, in the level's own table of parts for as long as it is
+ * bolted on, so that it can be clicked and nothing is built where it is. Clients are told of them, and of the parts' ids.
  */
 public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDriver.Ground {
     /** Its core's size (m), about the middle of its rail's block. */
@@ -69,11 +90,16 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Its state (Protocol.State's ordinal), for its lamp. */
     private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(RobotBogie.class, EntityDataSerializers.INT);
+    /** From how far off a crate of its stays open (blocks). */
+    private static final double REACH = 8;
     /** How far off it is still drawn (blocks): vanilla would stop at 58 for one its size. */
     private static final double SEEN = 256;
 
     private RobotDriver driver = RobotDriver.at(BlockPos.ZERO, Direction.NORTH);
     public final RobotCommands commands = new RobotCommands(this);
+    /** What is bolted onto it. Change them only through attach, takeOff and follow. */
+    public RobotModules modules = new RobotModules();
+    private RobotPart[] parts = {};
     private long clock;
     private long lastGameTime = Long.MIN_VALUE;
     /** After so many ticks without one of its own, what came on the bus meanwhile is old (in slowed time a few are normal). */
@@ -84,6 +110,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private static final float FIST = 2.5f;
     /** Client: its motion as the server tells it. */
     private @Nullable MotionFollower shown;
+    /** ... and how far its mast was out a tick ago. */
+    private double mastWas;
 
     public RobotBogie(EntityType<? extends RobotBogie> type, Level level) {
         super(type, level);
@@ -133,6 +161,126 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     private void place(Pose p) {
         setPos(p.x(), p.y() - SIZE / 2, p.z());
         setYRot(p.yaw());
+        if (parts.length == 0) return;
+        double mast = mast();
+        for (RobotPart q : parts) q.place(p, mast);
+    }
+
+    /** How far its mast is out, blocks. */
+    public double mast() {
+        return shown != null ? shown.mast() : driver.motion().mast(clock);
+    }
+
+    /** ... as drawn, this far through a tick. */
+    public double mast(float partial) {
+        return mastWas + (mast() - mastWas) * partial;
+    }
+
+    // ---- its modules
+
+    @Override
+    public boolean isMultipartEntity() {
+        return parts.length > 0;
+    }
+
+    /** One for each module. */
+    @Override
+    public PartEntity<?>[] getParts() {
+        return parts;
+    }
+
+    /** Its modules are others now: so are its parts, here and in the level (which asks for them itself only as it adds or drops the robot). */
+    private void setParts() {
+        RobotPart[] was = parts;
+        parts = modules.all().stream().map(m -> Arrays.stream(was).filter(q -> q.module == m).findFirst().orElseGet(() -> {
+            if (m.crate() != null) m.crate().near = p -> !isRemoved() && modules.get(m.at) == m && p.distanceToSqr(position()) < REACH * REACH;
+            return new RobotPart(this, m);
+        })).toArray(RobotPart[]::new);
+        if (!isAddedToLevel()) return;
+        if (level() instanceof ServerLevel l) {
+            var all = ((ServerLevelParts) l).eln$parts();
+            for (RobotPart q : was) all.remove(q.getId());
+            for (RobotPart q : parts) all.put(q.getId(), q);
+        } else {
+            @SuppressWarnings("unchecked") var all = (Collection<PartEntity<?>>) level().dragonParts();
+            all.removeAll(List.of(was));
+            all.addAll(List.of(parts));
+        }
+    }
+
+    private RobotModulesPayload modulesPayload() {
+        return new RobotModulesPayload(getId(), Arrays.stream(parts).map(q -> new RobotModulesPayload.Entry(q.module.at, q.module.type, q.module.facing(), q.getId())).toList());
+    }
+
+    /** Server: they changed: parts, and word to the clients. */
+    private void changedModules() {
+        setParts();
+        place(driver.motion().pose(clock));
+        PacketDistributor.sendToPlayersTrackingEntity(this, modulesPayload());
+    }
+
+    /** Client: its modules as the server tells them. */
+    public void follow(RobotModulesPayload p) {
+        modules = RobotModulesPayload.modules(p);
+        setParts();
+        for (int i = 0; i < parts.length; i++) parts[i].setId(p.modules().get(i).partId());
+        if (shown != null) place(shown.pose());
+    }
+
+    /** Bolt this onto that side (in the world) of the module at `on` (the core: 0). Null: done; else why not. */
+    public @Nullable String attach(@Nullable ServerPlayer by, ItemStack held, ModuleType type, Vec3i on, Direction side) {
+        if (!driver.idle()) return I18N.tr("Not while the robot is moving");
+        int mast = driver.motion().mast();
+        RobotModules.Refusal no = modules.refuses(type, on, RobotModules.toRobot(side, facing()));
+        if (no != null) return RobotText.of(no);
+        RobotModule m = modules.put(type, on, RobotModules.toRobot(side, facing()));
+        var cells = footprint(mast).at(rail(), facing());
+        Result r = clear(cells);
+        if (r == Result.OK && !claim(cells)) r = Result.BLOCKED;
+        // (its own cell: with the mast out, the one on its end is further on)
+        Vec3i at = m == modules.tip() ? m.at.relative(modules.mast().facing(), mast) : m.at;
+        BlockPos cell = rail().offset(Footprint.turned(at, facing()));
+        boolean may = r == Result.OK && (by == null || BuildRights.ask(by, server(), cell, mods.eln.misc.Direction.fromEnumFacing(side).getInverse(), held));
+        if (!may) {
+            modules.take(m);
+            claim(footprint(mast).at(rail(), facing()));
+            return RobotText.of(r);   // (none: whoever holds that place has said so)
+        }
+        changedModules();
+        return null;
+    }
+
+    /** Take this off; it and what it holds fall there. Null: done; else why not. */
+    public @Nullable String takeOff(RobotModule m) {
+        if (!driver.idle()) return I18N.tr("Not while the robot is moving");
+        RobotModules.Refusal no = modules.keeps(m);
+        if (no != null) return RobotText.of(no);
+        if (m.type == ModuleType.MAST && driver.motion().mast() > 0) return I18N.tr("Retract the mast first");
+        Vec3 at = Arrays.stream(parts).filter(q -> q.module == m).findFirst().map(Entity::position).orElse(position());
+        modules.take(m);
+        claim(footprint(driver.motion().mast()).at(rail(), facing()));
+        drop(m, at, true);
+        changedModules();
+        return null;
+    }
+
+    private void drop(RobotModule m, Vec3 at, boolean itself) {
+        if (itself) Containers.dropItemStack(level(), at.x, at.y, at.z, new ItemStack(m.type.item()));
+        if (m.crate() != null) for (ItemStack s : m.crate().removeAllItems()) Containers.dropItemStack(level(), at.x, at.y, at.z, s);
+    }
+
+    /** Gone for good: what its crates hold falls, as a chest's does. */
+    @Override
+    public void remove(RemovalReason reason) {
+        if (reason.shouldDestroy() && !isRemoved() && level() instanceof ServerLevel) for (RobotPart q : parts) drop(q.module, q.position(), false);
+        super.remove(reason);
+    }
+
+    /** Broken: its modules fall too. */
+    @Override
+    protected void destroy(ServerLevel level, DamageSource source) {
+        if (level.getGameRules().get(GameRules.ENTITY_DROPS)) for (RobotPart q : parts) drop(q.module, q.position(), true);
+        super.destroy(level, source);
     }
 
     // ---- what it is on
@@ -158,22 +306,23 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     @Override
     public Footprint footprint(int mast) {
-        return Footprint.CORE;
+        return modules.footprint(mast);
     }
 
     @Override
     public Result mast(BlockPos at, Direction facing, int from, int to) {
-        return Result.INVALID;
+        if (modules.mast() == null || to < 0 || to > RobotModules.MAST_REACH) return Result.INVALID;
+        return to < from ? Result.OK : clear(footprint(to).at(at, facing));
     }
 
     @Override
     public double mastForce(boolean out) {
-        return 0;
+        return modules.mastForce(out);
     }
 
     @Override
     public double massKg() {
-        return CORE_KG;
+        return CORE_KG + modules.massKg();
     }
 
     @Override
@@ -233,6 +382,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         if (getDamage() > 0) setDamage(getDamage() - 1);
         if (level() instanceof ServerLevel l) serverTick(l);
         else if (shown != null) {
+            mastWas = shown.mast();
             shown.tick();
             place(shown.pose());   // (drawn between here and where the last tick had it, as any entity)
         }
@@ -261,6 +411,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
             return;
         }
         shown = new MotionFollower(p.motion(), p.now());
+        mastWas = shown.mast();
         place(shown.pose());
         setOldPosAndRot();
     }
@@ -269,6 +420,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     public void sendPairingData(ServerPlayer player, Consumer<CustomPacketPayload> bundle) {
         super.sendPairingData(player, bundle);
         bundle.accept(RobotMotionPayload.of(getId(), driver.motion(), clock));
+        if (parts.length > 0) bundle.accept(modulesPayload());
     }
 
     /** Position packets do nothing: its motion places it. */
@@ -306,6 +458,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         out.putLong("clock", clock);
         out.storeNullable("owner", UUIDUtil.CODEC, owner);
         commands.save(out.child("commands"));
+        modules.save(out.childrenList("modules"));
     }
 
     @Override
@@ -314,6 +467,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         in.read("driver", RobotDriver.CODEC).ifPresentOrElse(d -> driver = d, () -> driver = RobotDriver.at(blockPosition(), getDirection()));   // (summoned)
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
         commands.load(in.childOrEmpty("commands"));
+        modules.load(in.childrenListOrEmpty("modules"));
+        setParts();
         place(driver.motion().pose(clock));
         setOldPosAndRot();
     }
@@ -325,17 +480,47 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         return distance < SEEN * SEEN;
     }
 
-    /** Used: its screen; sneak-used with a pendant: that one is its own now. */
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 at) {
+        return use(player, hand, null, RobotPart.side(at.x, at.y - SIZE / 2, at.z));
+    }
+
+    /**
+     * Used, on its core (null) or a part of it, on that side (in the world): its screen, or what a crate holds; sneak-used
+     * with a pendant: that one is its own now. A module in hand goes on there; a wrench turns the one there, sneaking takes it off.
+     */
+    public InteractionResult use(Player player, InteractionHand hand, @Nullable RobotPart on, Direction side) {
         ItemStack held = player.getItemInHand(hand);
+        if (held.getItem() instanceof RobotModuleItem item) {
+            if (player instanceof ServerPlayer p) {
+                String no = attach(p, held, item.type, on == null ? Vec3i.ZERO : on.module.at, side);
+                if (no == null) {
+                    held.consume(1, p);
+                    level().playSound(null, blockPosition(), SoundEvents.METAL_PLACE, SoundSource.NEUTRAL, 1, 1);
+                } else if (!no.isEmpty()) p.sendOverlayMessage(Component.literal(no));
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if (on != null && PlayerKeys.usingWrench(player)) {
+            if (player instanceof ServerPlayer p) {
+                String no = null;
+                if (player.isSecondaryUseActive()) no = takeOff(on.module);
+                else if (modules.turn(on.module)) changedModules();
+                else no = I18N.tr("Sneak to remove");
+                if (no != null) p.sendOverlayMessage(Component.literal(no));
+                else level().playSound(null, blockPosition(), SoundEvents.METAL_PLACE, SoundSource.NEUTRAL, 1, 1);
+            }
+            return InteractionResult.SUCCESS;
+        }
         boolean pendant = held.getItem() instanceof RobotPendantItem;
-        if (player.isSecondaryUseActive() && !pendant) return super.interact(player, hand, at);
+        if (player.isSecondaryUseActive() && !pendant) return InteractionResult.PASS;
         if (player instanceof ServerPlayer p) {
             if (player.isSecondaryUseActive()) {
                 RobotPendantItem.bind(held, this);
                 p.sendOverlayMessage(Component.literal(I18N.tr("Bound to %1$", getDisplayName().getString())));
-            } else RobotMenu.open(p, this, false);
+            } else if (on != null && on.module.crate() != null && !pendant)
+                p.openMenu(new SimpleMenuProvider((id, inv, q) -> ChestMenu.threeRows(id, inv, on.module.crate()), new ItemStack(on.module.type.item()).getHoverName()));
+            else RobotMenu.open(p, this, false);
         }
         return InteractionResult.SUCCESS;
     }
@@ -347,7 +532,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         l.headline(I18N.tr("Supply"), Utils.plotPercent(supply(rail())));
         int a = commands.port.address();
         return l.headline(I18N.tr("Address"), a == 0 ? I18N.tr("None") : String.valueOf(a)).detail(I18N.tr("Position"), rail().toShortString())
-            .detail(I18N.tr("Facing"), facing().getSerializedName());
+            .detail(I18N.tr("Facing"), facing().getSerializedName()).detail(I18N.tr("Mass"), Math.round(massKg()) + " kg");
     }
 
     @Override

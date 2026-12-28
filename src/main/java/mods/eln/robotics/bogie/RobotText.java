@@ -1,5 +1,6 @@
 package mods.eln.robotics.bogie;
 
+import mods.eln.robotics.module.RobotModules;
 import mods.eln.robotics.motion.Drive;
 import mods.eln.robotics.bogie.Protocol.Result;
 import mods.eln.robotics.bogie.Protocol.State;
@@ -25,6 +26,20 @@ public final class RobotText {
     /** A robot's fault, with its rails' supply: once the power is back, that its order went with it. */
     public static String fault(Result r, double supply) {
         return r == Result.LOW_POWER && supply >= Drive.RESUME_SHARE ? tr("Lost power: send it again") : of(r);
+    }
+
+    /** Why a module can't go there, or come off. */
+    public static String of(RobotModules.Refusal r) {
+        return switch (r) {
+            case FULL -> tr("No room for more modules (%1$ at most)", RobotModules.MAX);
+            case TOO_FAR -> tr("Too far from the robot's body");
+            case TAKEN -> tr("No space there");
+            case ONE_MAST -> tr("Only one mast per robot");
+            case MAST_WAY -> tr("In the way of the mast");
+            case SAW_WAY -> tr("In front of a saw");
+            case MAST_END -> tr("Nothing attaches to the module on the mast's end");
+            case HOLDS -> tr("Other modules are attached to it");
+        };
     }
 
     public static String of(Result r) {

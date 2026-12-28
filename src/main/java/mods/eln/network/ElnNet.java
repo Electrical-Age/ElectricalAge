@@ -57,6 +57,8 @@ public final class ElnNet {
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))
             .playToClient(mods.eln.robotics.bogie.RobotMotionPayload.TYPE, mods.eln.robotics.bogie.RobotMotionPayload.CODEC,
                 (mods.eln.robotics.bogie.RobotMotionPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.RobotMotionPayload.handle(p, ctx.player().level()))
+            .playToClient(mods.eln.robotics.module.RobotModulesPayload.TYPE, mods.eln.robotics.module.RobotModulesPayload.CODEC,
+                (mods.eln.robotics.module.RobotModulesPayload p, IPayloadContext ctx) -> mods.eln.robotics.module.RobotModulesPayload.handle(p, ctx.player().level()))
             .playToClient(mods.eln.robotics.bogie.RobotStatusPayload.TYPE, mods.eln.robotics.bogie.RobotStatusPayload.CODEC,
                 (mods.eln.robotics.bogie.RobotStatusPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.RobotStatusPayload.handle(p, ctx.player()))
             .playBidirectional(mods.eln.robotics.bogie.StationPayload.TYPE, mods.eln.robotics.bogie.StationPayload.CODEC,

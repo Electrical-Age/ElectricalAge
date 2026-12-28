@@ -1,4 +1,4 @@
-// 26.3	2026-12-27T19:29:06.92463723	eln-global/EA models
+// 26.3	2026-12-28T14:39:51.013297358	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -232,6 +232,7 @@ aa2713ce8083d22ca359bafad60c2e226b8497ea assets/eln/items/brick_chimney_section.
 84b7fbd7602a9d1af74d956ec2d2dcc516a0c654 assets/eln/items/carbon_black_rubber_compound.json
 a915ec2cfca7a70816ec77e554864bfaf06e22dc assets/eln/items/casing.json
 3923dc921f4278cb2812659902b5100ef7d968f5 assets/eln/items/charcoal_nugget.json
+8884b1e2ec7e12bc92d738356d1e25bad642caff assets/eln/items/chassis_frame.json
 54c73cdeae61d72e7dfca65d5655d763c6a23b82 assets/eln/items/cheap_chip.json
 76b341a7ed092dde68fc920f40b4daf9645cea82 assets/eln/items/cheap_electrical_drill.json
 75599ffe285eb46bc0a5ed45a7da5ed746cc6cac assets/eln/items/cheap_ferromagnetic_core.json
@@ -251,6 +252,7 @@ b01ecca3f3ec4b91a29e92cd48c43a2203625944 assets/eln/items/copper_coil.json
 bfa33d12496a132b673051b4b75a8e6f6c0ade17 assets/eln/items/copper_thermal_cable.json
 ae4529679393fdd0da412ff7ec147a6e1f502f8b assets/eln/items/cost_oriented_battery.json
 8478a4b8c99c153aab0281b7741da35628d6600e assets/eln/items/counterflow_heat_exchanger.json
+6d5023606106432a932fbdd6e9d15fad8aaad9c4 assets/eln/items/crate_bay.json
 510704363c9c2101d95522808883862bd4af1936 assets/eln/items/current_oriented_battery.json
 46774c7c0c9bc757504f13a6afc7cbe45cd1614f assets/eln/items/cyan_brush.json
 b6a86730122c1e3e042892a19167fc2e440ca338 assets/eln/items/d_flip_flop_chip.json
@@ -444,6 +446,7 @@ af05a08ab588d849947d2f0c32b416ed49a5de6f assets/eln/items/rheostat.json
 7c89b3c56454d9f0db341fd494bfc5a203f927df assets/eln/items/robot_bogie.json
 3f5a3a88c0fd761075d835b95f3274d0cad8c5f6 assets/eln/items/robot_pendant.json
 7e85ebe4924eaadb92c45e9c12e60d01dfa98e52 assets/eln/items/robot_rail.json
+ef0a9791b257f8eff7f2192048f00a8ace8bc6b5 assets/eln/items/robot_saw.json
 36f44c0bd96336662be2c046b5d4ffa960e7ea08 assets/eln/items/robust_lamp_socket.json
 bf27dade280a10d80ba2d244cd6621c759d5c30c assets/eln/items/rubber.json
 104ca7767cd81b2f137b12cbbce56b52c2905d35 assets/eln/items/rubber_compound.json
@@ -504,6 +507,7 @@ d370b78bad7bc0c87a99897fec4d296071f4c018 assets/eln/items/steel_chimney_section.
 c8f42f74b6a1f46e80159e6fd2ca36368778bbf7 assets/eln/items/suspended_lamp_socket.json
 0ece019eb573e7823e9291de82823b65de6e9bab assets/eln/items/tachometer.json
 b6fae14a356abf7cfb2ae7b357383d868f0fd0ee assets/eln/items/tank_loading_station.json
+1dcd76eb22893f89a069b323f432059d942cfd82 assets/eln/items/telescopic_mast.json
 1bf70c62c91067ceee759276f1a4bedb9e7e8129 assets/eln/items/temperature_probe.json
 b292e3ad6284dc0949c5f85db800cd543536cb3a assets/eln/items/terrain_bike.json
 502e5782092cd0d55a104d7273809ad50bcd254a assets/eln/items/thermal_insulation.json
@@ -708,6 +712,7 @@ c01d247e009543b7b3371b07e7b8a45e28eea766 assets/eln/models/item/capacity_oriente
 6402fe67cea47eac583cca1cfdf8b7bf9ccbd725 assets/eln/models/item/carbon_black_rubber_compound.json
 ccab4471b309e90a6f273d50e50f9ad1052fb4ff assets/eln/models/item/casing.json
 61fdc35c2155e60b578b6788c4cf9b95d9114fe7 assets/eln/models/item/charcoal_nugget.json
+412f19a4bdbf7f21523deaaeef05e90354910ca2 assets/eln/models/item/chassis_frame.json
 bf73432e1181339472b745af9693c30e46be8c6d assets/eln/models/item/cheap_chip.json
 826d5304e14e80c2632d1bb8f9b89c816d1450fe assets/eln/models/item/cheap_electrical_drill.json
 232731e48152ff4ac53adf38b3996ec6cf194cae assets/eln/models/item/cheap_ferromagnetic_core.json
@@ -729,6 +734,7 @@ b358e230dd062a8df2c2e2f608f1fe8f16e7cfa5 assets/eln/models/item/copper_dust.json
 ab5f489ce7ccc43e91645bb66ee6ee1cab07742b assets/eln/models/item/cost_oriented_battery.json
 b2a10d604e646d4b250b589bc69d7b136e1e73a2 assets/eln/models/item/cost_oriented_battery_3d.json
 8e206260d9da65beedd27820e0ac9eaf460a4438 assets/eln/models/item/counterflow_heat_exchanger.json
+5d61ea5cdc3345a685c4407e317b36d2dda6985a assets/eln/models/item/crate_bay.json
 2d55f400a53da004175402102047ed397eebe632 assets/eln/models/item/current_oriented_battery.json
 d21f22ce19eafce8807be27945e6df9d787ba164 assets/eln/models/item/current_oriented_battery_3d.json
 2f3c76e5e017396bfe8efe4edd6a5a2bdf7893a8 assets/eln/models/item/cyan_brush.json
@@ -994,6 +1000,7 @@ b0100b52061090269ab1d500aba102ea33c25f58 assets/eln/models/item/removed_from_mod
 ee5a942709ba000c543553db27f4a534b18e7564 assets/eln/models/item/robot_bogie.json
 9071678d0543588bfe19cfcd7540333455bb0ee4 assets/eln/models/item/robot_pendant.json
 2a42db9146ada2fa7403fd75d992838055bb6ea7 assets/eln/models/item/robot_rail.json
+6f9733b4c8c3beaca8e9bc534b5837e151f3d486 assets/eln/models/item/robot_saw.json
 d3ee8ce838735cce8057c966ce31d8edc1eb95e6 assets/eln/models/item/robust_lamp_socket.json
 18bf4b2ab09204b4d351987163694986fef8f038 assets/eln/models/item/robust_lamp_socket_3d.json
 2b90e6aae3c65e153da2278afdff289848686ab3 assets/eln/models/item/rubber.json
@@ -1083,6 +1090,7 @@ d09d66966d38c7d8b9aba52800800cb443f20692 assets/eln/models/item/suspended_lamp_s
 335903a70d1b489f7a84b769812d7bbaca4f6761 assets/eln/models/item/tachometer.json
 22abfcf9f8400170ba63e5adc5d25208730066be assets/eln/models/item/tachometer_3d.json
 d15b6d8068b73c686f4741b62cfbacee54f5f3d0 assets/eln/models/item/tank_loading_station.json
+28ab32ad3d6111b20b196531f3a72ddd4c5df929 assets/eln/models/item/telescopic_mast.json
 96b2f9c7c5944bbae61b7464eaa0be666cbcd126 assets/eln/models/item/temperature_probe.json
 16651a5d4d24d00cff8f9af2775aa5439683b63e assets/eln/models/item/terrain_bike.json
 9f9a1bd7c1c2283619e182ca539bd3cacf4f5de1 assets/eln/models/item/thermal_insulation.json

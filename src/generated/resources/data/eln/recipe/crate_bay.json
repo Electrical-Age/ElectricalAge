@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "eln:chassis_frame",
+    "c": "minecraft:chest",
+    "p": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    " p ",
+    "cFc",
+    " p "
+  ],
+  "result": {
+    "id": "eln:crate_bay"
+  }
+}

@@ -1,4 +1,4 @@
-"""Family: robotics v2 - the Robot Rail and its Rail Feeder, the robot and its pendant (cadmodels RobotParts).
+"""Family: robotics v2 - the Robot Rail and its Rail Feeder, the robot, its pendant and its modules (cadmodels RobotParts, RobotModules).
 
 Shared look: bolted steel track (STEEL bars on IRON sleepers) with a copper conductor and the field bus's violet
 strip between the bars; the feeder is a cabinet with the 400 V tier's band, on the end of such a track."""
@@ -89,4 +89,70 @@ def robot_pendant():
     cv.set(6, 11, STEEL[1])
     cv.rect(9, 10, 2, 2, STOP[1]); cv.set(9, 10, STOP[2])   # stop
     cv.hline(5, 10, 14, VIOLET[1])                       # the bus's strip
+    return cv
+
+
+WOOD = (h('#4a3018'), h('#6e4a26'), h('#8f6436'), h('#b0824a'))
+
+
+def _cage(cv):
+    """A module's edges: a square of steel bars, 13 wide, with bolted corners."""
+    for y in (1, 13):
+        cv.hline(1, 14, y, STEEL[4]); cv.hline(1, 14, y + 1, STEEL[1])
+    for x in (1, 13):
+        cv.vline(x, 1, 14, STEEL[4]); cv.vline(x + 1, 1, 14, STEEL[1])
+    for x in (1, 13):
+        for y in (1, 13):
+            cv.rect(x, y, 2, 2, IRON[2]); cv.set(x, y, IRON[4])
+
+
+def chassis_frame():
+    """The empty cube from the front: a cage of bars, its spars crossing in the middle."""
+    cv = Canvas(16)
+    cv.rect(7, 3, 2, 10, IRON[1]); cv.vline(7, 3, 12, IRON[2])
+    cv.rect(3, 7, 10, 2, IRON[1]); cv.hline(3, 12, 7, IRON[2])
+    cv.rect(6, 6, 4, 4, STEEL[1]); cv.rect(6, 6, 3, 3, STEEL[3])
+    _cage(cv)
+    return cv
+
+
+def crate_bay():
+    """The cage with a planked chest in it, a brass latch."""
+    cv = Canvas(16)
+    cv.rect(3, 3, 10, 10, WOOD[2])
+    for y in (3, 8):
+        cv.hline(3, 12, y, WOOD[3])
+    for y in (7, 12):
+        cv.hline(3, 12, y, WOOD[0])
+    cv.vline(8, 4, 6, WOOD[1]); cv.vline(5, 9, 11, WOOD[1]); cv.vline(10, 9, 11, WOOD[1])
+    cv.rect(7, 6, 2, 3, VCOPPER[3]); cv.set(7, 6, VCOPPER[4] if len(VCOPPER) > 4 else VCOPPER[3])
+    _cage(cv)
+    return cv
+
+
+def telescopic_mast():
+    """The winch's case on top, three tubes out of it, each narrower than the last."""
+    cv = Canvas(16)
+    cv.rect(2, 1, 12, 5, STEEL[1]); cv.rect(3, 2, 10, 3, STEEL[3]); cv.hline(3, 12, 2, STEEL[4])
+    cv.rect(6, 3, 4, 2, CAV[1]); cv.hline(6, 9, 3, CAV[2])   # the winch
+    for i, (x, w, y) in enumerate(((5, 6, 6), (6, 4, 9), (7, 2, 12))):
+        cv.rect(x, y, w, 3, STEEL[3 if i % 2 == 0 else 2])
+        cv.vline(x, y, y + 2, STEEL[4]); cv.vline(x + w - 1, y, y + 2, STEEL[1])
+        cv.hline(x - 1, x + w, y + 2, IRON[1])
+    cv.hline(6, 9, 15, IRON[2])
+    return cv
+
+
+def robot_saw():
+    """The saw from above: its case at the bottom, the arm, a toothed disc at the end."""
+    cv = Canvas(16)
+    for y in range(10):                                   # the disc, radius 4.5 about (7.5, 4.5), a tooth on every other rim pixel
+        for x in range(3, 13):
+            d = ((x - 7.5) ** 2 + (y - 4.5) ** 2) ** 0.5
+            if d <= 4.0: cv.set(x, y, STEEL[4] if x + y < 11 else STEEL[3])
+            elif d <= 5.0 and (x + y) % 2: cv.set(x, y, STEEL[1])
+    cv.rect(7, 4, 2, 7, IRON[1]); cv.set(7, 4, IRON[4])   # the arm to its hub
+    cv.rect(3, 10, 10, 6, STEEL[0]); cv.rect(4, 11, 8, 4, TIER['hv'][2])
+    cv.hline(4, 11, 11, TIER['hv'][3])
+    cv.rect(6, 13, 4, 1, CAV[1])
     return cv

@@ -14,6 +14,8 @@ import mods.eln.robotics.computer.ComputerStore;
 import mods.eln.robotics.computer.FloppyItem;
 import mods.eln.robotics.computer.ProgramDiskItem;
 import mods.eln.robotics.computer.hw.ComputerPool;
+import mods.eln.robotics.module.ModuleType;
+import mods.eln.robotics.module.RobotModuleItem;
 import mods.eln.robotics.rail.RailFeederDescriptor;
 import mods.eln.robotics.rail.RailGraphData;
 import mods.eln.robotics.rail.RailNet;
@@ -63,6 +65,11 @@ public final class Robotics implements ElnContent {
             .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Eln.MODID, "robot_bogie"))));
     public static final DeferredItem<RobotBogieItem> ROBOT_BOGIE_ITEM = ITEMS.registerItem("robot_bogie", RobotBogieItem::new);
     public static final DeferredItem<RobotPendantItem> ROBOT_PENDANT = ITEMS.registerItem("robot_pendant", RobotPendantItem::new);
+    /** What bolts onto a robot. */
+    public static final DeferredItem<RobotModuleItem> CHASSIS_FRAME = ITEMS.registerItem("chassis_frame", p -> new RobotModuleItem(ModuleType.FRAME, p));
+    public static final DeferredItem<RobotModuleItem> CRATE_BAY = ITEMS.registerItem("crate_bay", p -> new RobotModuleItem(ModuleType.CRATE, p));
+    public static final DeferredItem<RobotModuleItem> TELESCOPIC_MAST = ITEMS.registerItem("telescopic_mast", p -> new RobotModuleItem(ModuleType.MAST, p));
+    public static final DeferredItem<RobotModuleItem> ROBOT_SAW = ITEMS.registerItem("robot_saw", p -> new RobotModuleItem(ModuleType.SAW, p));
     /** A robot's controls. */
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, Eln.MODID);
     public static final DeferredHolder<MenuType<?>, MenuType<RobotMenu>> ROBOT_MENU = MENUS.register("robot", () -> new MenuType<>(RobotMenu::new, FeatureFlags.DEFAULT_FLAGS));
@@ -101,6 +108,10 @@ public final class Robotics implements ElnContent {
         ElnRegistry.ALL_ITEMS.add(ROBOT_RAIL_ITEM);
         ElnRegistry.ALL_ITEMS.add(ROBOT_BOGIE_ITEM);
         ElnRegistry.ALL_ITEMS.add(ROBOT_PENDANT);
+        ElnRegistry.ALL_ITEMS.add(CHASSIS_FRAME);
+        ElnRegistry.ALL_ITEMS.add(CRATE_BAY);
+        ElnRegistry.ALL_ITEMS.add(TELESCOPIC_MAST);
+        ElnRegistry.ALL_ITEMS.add(ROBOT_SAW);
         ElnRegistry.ALL_ITEMS.add(RAM_CHIP);
         ElnRegistry.ALL_ITEMS.add(JANET_ROM);
         ElnRegistry.ALL_ITEMS.add(BOOT_ROM);

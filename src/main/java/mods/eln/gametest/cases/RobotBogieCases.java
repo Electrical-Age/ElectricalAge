@@ -290,7 +290,7 @@ public final class RobotBogieCases {
                 c.check("part " + n, (d[0] & 0xFF) == 204 && d[1] == 0 && d[2] == n && d.length <= 64, "");
                 b.append(new String(d, 4, d.length - 4, StandardCharsets.US_ASCII));
             }
-            String want = "{:pos [" + r.rail().getX() + " " + r.rail().getY() + " " + r.rail().getZ() + "] :facing :north :state :idle :fault nil :supply 1.00 :modules [] "
+            String want = "{:pos [" + r.rail().getX() + " " + r.rail().getY() + " " + r.rail().getZ() + "] :facing :north :state :idle :fault nil :supply 1.00 :mast nil :modules [] "
                 + ":stations [\"station number 0\" \"station number 1\" \"station number 2\" \"the \\\"end\\\" of the line\"]}";
             c.check("itself, in " + n + " parts", b.toString().equals(want) && n == (want.length() + Protocol.PART - 1) / Protocol.PART, b + "");
             BusNet.detach(List.of(pc));

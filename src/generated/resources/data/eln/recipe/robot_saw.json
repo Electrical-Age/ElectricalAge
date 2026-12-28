@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "F": "eln:chassis_frame",
+    "d": "minecraft:diamond",
+    "m": "eln:advanced_electrical_motor"
+  },
+  "pattern": [
+    " d ",
+    "dmd",
+    " F "
+  ],
+  "result": {
+    "id": "eln:robot_saw"
+  }
+}

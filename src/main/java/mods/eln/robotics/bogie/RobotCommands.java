@@ -58,7 +58,11 @@ public final class RobotCommands {
 
     public Protocol.State state() {
         if (!robot.driver().idle() && !robot.driver().stalled())
-            return robot.driver().motion().kind() == mods.eln.robotics.motion.RobotMotion.Kind.TURN ? Protocol.State.TURNING : Protocol.State.MOVING;
+            return switch (robot.driver().motion().kind()) {
+                case TURN -> Protocol.State.TURNING;
+                case MAST -> Protocol.State.MAST;
+                default -> Protocol.State.MOVING;
+            };
         return fault() == Result.OK ? Protocol.State.IDLE : Protocol.State.FAULT;
     }
 
@@ -87,6 +91,11 @@ public final class RobotCommands {
             case Command.Move m -> List.of(new RobotDriver.Step(m.way(), m.rails()));
             case Command.MoveRel m -> List.of(new RobotDriver.Step(m.way().of(robot.facing()), m.rails()));
             case Command.Turn t -> List.of(new RobotDriver.Step(null, t.quarters()));
+            case Command.Mast m -> {
+                if (robot.modules.mast() == null) yield null;
+                int by = m.out() - robot.driver().motion().mast();
+                yield by == 0 ? List.of() : List.of(RobotDriver.Step.mast(by));
+            }
             case Command.Goto g -> {
                 RailGraph graph = RailGraphData.get(robot.server()).graph;
                 RailGraph.Network n = graph.network(robot.rail());
@@ -97,7 +106,7 @@ public final class RobotCommands {
                 yield legs == null ? null : legs.stream().map(RobotDriver.Step::of).toList();
             }
         };
-        if (todo == null) return Result.INVALID;   // (no such station on this network)
+        if (todo == null) return Result.INVALID;   // (no such station on this network, or no mast)
         settle();   // (stopped and sent off again in one tick: the first one's end is told too)
         Result r = robot.driver().begin(todo, robot);
         if (r == Result.OK) {
@@ -174,6 +183,7 @@ public final class RobotCommands {
             case Protocol.REG_Y -> at.getY();
             case Protocol.REG_Z -> at.getZ();
             case Protocol.REG_FACING -> Protocol.facing(robot.facing());
+            case Protocol.REG_MAST -> robot.driver().motion().mast();
             case Protocol.REG_SUPPLY -> (float) robot.supply(at);
             case Protocol.REG_FAULT -> fault().id;
             case Protocol.REG_LAST_SEQ -> lastSeq;
@@ -186,8 +196,9 @@ public final class RobotCommands {
     /** Itself as a Janet struct (printable ASCII). */
     String describe() {
         var at = robot.rail();
-        StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "{:pos [%d %d %d] :facing :%s :state :%s :fault %s :supply %.2f :modules [] :stations [",
-            at.getX(), at.getY(), at.getZ(), robot.facing().getSerializedName(), name(state()), fault() == Result.OK ? "nil" : ":" + name(fault()), robot.supply(at)));
+        StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "{:pos [%d %d %d] :facing :%s :state :%s :fault %s :supply %.2f :mast %s :modules [%s] :stations [",
+            at.getX(), at.getY(), at.getZ(), robot.facing().getSerializedName(), name(state()), fault() == Result.OK ? "nil" : ":" + name(fault()), robot.supply(at),
+            robot.modules.mast() == null ? "nil" : robot.driver().motion().mast(), robot.modules.all().stream().map(m -> ":" + m.type.getSerializedName()).collect(java.util.stream.Collectors.joining(" "))));
         RailGraph graph = RailGraphData.get(robot.server()).graph;
         RailGraph.Network n = graph.network(at);
         if (n != null) {

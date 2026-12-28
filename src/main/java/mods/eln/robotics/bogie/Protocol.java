@@ -1,5 +1,6 @@
 package mods.eln.robotics.bogie;
 
+import mods.eln.robotics.module.RobotModules;
 import mods.eln.robotics.rail.RailGraph;
 import net.minecraft.core.Direction;
 import org.jspecify.annotations.Nullable;
@@ -29,7 +30,7 @@ public final class Protocol {
     /** Contents' bytes in one part. */
     public static final int PART = mods.eln.bus.Packet.MAX_DATA - 4;
 
-    /** The commands. MAST to INVENTORY need modules, which come later. */
+    /** The commands. PROBE and INVENTORY come later. */
     public enum Op {
         DESCRIBE(1), MOVE_REL(2), MOVE_AXIS(3), TURN(4), GOTO_STATION(5), MAST(6), PROBE(7), USE_TOOL(8), TRANSFER(9), INVENTORY(10), STOP(11);
 
@@ -119,6 +120,10 @@ public final class Protocol {
         record Goto(String station) implements Command {
         }
 
+        /** The mast to this many blocks out. */
+        record Mast(int out) implements Command {
+        }
+
         record Stop() implements Command {
         }
     }
@@ -147,7 +152,8 @@ public final class Protocol {
                 String s = new String(args, StandardCharsets.US_ASCII);
                 yield RailGraph.validStation(s) ? new Command.Goto(s) : null;
             }
-            case MAST, PROBE, USE_TOOL, TRANSFER, INVENTORY -> null;
+            case MAST -> args.length == 1 && args[0] >= 0 && args[0] <= RobotModules.MAST_REACH ? new Command.Mast(args[0]) : null;
+            case PROBE, USE_TOOL, TRANSFER, INVENTORY -> null;
         };
     }
 
@@ -158,6 +164,7 @@ public final class Protocol {
             case Command.MoveRel m -> Op.MOVE_REL;
             case Command.Turn t -> Op.TURN;
             case Command.Goto g -> Op.GOTO_STATION;
+            case Command.Mast m -> Op.MAST;
             case Command.Stop s -> Op.STOP;
         };
     }
@@ -170,6 +177,7 @@ public final class Protocol {
             case Command.Move m -> new byte[]{(byte) m.way().get3DDataValue(), (byte) (m.rails() >> 8), (byte) m.rails()};
             case Command.MoveRel m -> new byte[]{(byte) m.way().ordinal(), (byte) (m.rails() >> 8), (byte) m.rails()};
             case Command.Turn t -> new byte[]{(byte) (t.quarters() == -1 ? 0 : t.quarters())};
+            case Command.Mast m -> new byte[]{(byte) m.out()};
             case Command.Goto g -> g.station().getBytes(StandardCharsets.US_ASCII);
         };
     }

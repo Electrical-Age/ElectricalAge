@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "mods.eln.robotics.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "ServerLevelParts"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
