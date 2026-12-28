@@ -46,6 +46,7 @@ public class RobotBogieRenderer extends EntityRenderer<RobotBogie, RobotBogieRen
         /** What is bolted on, the core (type null) first; none: empty. */
         final List<Module> modules = new ArrayList<>();
         double mast;
+        float blade;
     }
 
     /** One of them, where it is in the robot's frame, `end`: moved out with the mast; links: the sides something is bolted to. */
@@ -75,6 +76,7 @@ public class RobotBogieRenderer extends EntityRenderer<RobotBogie, RobotBogieRen
         s.damageTime = Math.max(r.getDamage() - partial, 0);
         s.modules.clear();
         s.mast = r.mast(partial);
+        s.blade = r.blade(partial);
         if (r.modules.all().isEmpty()) return;
         s.modules.add(new Module(null, Vec3i.ZERO, null, Direction.NORTH, r.modules.links(Vec3i.ZERO)));
         RobotModule tip = r.modules.tip();
@@ -167,6 +169,7 @@ public class RobotBogieRenderer extends EntityRenderer<RobotBogie, RobotBogieRen
                     case SAW -> {
                         toSide(m.facing);
                         part("robotsaw", "main");
+                        GL11.glTranslated(0, 0, -5.5 / 16 * s.blade);   // (RobotModules.REACH)
                         part("robotsaw", "blade");
                     }
                 }

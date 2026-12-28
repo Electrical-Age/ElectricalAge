@@ -30,11 +30,11 @@ import static mods.eln.i18n.I18N.tr;
 public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
     private static final Map<Order, String> ARROWS = Map.ofEntries(Map.entry(Order.FORWARD, "forward"), Map.entry(Order.BACK, "back"), Map.entry(Order.LEFT, "left"), Map.entry(Order.RIGHT, "right"),
         Map.entry(Order.UP, "up"), Map.entry(Order.DOWN, "down"), Map.entry(Order.TURN_LEFT, "turn_left"), Map.entry(Order.TURN_RIGHT, "turn_right"),
-        Map.entry(Order.MAST_IN, "mast_in"), Map.entry(Order.MAST_OUT, "mast_out"));
+        Map.entry(Order.MAST_IN, "mast_in"), Map.entry(Order.MAST_OUT, "mast_out"), Map.entry(Order.SAW, "saw"));
 
     private final Layout.Result layout;
     private int step;
-    private Button steps, free;
+    private Button steps, free, saw;
     /** Only for a robot with a mast. */
     private final List<Button> mast = new java.util.ArrayList<>();
     private EaField address;
@@ -72,6 +72,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
             case TURN_LEFT -> tr("Turn left");
             case TURN_RIGHT -> tr("Turn right");
             case STOP -> tr("Stop");
+            case SAW -> tr("Fell tree");
             case MAST_IN -> tr("Retract");
             case MAST_OUT -> tr("Extend");
         };
@@ -88,6 +89,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         mast.clear();
         ARROWS.forEach((o, id) -> {
             Button b = button(id, label(o), null, () -> press(RobotMenu.order(o, step)));
+            if (o == Order.SAW) saw = b;
             if (o == Order.MAST_IN || o == Order.MAST_OUT) mast.add(b);
         });
         steps = button("step", steps(), tr("Blocks moved per click"), () -> {
@@ -128,6 +130,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         RobotStatusPayload s = menu.status;
         address.setFromDevice(address());
         for (Button b : mast) b.visible = s != null && s.mast() >= 0;
+        saw.visible = s != null && s.saw();
         free.visible = s != null && s.free() != 0 && (s.address() == 0 || s.others() > 0);
         if (free.visible) free.setMessage(Component.literal(tr("Use %1$", s.free())));
     }

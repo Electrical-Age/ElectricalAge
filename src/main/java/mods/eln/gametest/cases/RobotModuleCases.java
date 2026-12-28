@@ -43,6 +43,9 @@ public final class RobotModuleCases {
         cases.add(new MastDown());
         cases.add(new AtTheDock());
         cases.add(new DockOnTheCeiling());
+        cases.add(new Fells());
+        cases.add(new FellsForWhom());
+        cases.add(new FarmedByAProgram());
     }
 
     static final Vec3i CORE = Vec3i.ZERO;
@@ -172,6 +175,195 @@ public final class RobotModuleCases {
 
     static int count(net.minecraft.world.Container c, net.minecraft.world.item.Item i) {
         return c == null ? -1 : c.countItem(i);
+    }
+
+    /** A trunk of so many logs, a crown of leaves round its upper end. */
+    static void tree(TestContext c, BlockPos foot, int high) {
+        var l = c.level();
+        var leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = high - 2; dy <= high; dy++) l.setBlock(foot.offset(dx, dy, dz), leaf, Block.UPDATE_ALL);
+        for (int y = 0; y < high; y++) l.setBlock(foot.above(y), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+    }
+
+    static int treeLeft(TestContext c, BlockPos foot) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(foot.offset(-2, -1, -2), foot.offset(2, 8, 2))) if (mods.eln.misc.TreeWalk.isTree(c.level().getBlockState(p))) n++;
+        return n;
+    }
+
+    /** A saw fells the whole tree from the cut up, over a while, into the crate; saved halfway; the overflow falls to the ground, and it says so. */
+    static final class Fells extends RobotBogieCases.Room {
+        RobotBogie r;
+        BlockPos a, foot;
+
+        public String id() {
+            return "robot_saw_fells_a_tree";
+        }
+
+        public int ticks() {
+            return 260;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(2, 1, 5);
+            RobotRailCases.row(c, a, Direction.EAST, 4);
+            source = RobotBogieCases.feeder(c, a, Direction.WEST);
+            r = RobotBogieCases.robot(c, a.east(), Direction.NORTH);
+            r.setOwner(new java.util.UUID(5, 6));
+            foot = a.east().north(2);
+            c.after(12, () -> {
+                c.check("no saw", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.INVALID, "");
+                bolt(r, ModuleType.SAW, CORE, Direction.NORTH);
+                bolt(r, ModuleType.CRATE, CORE, Direction.EAST);
+                c.check("nothing there", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.NOTHING_THERE, "");
+                tree(c, foot, 5);
+                l.setBlock(foot.below(), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+                c.check("off", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.OK, "");
+                c.check("at work: nothing else", r.commands.state() == Protocol.State.WORKING && r.commands.accept(new Command.Turn(1)) == Result.BUSY
+                    && r.takeOff(r.modules.get(new Vec3i(1, 0, 0))) != null, r.commands.state() + "");
+            });
+            c.after(26, () -> {
+                int left = treeLeft(c, foot);
+                c.check("log by log, as it is paid for", left < 31 && left > 5, left + " left");
+                var tag = c.saved(r);
+                r.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                RobotBogie b = Robotics.ROBOT_BOGIE.get().create(l, EntitySpawnReason.LOAD);
+                c.load(b, tag);
+                l.addFreshEntity(b);
+                r = b;
+                c.check("loaded: still at it", r.commands.state() == Protocol.State.WORKING, "");
+            });
+            c.after(140, () -> {
+                c.check("all of it, but nothing below the cut", treeLeft(c, foot) == 1 && l.getBlockState(foot.below()).is(Blocks.OAK_LOG), treeLeft(c, foot) + " left");
+                c.check("it says so", r.commands.state() == Protocol.State.IDLE && r.commands.fault() == Result.OK, r.commands.fault() + "");
+                c.check("the logs are in the crate", r.crates().get(0).countItem(Items.OAK_LOG) == 5 && c.drops(foot, 4).stream().noneMatch(s -> s.is(Items.OAK_LOG)), r.crates().get(0) + "");
+                for (int i = 0; i < 27; i++) r.crates().get(0).setItem(i, new ItemStack(Items.STICK, 64));
+                l.setBlock(foot, Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+                l.setBlock(foot.above(), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+                c.check("again", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.OK, "");
+            });
+            c.after(200, () -> {
+                c.check("full: on the ground, and it says so", r.commands.fault() == Result.FULL && c.drops(foot, 3).stream().filter(s -> s.is(Items.OAK_LOG)).mapToInt(ItemStack::getCount).sum() == 2, r.commands.fault() + "");
+                tree(c, foot, 3);
+                c.check("off once more", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.OK, "");
+                r.commands.accept(new Command.Stop());
+            });
+        }
+
+        public void measure(TestContext c) {
+            c.check("told to stop, it does", treeLeft(c, foot) > 20 && r.commands.state() == Protocol.State.IDLE, treeLeft(c, foot) + "");
+            r.crates().get(0).clearContent();
+            done(r);
+        }
+    }
+
+    /** Whose act it is: over the bus the owner's, by hand the player's at the controls; a block they may not break stays, and it says why. */
+    static final class FellsForWhom extends RobotBogieCases.Room {
+        static final java.util.UUID OWNER = new java.util.UUID(5, 6);
+        RobotBogie r;
+        BlockPos a, foot;
+        /** Who asked to break what is in the room; nobody but the owner may, nor they the third log. */
+        final List<java.util.UUID> asked = new java.util.ArrayList<>();
+        final java.util.function.Consumer<net.neoforged.neoforge.event.level.block.BreakBlockEvent> claim = e -> {
+            if (foot == null || !e.getPos().closerThan(foot, 8)) return;
+            asked.add(e.getPlayer().getUUID());
+            if (!e.getPlayer().getUUID().equals(OWNER) || e.getPos().equals(foot.above(2))) e.setCanceled(true);
+        };
+
+        public String id() {
+            return "robot_saw_acts_for_its_owner_or_the_player";
+        }
+
+        public int ticks() {
+            return 100;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(2, 1, 5);
+            RobotRailCases.row(c, a, Direction.EAST, 4);
+            source = RobotBogieCases.feeder(c, a, Direction.WEST);
+            r = RobotBogieCases.robot(c, a.east(), Direction.NORTH);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.block.BreakBlockEvent.class, claim);
+            c.after(12, () -> {
+                bolt(r, ModuleType.SAW, CORE, Direction.NORTH);
+                foot = a.east().north(2);
+                for (int y = 0; y < 5; y++) l.setBlock(foot.above(y), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+                c.check("nobody's robot does nothing by itself", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.CLAIM_DENIED, "");
+                r.setOwner(OWNER);
+                var m = new mods.eln.robotics.bogie.RobotMenu(1, c.player().getInventory(), r, false);
+                c.check("by hand", m.clickMenuButton(c.player(), mods.eln.robotics.bogie.RobotMenu.order(mods.eln.robotics.bogie.RobotMenu.Order.SAW, 0)) && r.busy(), "");
+            });
+            c.after(40, () -> {
+                c.check("the player's own act, refused", !asked.isEmpty() && asked.stream().allMatch(c.player().getUUID()::equals) && treeLeft(c, foot) == 5
+                    && r.commands.fault() == Result.CLAIM_DENIED, asked + " " + r.commands.fault());
+                asked.clear();
+                c.check("over the bus", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.OK, "");
+            });
+        }
+
+        public void measure(TestContext c) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.unregister(claim);
+            c.check("the owner's act; one log stays, and it says so", asked.stream().allMatch(OWNER::equals) && treeLeft(c, foot) == 1 && r.commands.fault() == Result.CLAIM_DENIED,
+                asked.size() + " asked, " + treeLeft(c, foot) + " left, " + r.commands.fault());
+            done(r);
+        }
+    }
+
+    /** A program lowers the mast to a tree, fells it, counts what it has, and goes to the dock. */
+    static final class FarmedByAProgram extends RobotBogieCases.Room {
+        RobotBogie r;
+        BlockPos a, pc, foot;
+        boolean asked;
+        mods.eln.sim.IProcess watch;
+
+        public String id() {
+            return "robot_tree_farm_by_a_program";
+        }
+
+        public int ticks() {
+            return 700;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            a = c.at(2, 6, 5);
+            pc = c.at(7, 1, 1);
+            for (int i = 0; i < 4; i++) RobotBogieCases.rail(c, a.east(i), Direction.UP, Direction.WEST, Direction.EAST);
+            RailGraphData.get(l).setStation(a.east(3), "dock");
+            l.setBlock(a.west().below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            source = RobotBogieCases.feeder(c, a, Direction.WEST);
+            l.setBlock(a.east(3).above(), Robotics.RAIL_DOCK.get().defaultBlockState().setValue(mods.eln.robotics.rail.RailDockBlock.FACING, Direction.DOWN), Block.UPDATE_ALL);
+            l.setBlock(a.east(3).above().south(), Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+            r = RobotBogieCases.robot(c, a.east(), Direction.NORTH);
+            r.setOwner(new java.util.UUID(5, 6));
+            r.commands.port.setAddress(70);
+            bolt(r, ModuleType.MAST, CORE, Direction.DOWN);
+            bolt(r, ModuleType.SAW, new Vec3i(0, -1, 0), Direction.DOWN);
+            bolt(r, ModuleType.CRATE, CORE, Direction.EAST);
+            foot = a.east().north().below(5);
+            for (int y = 0; y < 3; y++) l.setBlock(foot.above(y), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
+            ComputerCases.TalkInDataPackets.janet(c, pc, 40, null);
+            var f = (mods.eln.robotics.rail.RailFeederElement) ((mods.eln.node.transparent.TransparentNode) c.nodeAt(a.west())).element;
+            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+                var e = ComputerCases.at(c, pc);
+                if (e == null || asked) return;
+                if (e.port.bus() == null || e.port.bus() != f.port().bus()) mods.eln.bus.BusNet.link(e.port, f.port());
+                if (!ComputerCases.replUp(e)) return;
+                asked = true;
+                ComputerCases.submit(c, e, 1, "[(bot/mast 70 3) (bot/use 70 :saw) (bot/mast 70 0) (get-in (bot/inventory 70) [:items \"minecraft:oak_log\"]) (bot/goto 70 \"dock\") (bot/use 70 :saw) ((bot/describe 70) :modules)]");
+            });
+        }
+
+        public void measure(TestContext c) {
+            mods.eln.Eln.simulator.removeSlowProcess(watch);
+            String log = ComputerCases.terminal(ComputerCases.at(c, pc));
+            c.check("the program saw it all", log.contains("(:ok :ok :ok 3 :ok :nothing-there [:mast :saw :crate])"), log);
+            var b = (net.minecraft.world.Container) c.level().getBlockEntity(a.east(3).above().south());
+            c.check("the logs are in the barrel", count(b, Items.OAK_LOG) == 3 && treeLeft(c, foot) == 0, count(b, Items.OAK_LOG) + "");
+            done(r);
+        }
     }
 
     /** On a floor, its dock and its feeder under the rail: a robot with two crates comes, is emptied, filled by hoppers and from a chest, and what is on its way keeps its goods. */

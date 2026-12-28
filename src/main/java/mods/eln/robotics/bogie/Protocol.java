@@ -1,5 +1,6 @@
 package mods.eln.robotics.bogie;
 
+import mods.eln.robotics.module.ModuleType;
 import mods.eln.robotics.module.RobotModules;
 import mods.eln.robotics.rail.RailGraph;
 import net.minecraft.core.Direction;
@@ -30,7 +31,7 @@ public final class Protocol {
     /** Contents' bytes in one part. */
     public static final int PART = mods.eln.bus.Packet.MAX_DATA - 4;
 
-    /** The commands. PROBE and INVENTORY come later. */
+    /** The commands. PROBE and TRANSFER come later. */
     public enum Op {
         DESCRIBE(1), MOVE_REL(2), MOVE_AXIS(3), TURN(4), GOTO_STATION(5), MAST(6), PROBE(7), USE_TOOL(8), TRANSFER(9), INVENTORY(10), STOP(11);
 
@@ -48,7 +49,7 @@ public final class Protocol {
 
     /** How a command came out, and a robot's fault. */
     public enum Result {
-        OK(0), BLOCKED(1), NO_RAIL(2), LOW_POWER(3), OVERHEAT(4), CLAIM_DENIED(5), UNLOADED_EDGE(6), STASIS(7), INVALID(8), BUSY(9), STOPPED(10);
+        OK(0), BLOCKED(1), NO_RAIL(2), LOW_POWER(3), OVERHEAT(4), CLAIM_DENIED(5), UNLOADED_EDGE(6), STASIS(7), INVALID(8), BUSY(9), STOPPED(10), FULL(11), NOTHING_THERE(12);
 
         public final int id;
 
@@ -124,10 +125,20 @@ public final class Protocol {
         record Mast(int out) implements Command {
         }
 
+        /** Use this tool: one that has something in front of it. */
+        record Use(ModuleType tool) implements Command {
+        }
+
+        /** What its crates hold. */
+        record Inventory() implements Command {
+        }
+
         record Stop() implements Command {
         }
     }
 
+    /** USE_TOOL's argument. */
+    static final byte TOOL_SAW = 1;
     /** The longest move in one command. */
     public static final int MAX_RAILS = 0xFFFF;
 
@@ -153,7 +164,9 @@ public final class Protocol {
                 yield RailGraph.validStation(s) ? new Command.Goto(s) : null;
             }
             case MAST -> args.length == 1 && args[0] >= 0 && args[0] <= RobotModules.MAST_REACH ? new Command.Mast(args[0]) : null;
-            case PROBE, USE_TOOL, TRANSFER, INVENTORY -> null;
+            case USE_TOOL -> args.length == 1 && args[0] == TOOL_SAW ? new Command.Use(ModuleType.SAW) : null;
+            case INVENTORY -> args.length == 0 ? new Command.Inventory() : null;
+            case PROBE, TRANSFER -> null;
         };
     }
 
@@ -165,6 +178,8 @@ public final class Protocol {
             case Command.Turn t -> Op.TURN;
             case Command.Goto g -> Op.GOTO_STATION;
             case Command.Mast m -> Op.MAST;
+            case Command.Use u -> Op.USE_TOOL;
+            case Command.Inventory v -> Op.INVENTORY;
             case Command.Stop s -> Op.STOP;
         };
     }
@@ -178,6 +193,8 @@ public final class Protocol {
             case Command.MoveRel m -> new byte[]{(byte) m.way().ordinal(), (byte) (m.rails() >> 8), (byte) m.rails()};
             case Command.Turn t -> new byte[]{(byte) (t.quarters() == -1 ? 0 : t.quarters())};
             case Command.Mast m -> new byte[]{(byte) m.out()};
+            case Command.Use u -> new byte[]{TOOL_SAW};
+            case Command.Inventory v -> new byte[0];
             case Command.Goto g -> g.station().getBytes(StandardCharsets.US_ASCII);
         };
     }

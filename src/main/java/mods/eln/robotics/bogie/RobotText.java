@@ -55,6 +55,8 @@ public final class RobotText {
             case INVALID -> tr("No such station");
             case BUSY -> tr("Still busy");
             case STOPPED -> tr("Stopped by order");
+            case FULL -> tr("Its crates are full");
+            case NOTHING_THERE -> tr("Nothing there to cut");
         };
     }
 }

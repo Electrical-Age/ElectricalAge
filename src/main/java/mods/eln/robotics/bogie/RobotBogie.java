@@ -12,6 +12,8 @@ import mods.eln.robotics.module.RobotModuleItem;
 import mods.eln.robotics.module.RobotModules;
 import mods.eln.robotics.module.RobotModulesPayload;
 import mods.eln.robotics.module.RobotPart;
+import mods.eln.robotics.module.SawJob;
+import mods.eln.misc.TreeWalk;
 import mods.eln.robotics.mixin.ServerLevelParts;
 import mods.eln.robotics.motion.Footprint;
 import mods.eln.robotics.motion.MotionFollower;
@@ -100,6 +102,11 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     /** What is bolted onto it. Change them only through attach, takeOff and follow. */
     public RobotModules modules = new RobotModules();
     private RobotPart[] parts = {};
+    /** The tree it is felling, and how the last one came out, till that is told. */
+    private @Nullable SawJob job;
+    private @Nullable Result jobEnded;
+    /** Client: how far its saws are out, 0 to 1, and a tick ago. */
+    private float blade, bladeWas;
     private long clock;
     private long lastGameTime = Long.MIN_VALUE;
     /** After so many ticks without one of its own, what came on the bus meanwhile is old (in slowed time a few are normal). */
@@ -176,7 +183,69 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         return mastWas + (mast() - mastWas) * partial;
     }
 
+    // ---- its work
+
+    public @Nullable SawJob job() {
+        return job;
+    }
+
+    /** On its way, or at work: nothing else may begin. */
+    public boolean busy() {
+        return !driver.idle() || job != null;
+    }
+
+    /** How the last thing it did came out, if nobody was told yet (RobotDriver.untold). */
+    @Nullable Result untold() {
+        return jobEnded != null ? jobEnded : driver.untold();
+    }
+
+    /** ... once. */
+    @Nullable Result ended() {
+        Result r = jobEnded;
+        jobEnded = null;
+        return r != null ? r : driver.ended();
+    }
+
+    /** Fell the tree in front of a saw of its, for this player: OK: it has begun. A trunk goes before leaves. */
+    Result saw(UUID who) {
+        boolean any = false;
+        BlockPos leaves = null;
+        Result no = Result.NOTHING_THERE;
+        for (RobotModule m : modules.all()) {
+            if (m.type != ModuleType.SAW) continue;
+            any = true;
+            BlockPos at = cell(m).relative(RobotModules.toWorld(m.facing(), facing()));
+            if (!level().isLoaded(at)) no = Result.UNLOADED_EDGE;
+            else if (timeStops.test(level(), at)) no = Result.STASIS;
+            else if (level().getBlockState(at).is(net.minecraft.tags.BlockTags.LOGS)) {
+                job = SawJob.at(at, who);
+                return Result.OK;
+            } else if (leaves == null && TreeWalk.isTree(level().getBlockState(at))) leaves = at;
+        }
+        if (leaves != null) {
+            job = SawJob.at(leaves, who);
+            return Result.OK;
+        }
+        return any ? no : Result.INVALID;
+    }
+
+    void stopJob() {
+        if (job != null) jobEnded = Result.STOPPED;
+        job = null;
+    }
+
+    /** Client: how far its saws are out, this far through a tick. */
+    public float blade(float partial) {
+        return bladeWas + (blade - bladeWas) * partial;
+    }
+
     // ---- its modules
+
+    /** The block this one of its is in, at rest. */
+    private BlockPos cell(RobotModule m) {
+        Vec3i at = m == modules.tip() ? m.at.relative(modules.mast().facing(), driver.motion().mast()) : m.at;
+        return rail().offset(Footprint.turned(at, facing()));
+    }
 
     @Override
     public boolean isMultipartEntity() {
@@ -229,7 +298,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Bolt this onto that side (in the world) of the module at `on` (the core: 0). Null: done; else why not. */
     public @Nullable String attach(@Nullable ServerPlayer by, ItemStack held, ModuleType type, Vec3i on, Direction side) {
-        if (!driver.idle()) return I18N.tr("Not while the robot is moving");
+        if (busy()) return I18N.tr("Not while the robot is at work");
         int mast = driver.motion().mast();
         RobotModules.Refusal no = modules.refuses(type, on, RobotModules.toRobot(side, facing()));
         if (no != null) return RobotText.of(no);
@@ -237,10 +306,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         var cells = footprint(mast).at(rail(), facing());
         Result r = clear(cells);
         if (r == Result.OK && !claim(cells)) r = Result.BLOCKED;
-        // (its own cell: with the mast out, the one on its end is further on)
-        Vec3i at = m == modules.tip() ? m.at.relative(modules.mast().facing(), mast) : m.at;
-        BlockPos cell = rail().offset(Footprint.turned(at, facing()));
-        boolean may = r == Result.OK && (by == null || BuildRights.ask(by, server(), cell, mods.eln.misc.Direction.fromEnumFacing(side).getInverse(), held));
+        boolean may = r == Result.OK && (by == null || BuildRights.ask(by, server(), cell(m), mods.eln.misc.Direction.fromEnumFacing(side).getInverse(), held));
         if (!may) {
             modules.take(m);
             claim(footprint(mast).at(rail(), facing()));
@@ -252,7 +318,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Take this off; it and what it holds fall there. Null: done; else why not. */
     public @Nullable String takeOff(RobotModule m) {
-        if (!driver.idle()) return I18N.tr("Not while the robot is moving");
+        if (busy()) return I18N.tr("Not while the robot is at work");
         RobotModules.Refusal no = modules.keeps(m);
         if (no != null) return RobotText.of(no);
         if (m.type == ModuleType.MAST && driver.motion().mast() > 0) return I18N.tr("Retract the mast first");
@@ -394,6 +460,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         else if (shown != null) {
             mastWas = shown.mast();
             shown.tick();
+            bladeWas = blade;
+            blade = net.minecraft.util.Mth.approach(blade, shownState() == Protocol.State.WORKING ? 1 : 0, 0.25f);
             place(shown.pose());   // (drawn between here and where the last tick had it, as any entity)
         }
     }
@@ -408,6 +476,13 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         commands.settle();   // (a tick after its answer, so that whoever asked is waiting for the end by then)
         commands.serve();
         boolean changed = driver.tick(clock, this);
+        if (job != null) {
+            Result r = job.tick(this);
+            if (r != null) {
+                job = null;
+                jobEnded = r;
+            }
+        }
         clock++;
         place(driver.motion().pose(clock));
         entityData.set(STATE, commands.state().ordinal());
@@ -469,6 +544,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         out.storeNullable("owner", UUIDUtil.CODEC, owner);
         commands.save(out.child("commands"));
         modules.save(out.childrenList("modules"));
+        out.storeNullable("job", SawJob.CODEC, job);
+        if (jobEnded != null) out.putInt("job_ended", jobEnded.id);
     }
 
     @Override
@@ -478,6 +555,8 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         owner = in.read("owner", UUIDUtil.CODEC).orElse(null);
         commands.load(in.childOrEmpty("commands"));
         modules.load(in.childrenListOrEmpty("modules"));
+        job = in.read("job", SawJob.CODEC).orElse(null);
+        jobEnded = in.getInt("job_ended").map(Result::byId).orElse(null);
         setParts();
         place(driver.motion().pose(clock));
         setOldPosAndRot();
@@ -515,6 +594,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
             if (player instanceof ServerPlayer p) {
                 String no = null;
                 if (player.isSecondaryUseActive()) no = takeOff(on.module);
+                else if (busy()) no = I18N.tr("Not while the robot is at work");
                 else if (modules.turn(on.module)) changedModules();
                 else no = I18N.tr("Sneak to remove");
                 if (no != null) p.sendOverlayMessage(Component.literal(no));

@@ -24,7 +24,6 @@ computer/computer.obj
 condenser200v/condenser200v.obj
 condenser50v/condenser50v.obj
 condensercoil/condensercoil.obj
-florentineflask/florentineflask.obj
 dataloggercrtfloor/dataloggercrtfloor.obj
 daylightsensor/daylightsensor.obj
 desulfuriser/desulfuriser.obj
@@ -48,6 +47,7 @@ firedetector/firedetector.obj
 flarestack/flarestack.obj
 flatlamp/flatlamp.obj
 flatscreenmonitor/flatscreenmonitor.obj
+florentineflask/florentineflask.obj
 fluorescentlamp/fluorescentlamp.obj
 fuelgenerator200v/fuelgenerator200v.obj
 fuelgenerator50v/fuelgenerator50v.obj
@@ -103,12 +103,18 @@ powerpole/utilitypole.obj
 powersocket/powersocket.obj
 proximitysensor/proximitysensor.obj
 railfeeder/railfeeder.obj
-robot/robot.obj
 redtoele/redtoele.obj
 relay800/relay800.obj
 relaybig/relaybig.obj
 relaysmall/relaysmall.obj
 resincollector230/resincollector230.obj
+robot/robot.obj
+robotcrate/robotcrate.obj
+robotframe/robotframe.obj
+robotlink/robotlink.obj
+robotlinkbody/robotlinkbody.obj
+robotmast/robotmast.obj
+robotsaw/robotsaw.obj
 robustlamp/robustlamp.obj
 robustlampsuspended/robustlampsuspended.obj
 rtu/rtu.obj

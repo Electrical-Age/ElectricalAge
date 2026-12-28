@@ -504,7 +504,7 @@
 # [seq ;args]; the answer's index is the command + 0x80, its bytes [seq result ...], and when a move is over + 0xC0.
 # A request sent again with the same seq is answered again, not done again
 
-(def- bot-results [:ok :blocked :no-rail :low-power :overheat :claim-denied :unloaded-edge :stasis :invalid :busy :stopped])
+(def- bot-results [:ok :blocked :no-rail :low-power :overheat :claim-denied :unloaded-edge :stasis :invalid :busy :stopped :full :nothing-there])
 (def- bot-ways {:down [3 0] :up [3 1] :north [3 2] :south [3 3] :west [3 4] :east [3 5]   # (command, its argument)
                 :forward [2 0] :back [2 1] :left [2 2] :right [2 3]})
 (var- bot-seq nil)
@@ -545,7 +545,7 @@
   (cond
     end [end nil]
     (not whole) [:no-reply nil]
-    (or (not= :ok result) (not (<= 2 op 5))) [result (string ;(map |(get parts $ "") (range (length parts))))]
+    (or (not= :ok result) (not (or (<= 2 op 6) (= op 8)))) [result (string ;(map |(get parts $ "") (range (length parts))))]
     (do   # under way: it says when it is over; every 2 s ask, in case that was lost
       (var silent 0)
       (var gone 0)
@@ -564,7 +564,7 @@
       [end nil])))
 
 (defn bot/describe
-  "What the robot at address says of itself: {:pos [x y z] :facing :north :state :idle :supply 1 :stations [...] ...};
+  "What the robot at address says of itself: {:pos [x y z] :facing :north :state :idle :supply 1 :mast 0 :modules [...] :stations [...] ...};
   an error if it doesn't answer."
   [address]
   (def [r text] (bot-ask address 1 []))
@@ -585,6 +585,22 @@
 
 (defn bot/goto "Send the robot at address to the nearest station of that name on its rails (:invalid: none); returns as bot/move does." [address station]
   (first (bot-ask address 5 (string/bytes (string station)))))
+
+(defn bot/mast "Send the mast of the robot at address n blocks out, 0 to 16 (:invalid: it has none); returns as bot/move does." [address n]
+  (if (not (and (int? n) (<= 0 n 16))) (error (string "a mast goes 0 to 16 blocks out, not " n)))
+  (first (bot-ask address 6 [n])))
+
+(defn bot/use
+  "Use a tool of the robot at address: :saw fells the tree in front of it, from the cut up, into the robot's crates. Returns
+  when it is done: :ok, or what went wrong (:nothing-there :full :claim-denied :low-power ..., or :invalid: it has no such tool)."
+  [address tool]
+  (first (bot-ask address 8 [(or (get {:saw 1} tool) (error (string "no tool " tool)))])))
+
+(defn bot/inventory
+  "What the crates of the robot at address hold: {:slots 27 :free 25 :items {\"minecraft:oak_log\" 70}}; an error if it doesn't answer."
+  [address]
+  (def [r text] (bot-ask address 10 []))
+  (if (= :ok r) (parse text) (error (string "robot " address ": " r))))
 
 (defn bot/stop "Stop the robot at address at the next rail; what it was doing ends with :stopped." [address] (first (bot-ask address 11 [])))
 

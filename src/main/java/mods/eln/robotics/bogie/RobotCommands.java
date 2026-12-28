@@ -10,6 +10,9 @@ import mods.eln.robotics.bogie.Protocol.Result;
 import mods.eln.robotics.motion.Drive;
 import mods.eln.robotics.rail.RailGraph;
 import mods.eln.robotics.rail.RailGraphData;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jspecify.annotations.Nullable;
@@ -18,6 +21,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
 
 /**
  * What a robot does when told: the one way in for the bus, the pendant and tests (accept), and the bus side of it
@@ -45,8 +51,8 @@ public final class RobotCommands {
 
     /** Why it stands still: how the last move went wrong, or what is wrong right now; OK: nothing. */
     public Result fault() {
-        if (robot.driver().stalled()) return Result.LOW_POWER;
-        Result r = robot.driver().untold() == null ? fault : faultOf(robot.driver().untold());
+        if (robot.driver().stalled() || robot.job() != null && robot.job().starved()) return Result.LOW_POWER;
+        Result r = robot.untold() == null ? fault : faultOf(robot.untold());
         if (r != Result.OK) return r;
         return robot.onRail() ? Result.OK : Result.NO_RAIL;
     }
@@ -63,29 +69,48 @@ public final class RobotCommands {
                 case MAST -> Protocol.State.MAST;
                 default -> Protocol.State.MOVING;
             };
+        if (robot.job() != null && !robot.job().starved()) return Protocol.State.WORKING;
         return fault() == Result.OK ? Protocol.State.IDLE : Protocol.State.FAULT;
     }
 
     /** Do this, asked for by nobody in particular: OK: it has begun, or is done. */
     public Result accept(Command c) {
-        return accept(c, null);
+        return accept(c, robot.owner(), null);
     }
 
-    private Result accept(Command c, @Nullable Request from) {
-        if (c instanceof Command.Describe) return Result.OK;
+    /** Do this for a player at its controls: what a tool does then is that player's act, not the owner's (Baughn 2026-12-28). */
+    public Result accept(Command c, Player by) {
+        return c instanceof Command.Use && !by.mayBuild() ? Result.CLAIM_DENIED : accept(c, by.getUUID(), null);
+    }
+
+    /** Who: in whose name a tool works; null: nobody's, and it doesn't. */
+    private Result accept(Command c, @Nullable UUID who, @Nullable Request from) {
+        if (c instanceof Command.Describe || c instanceof Command.Inventory) return Result.OK;
         if (c instanceof Command.Stop) {
+            robot.stopJob();
             robot.driver().stop(robot.clock());
             return Result.OK;
         }
         // (these before a way is looked for: that takes milliseconds on a network of thousands of rails)
-        if (!robot.driver().idle()) return Result.BUSY;
+        if (robot.busy()) return Result.BUSY;
         if (!robot.onRail()) return Result.NO_RAIL;
         if (robot.supply(robot.rail()) < Drive.STALL_SHARE) return Result.LOW_POWER;
         if (c instanceof Command.Goto) {   // (one search a tick, whoever asks)
             if (searched == robot.clock()) return Result.BUSY;
             searched = robot.clock();
         }
+        if (c instanceof Command.Use) {
+            settle();
+            Result r = who == null ? Result.CLAIM_DENIED : robot.saw(who);
+            if (r == Result.OK) {
+                running = from;
+                fault = Result.OK;
+            }
+            return r;
+        }
         List<RobotDriver.Step> todo = switch (c) {
+            case Command.Use u -> null;
+            case Command.Inventory v -> null;
             case Command.Describe d -> null;
             case Command.Stop s -> null;
             case Command.Move m -> List.of(new RobotDriver.Step(m.way(), m.rails()));
@@ -118,7 +143,7 @@ public final class RobotCommands {
 
     /** If the move under way is over, say how it came out. */
     void settle() {
-        Result r = robot.driver().ended();
+        Result r = robot.ended();
         if (r == null) return;
         fault = faultOf(r);
         lastResult = r;
@@ -162,13 +187,14 @@ public final class RobotCommands {
         }
         Retries.Entry e = retries.begin(source, seq, op.id, args);
         Command c = Protocol.read(op, args);
-        Result r = c == null ? Result.INVALID : accept(c, new Request(source, seq, op, e));
-        List<Frame> out = c instanceof Command.Describe ? Protocol.contents(op, seq, describe().getBytes(StandardCharsets.US_ASCII)) : List.of(Protocol.ack(op, seq, r));
+        Result r = c == null ? Result.INVALID : accept(c, robot.owner(), new Request(source, seq, op, e));
+        String told = c instanceof Command.Describe ? describe() : c instanceof Command.Inventory ? inventory() : null;
+        List<Frame> out = told != null ? Protocol.contents(op, seq, told.getBytes(StandardCharsets.US_ASCII)) : List.of(Protocol.ack(op, seq, r));
         for (Frame f : out) {
             send(source, f);
             e.answered(f);
         }
-        if (r != Result.OK || c instanceof Command.Describe || c instanceof Command.Stop) e.over(robot.clock());
+        if (r != Result.OK || told != null || c instanceof Command.Stop) e.over(robot.clock());
     }
 
     private void send(int to, Frame f) {
@@ -212,7 +238,24 @@ public final class RobotCommands {
         return b.append("]}").toString();
     }
 
-    /** So many characters and no more stations are added: a tick's bus takes 64 packets of them all. */
+    /** What its crates hold as a Janet struct: slots, how many are free, and how many of each item. */
+    String inventory() {
+        int slots = 0, free = 0;
+        Map<String, Integer> items = new TreeMap<>();
+        for (var c : robot.crates()) for (ItemStack s : c) {
+            slots++;
+            if (s.isEmpty()) free++;
+            else items.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+        }
+        StringBuilder b = new StringBuilder("{:slots " + slots + " :free " + free + " :items {");
+        for (var e : items.entrySet()) {
+            if (b.length() > MAX_DESCRIBE) break;
+            b.append('"').append(e.getKey()).append("\" ").append(e.getValue()).append(' ');
+        }
+        return b.append("}}").toString();
+    }
+
+    /** So many characters and no more stations (items) are added: a tick's bus takes 64 packets of them all. */
     private static final int MAX_DESCRIBE = 1200;
 
     private static String name(Enum<?> e) {

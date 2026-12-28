@@ -6,6 +6,7 @@ import mods.eln.network.ElnNet;
 import mods.eln.robotics.Robotics;
 import mods.eln.robotics.bogie.Protocol.Command;
 import mods.eln.robotics.bogie.Protocol.Result;
+import mods.eln.robotics.module.ModuleType;
 import mods.eln.robotics.module.RobotModules;
 import mods.eln.robotics.rail.RailGraph;
 import mods.eln.robotics.rail.RailGraphData;
@@ -41,7 +42,7 @@ public class RobotMenu extends AbstractContainerMenu {
 
     /** The orders with a button: Protocol.Way's six, then these. */
     public enum Order {
-        FORWARD, BACK, LEFT, RIGHT, UP, DOWN, TURN_LEFT, TURN_RIGHT, STOP, MAST_OUT, MAST_IN;
+        FORWARD, BACK, LEFT, RIGHT, UP, DOWN, TURN_LEFT, TURN_RIGHT, STOP, MAST_OUT, MAST_IN, SAW;
 
         /** Mast: how far that is out now. */
         Command of(int rails, int mast) {
@@ -49,6 +50,7 @@ public class RobotMenu extends AbstractContainerMenu {
                 case TURN_LEFT -> new Command.Turn(-1);
                 case TURN_RIGHT -> new Command.Turn(1);
                 case STOP -> new Command.Stop();
+                case SAW -> new Command.Use(ModuleType.SAW);
                 case MAST_OUT -> new Command.Mast(Math.min(mast + rails, RobotModules.MAST_REACH));
                 case MAST_IN -> new Command.Mast(Math.max(mast - rails, 0));
                 default -> new Command.MoveRel(Protocol.Way.values()[ordinal()], rails);
@@ -101,10 +103,10 @@ public class RobotMenu extends AbstractContainerMenu {
         } else if (id < STATIONS) {
             int o = (id - ORDERS) % 16, step = (id - ORDERS) / 16;
             if (o >= Order.values().length || step >= STEPS.length) return false;
-            refused = robot.commands.accept(Order.values()[o].of(STEPS[step], robot.driver().motion().mast()));
+            refused = robot.commands.accept(Order.values()[o].of(STEPS[step], robot.driver().motion().mast()), p);
         } else {
             if (status == null || id - STATIONS >= status.stations().size()) return false;
-            refused = robot.commands.accept(new Command.Goto(status.stations().get(id - STATIONS)));
+            refused = robot.commands.accept(new Command.Goto(status.stations().get(id - STATIONS)), p);
         }
         ticks = 0;   // (seen at once)
         return true;
@@ -142,7 +144,7 @@ public class RobotMenu extends AbstractContainerMenu {
         }
         // (to hundredths: a feeder's voltage never quite rests)
         return new RobotStatusPayload(containerId, port.address(), free, others, bus != null && bus.deviceCount() > 1, robot.commands.state(), robot.commands.fault(), refused,
-            robot.modules.mast() == null ? -1 : (int) Math.round(robot.mast()), at, robot.facing(), Math.round(100 * robot.supply(at)) / 100f, here == null || here.station() == null ? "" : here.station(), stations);
+            robot.modules.mast() == null ? -1 : (int) Math.round(robot.mast()), robot.modules.all().stream().anyMatch(m -> m.type == ModuleType.SAW), at, robot.facing(), Math.round(100 * robot.supply(at)) / 100f, here == null || here.station() == null ? "" : here.station(), stations);
     }
 
     // ---- who may
