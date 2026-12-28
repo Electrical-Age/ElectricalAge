@@ -269,7 +269,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   in it burns; the air a new line pushed ahead leaves through the burner, so a liquid under a low head fills the
   vessel once the turbine runs: at standstill the head only squeezes the air cap, which is enough to light), then
   the liquid fuel layer, every species in it by its share. Gameplay: fuel now counts at the species' real heating
-  values, as the fuel heat furnace's (gasoline 44 MJ/kg = ~2200 J/mB, was 1743; diesel 43 MJ/kg = ~2440 J/mB, was
+  values (times `gasTurbineFuelFactor` since 2026-12-28), as the fuel heat furnace's (gasoline 44 MJ/kg = ~2200 J/mB, was 1743; diesel 43 MJ/kg = ~2440 J/mB, was
   2640; heavy oil 41 MJ/kg; natural gas unchanged at 50 MJ/kg), fuel gas under 1 atm can't be burnt (Jade says
   so), water in the vessel drains, and another liquid (crude, residue) stays and blocks it, named by Jade. Other
   mods' fuels that are not fluid species no longer go in. `gas_turbine_low_head_fuel`, `gas_turbine_legacy_tank`,

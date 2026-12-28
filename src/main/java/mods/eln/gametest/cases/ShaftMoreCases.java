@@ -134,7 +134,12 @@ public final class ShaftMoreCases {
             double mb = ((mods.eln.mechanical.GasTurbineElement) parts[0]).fuelMb();
             double now = shaft(parts[0]).getRads();
             if (burns) {
-                ctx.check(what + ": burns fuel", mb < 0.99 * filled, String.format("%s %.1f -> %.1f mB", fluid, filled, mb));
+                // (the heat it burnt is what the gasoline gone gives, times its fuel factor; a little is banked for the next step)
+                int id = StillPotCases.sp("gasoline");
+                double gone = (filled - mb) * mods.eln.fluid.FluidSpecies.kgPerMb(id, false) * mods.eln.sim.fluid.SpeciesRegistry.get().byId(id).heatingValue,
+                    want = gone * mods.eln.ElnConfig.gasTurbineFuelFactor, burnt = ((mods.eln.mechanical.GasTurbineElement) parts[0]).totalFuelJ;
+                ctx.check(what + ": burns fuel, at gasTurbineFuelFactor x its heating value (within 15 %)", gone > 0 && Math.abs(burnt - want) < 0.15 * want,
+                    String.format("%s %.1f -> %.1f mB, %.1f kJ at the factor; burnt %.1f kJ", fluid, filled, mb, want / 1000, burnt / 1000));
                 ctx.check(what + ": holds the shaft near its speed (over 790 rad/s)", now > 790, String.format("%.2f rad/s", now));
             } else {
                 ctx.check(what + ": below cutoff, no fuel used", Math.abs(mb - filled) < 0.01 * filled, String.format("%s %.1f -> %.1f mB", fluid, filled, mb));
