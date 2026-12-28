@@ -169,7 +169,8 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
 
     /** What it says when it has no room left: nothing on its flange to take it, or what is there takes no more. */
     public String fullStatus(ServerLevel level) {
-        return discharge.piped() || mods.eln.fluid.FluidExport.takes(level, node.coordonate.pos(), discharge().toEnumFacing())
+        // (coupled, not piped(): a pipe Stasis has frozen is still connected)
+        return mods.eln.fluid.FluidPlacement.coupled(this, this) > 0 || mods.eln.fluid.FluidExport.takes(level, node.coordonate.pos(), discharge().toEnumFacing())
             ? "Outlet full / max head" : "Outlet not connected";
     }
 

@@ -304,7 +304,8 @@ public final class DeviceOutlet {
         double waiting = madeKgMb;
         for (double d : made.values()) waiting += d;
         if (!gasOnly && liquidMb() + waiting + mB > capacityMb()) return false;
-        return vessel.P() < headPa && (outlet == null || FluidWorld.nodeFor(outlet).P() < headPa);
+        // (an outlet turned or cut off its full line keeps that pressure, with nothing to let it out: it holds nothing back)
+        return vessel.P() < headPa && (!piped() || FluidWorld.nodeFor(outlet).P() < headPa);
     }
 
     /** What the vessel holds of fluid's species, liquid and gas (mB of fluid, by mass). */

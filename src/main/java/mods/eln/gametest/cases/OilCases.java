@@ -356,7 +356,8 @@ public final class OilCases {
      * <li>pump_unpiped_vents: with nothing on its flange, live crude's gas goes to the air, so its vessel stays near 1 atm
      *     (it stood at its 6 bar head, a sixth full, and stopped: Baughn 2026-12-28);</li>
      * <li>pump_turns_to_its_pipe: beside a pipe but facing another way it says its outlet is not connected; the wrench
-     *     turns it until its flange meets the pipe, and its crude goes in.</li>
+     *     turns it until its flange meets the pipe, and its crude goes in; turned off that full line again, the line's
+     *     pressure left in its outlet doesn't hold it stopped.</li>
      * </ul>
      */
     static final class ProducerNode implements TestCase {
@@ -368,6 +369,9 @@ public final class OilCases {
         mods.eln.sim.IProcess making;
         double made, coldK = Double.NaN, ambientK, minPa = Double.MAX_VALUE;
         mods.eln.oil.TankElement tank;
+        String turned = "";
+        double wentIn;
+        boolean piped;
 
         ProducerNode(String variant) {
             this.variant = variant;
@@ -448,6 +452,12 @@ public final class OilCases {
                     }
                     pump.putFluid(Oil.CRUDE.get(), 1000);
                 });
+                ctx.after(35, () -> {
+                    turned = pump.dischargeRunForTests();
+                    wentIn = mods.eln.sim.fluid.EaUnits.mbOfM3(mods.eln.fluid.FluidWorld.nodeFor(pump.discharge.outlet).liquidVolume());
+                    piped = pump.discharge.piped() && pump.fullStatus(ctx.level()).equals("Outlet full / max head");
+                    mods.eln.fluid.FluidPlacement.turn(pump);
+                });
                 return;
             }
             if (variant.equals("pump_vessel_warms")) {
@@ -506,12 +516,13 @@ public final class OilCases {
             if (variant.equals("pump_turns_to_its_pipe")) {
                 ctx.check("pump turns: the pipe was laid", err == null, "" + err);
                 ctx.check("pump turns: beside its pipe, facing away, it says its outlet is not connected", legacy.equals("Outlet not connected"), legacy);
-                String state = pump.dischargeRunForTests();
-                ctx.line("pump turns: " + state);
-                ctx.check("pump turns: the wrench turned its flange to the pipe", pump.discharge.piped()
-                    && pump.fullStatus(ctx.level()).equals("Outlet full / max head"), state);
-                var run = mods.eln.fluid.FluidWorld.nodeFor(pump.discharge.outlet);
-                ctx.check("pump turns: and its crude went in", mods.eln.sim.fluid.EaUnits.mbOfM3(run.liquidVolume()) > 50, state);
+                ctx.line("pump turns: " + turned);
+                ctx.check("pump turns: the wrench turned its flange to the pipe", piped, turned);
+                ctx.check("pump turns: and its crude went in", wentIn > 50, wentIn + " mB; " + turned);
+                double outletPa = pump.discharge.outlet.P(), head = mods.eln.oil.OilPumpDescriptor.DISCHARGE_HEAD_PA;
+                String state = String.format("outlet %.2f bar, vessel %.2f bar", outletPa / 1e5, pump.discharge.vessel.P() / 1e5);
+                ctx.check("pump turns: off its line, its outlet still holds the line's pressure (what this tests)", !pump.discharge.piped() && outletPa > head, state);
+                ctx.check("pump turns: and it has room again", pump.discharge.room(1), state);
                 return;
             }
             if (variant.equals("pump_vessel_warms")) {

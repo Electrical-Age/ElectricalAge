@@ -203,8 +203,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
   outlet node behind the flange (free flow 200 mB/s of crude, shut-off at 6 bar, the old push's rate and head).
   - The pump's vessel is a sealed wellhead: the well's natural gas goes down the line through a check valve from its
     top (the casing gas), as live crude's gas went before; with nothing on its flange, to the air (its vent never reached
-    the fluid world until 2026-12-28, so it stopped at its head with its vessel mostly empty). Beside a pipe its flange
-    doesn't meet it says "Outlet not connected", and the wrench turns it. `oil_pump_unpiped_vents`,
+    the fluid world until 2026-12-28, so it stopped at its head with its vessel mostly empty). Once full with nothing
+    on its flange it says "Outlet not connected" (not "Outlet full / max head"), and the wrench turns it. `oil_pump_unpiped_vents`,
     `oil_pump_turns_to_its_pipe`. The separator's basin is open (tar sand's crude is dead):
     a float vent and a vacuum breaker, as the furnace's tank.
   - Each stops making when its vessel is full or its vessel or line is at the 6 bar head, so a dead-ended line stops
@@ -529,7 +529,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 - Placement of the shaft and steam machines (Baughn 2026-10-31, replacing the 2026-10-29 rule): shaft parts and the
   steam and fluid machines are placed facing the player (a shaft part's shaft runs across the view), and placing one
   never turns its neighbours. The wrench key with a click turns a shaft part, turbine, gas turbine, plant condenser, lone
-  tank, lone heat exchanger, 50V/200V steam turbine or steam condenser a quarter turn; its shaft re-couples keeping its speed, its ports follow
+  tank, lone heat exchanger, 50V/200V steam turbine, steam condenser or oil pump a quarter turn; its shaft re-couples keeping its speed, its ports follow
   (`TransparentNodeElement.wrenchTurn`, `FluidPlacement.turn`). Tanks and exchangers in a box or stack don't turn. Before,
   placing turned the device and its neighbours to meet the most ports, and nothing turned them back.
   `machines_face_the_player_and_the_wrench_turns_them`.
