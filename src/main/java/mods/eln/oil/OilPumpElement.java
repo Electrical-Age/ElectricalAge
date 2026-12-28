@@ -33,7 +33,8 @@ import java.util.Map;
  * the well's natural gas with it through the casing gas line (Baughn 2026-11-10: PortBridge push becomes the device's
  * pump). Unpiped, it pushes into whatever takes fluid on that face (Baughn 2026-11-03: the drawn outlets did nothing).
  */
-public class OilPumpElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.PoweredDevice {
+public class OilPumpElement extends TransparentNodeElement implements mods.eln.sim.fluid.FluidDevice, mods.eln.node.PoweredDevice,
+    mods.eln.fluid.FluidPlacement.Turnable {
     final OilPumpDescriptor desc;
     final NbtElectricalLoad load = new NbtElectricalLoad("load");
     final Resistor resistor = new Resistor(load, null);
@@ -133,6 +134,12 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
         return discharge.links();
     }
 
+    /** Unpiped, its well's gas goes to the air (else it filled the vessel to its head, and stopped the pump almost empty). */
+    @Override
+    public java.util.List<Vent> fluidVents() {
+        return discharge.vents();
+    }
+
     @Override
     public void beforeFluidStep(double dt) {
         discharge.before(mods.eln.sim.Ambient.kelvin(node.coordonate));
@@ -160,6 +167,12 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
         return front.right();
     }
 
+    /** What it says when it has no room left: nothing on its flange to take it, or what is there takes no more. */
+    public String fullStatus(ServerLevel level) {
+        return discharge.piped() || mods.eln.fluid.FluidExport.takes(level, node.coordonate.pos(), discharge().toEnumFacing())
+            ? "Outlet full / max head" : "Outlet not connected";
+    }
+
     class Pumping implements IProcess {
         @Override
         public void process(double time) {
@@ -176,7 +189,7 @@ public class OilPumpElement extends TransparentNodeElement implements mods.eln.s
             if (source == 0 || !room) {
                 resistor.setR(MnaConst.highImpedance);
                 rate = 0;
-                status = source == 0 ? "No well casing" : "Outlet full / max head";
+                status = source == 0 ? "No well casing" : fullStatus(level);
                 return;
             }
             // an oil lake in its seepage tail gives its pumps only a trickle between them: a pump runs slowly, drawing a share

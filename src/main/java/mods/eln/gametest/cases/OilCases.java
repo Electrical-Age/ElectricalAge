@@ -352,11 +352,16 @@ public final class OilCases {
      *     wall (DeviceOutlet.WALL_UA; before, a vessel its pump drew to vacuum chilled to 226 K and stayed there);</li>
      * <li>pump_keeps_sump: making 24 mB/s of live crude into a pipe and a tank, its pump sends the crude on but stops at its
      *     sump, so its vessel is never drawn to a vacuum (it stood at 0.07 Pa, the solver sub-stepping on every lot;
-     *     Baughn 2026-12-22).</li>
+     *     Baughn 2026-12-22);</li>
+     * <li>pump_unpiped_vents: with nothing on its flange, live crude's gas goes to the air, so its vessel stays near 1 atm
+     *     (it stood at its 6 bar head, a sixth full, and stopped: Baughn 2026-12-28);</li>
+     * <li>pump_turns_to_its_pipe: beside a pipe but facing another way it says its outlet is not connected; the wrench
+     *     turns it until its flange meets the pipe, and its crude goes in.</li>
      * </ul>
      */
     static final class ProducerNode implements TestCase {
-        static final String[] VARIANTS = {"pump_legacy_tank", "separator_legacy_tank", "pump_dead_end", "pump_vessel_warms", "pump_keeps_sump"};
+        static final String[] VARIANTS = {"pump_legacy_tank", "separator_legacy_tank", "pump_dead_end", "pump_vessel_warms", "pump_keeps_sump",
+            "pump_unpiped_vents", "pump_turns_to_its_pipe"};
         final String variant;
         String legacy = "", err;
         mods.eln.oil.OilPumpElement pump;
@@ -414,6 +419,37 @@ public final class OilCases {
                 });
                 return;
             }
+            if (variant.equals("pump_unpiped_vents")) {
+                pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(0 + (81 << 6), p);
+                // (500 mB, live: its gas alone would stand at about 7 bar over it)
+                ctx.after(2, () -> {
+                    pump.putFluid(Oil.CRUDE.get(), 500);
+                    made = pump.discharge.liquidMb();
+                });
+                return;
+            }
+            if (variant.equals("pump_turns_to_its_pipe")) {
+                pump = pumpFacingEast(ctx, 0 + (81 << 6), p);
+                pump.front = pump.front.right();   // (one turn past its pipe: three more bring it round)
+                pump.reconnect();
+                try {
+                    PipeCases.lay(ctx, ctx.at(2, 1, 1), 0, 0, 6, 8, 8, 6, 8);
+                } catch (IllegalStateException e) {
+                    err = e.getMessage();
+                }
+                ctx.after(5, () -> {
+                    legacy = pump.fullStatus(ctx.level()) + (pump.discharge.piped() ? ", piped" : "");
+                    var player = ctx.player();
+                    mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, true);
+                    try {
+                        for (int i = 0; i < 3; i++) pump.node.onBlockActivated(player, mods.eln.misc.Direction.YP, 0.5f, 1f, 0.5f);
+                    } finally {
+                        mods.eln.server.PlayerKeys.set(player, mods.eln.server.PlayerKeys.WRENCH, false);
+                    }
+                    pump.putFluid(Oil.CRUDE.get(), 1000);
+                });
+                return;
+            }
             if (variant.equals("pump_vessel_warms")) {
                 pump = (mods.eln.oil.OilPumpElement) ctx.placeTransparent(0 + (81 << 6), p);
                 ctx.after(2, () -> {
@@ -459,6 +495,25 @@ public final class OilCases {
         }
 
         public void measure(TestContext ctx) {
+            if (variant.equals("pump_unpiped_vents")) {
+                double bar = pump.discharge.vessel.P() / 1e5, left = pump.discharge.liquidMb();
+                String state = String.format("%.2f bar, %.0f mB left of %.0f", bar, left, made);
+                ctx.line("pump unpiped: " + state);
+                ctx.check("pump unpiped: its gas went to the air", bar < 1.5, state);
+                ctx.check("pump unpiped: its liquid did not", left > 350, state);
+                return;
+            }
+            if (variant.equals("pump_turns_to_its_pipe")) {
+                ctx.check("pump turns: the pipe was laid", err == null, "" + err);
+                ctx.check("pump turns: beside its pipe, facing away, it says its outlet is not connected", legacy.equals("Outlet not connected"), legacy);
+                String state = pump.dischargeRunForTests();
+                ctx.line("pump turns: " + state);
+                ctx.check("pump turns: the wrench turned its flange to the pipe", pump.discharge.piped()
+                    && pump.fullStatus(ctx.level()).equals("Outlet full / max head"), state);
+                var run = mods.eln.fluid.FluidWorld.nodeFor(pump.discharge.outlet);
+                ctx.check("pump turns: and its crude went in", mods.eln.sim.fluid.EaUnits.mbOfM3(run.liquidVolume()) > 50, state);
+                return;
+            }
             if (variant.equals("pump_vessel_warms")) {
                 double T = pump.discharge.vessel == null ? Double.NaN : pump.discharge.vessel.T();
                 String state = String.format("put in at %.1f K, now %.1f K, air %.1f K", coldK, T, ambientK);

@@ -17,6 +17,12 @@ public final class FluidExport {
     private FluidExport() {
     }
 
+    /** Is there a block that takes fluid (as push would give it) on FACE of the block at POS? */
+    public static boolean takes(ServerLevel level, BlockPos pos, Direction face) {
+        BlockPos there = pos.relative(face);
+        return level.isLoaded(there) && level.getCapability(Capabilities.Fluid.BLOCK, there, face.getOpposite()) != null;
+    }
+
     /** Push up to `max` mB of FROM's fluid out of the block at POS through FACE; what moved (mB). */
     public static int push(ElementFluidHandler from, ServerLevel level, BlockPos pos, Direction face, int max) {
         int have = from.getFluidAmount();
