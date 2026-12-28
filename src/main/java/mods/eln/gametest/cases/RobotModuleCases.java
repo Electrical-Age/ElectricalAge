@@ -192,6 +192,14 @@ public final class RobotModuleCases {
                 c.check("a saw on its end", r.modules.tip() != null, "");
                 c.check("down", r.commands.accept(new Command.Mast(9)) == Result.OK, "");
             });
+            c.after(222, () -> {
+                var m = new mods.eln.robotics.bogie.RobotMenu(1, c.player().getInventory(), r, false);
+                m.broadcastChanges();
+                c.check("its screen: how far the mast is out", m.status.mast() == 0, m.status + "");
+                c.check("... and refuses it while it moves", m.clickMenuButton(c.player(), mods.eln.robotics.bogie.RobotMenu.order(mods.eln.robotics.bogie.RobotMenu.Order.MAST_OUT, 0)), "");
+                for (int i = 0; i < 5; i++) m.broadcastChanges();
+                c.check("busy", m.status.refused() == Result.BUSY, m.status + "");
+            });
             c.after(20, () -> c.check("says so", r.commands.state() == Protocol.State.MAST, r.commands.state() + ""));
             c.after(110, () -> {
                 // (rail 6, mast 5, tubes 4..2, saw 1)

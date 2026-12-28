@@ -18,9 +18,9 @@ import java.util.List;
 /**
  * Server -> client: what a robot's open screen (RobotMenu, by its container id) shows. free: an address nothing on its bus
  * has (0: none left, or no bus to ask); others: how many more devices there have the robot's own; refused: how the screen's
- * last order was turned down (OK: it wasn't).
+ * last order was turned down (OK: it wasn't); mast: how far out, -1: it has none.
  */
-public record RobotStatusPayload(int containerId, int address, int free, int others, boolean onBus, State state, Result fault, Result refused,
+public record RobotStatusPayload(int containerId, int address, int free, int others, boolean onBus, State state, Result fault, Result refused, int mast,
                                  BlockPos at, Direction facing, float supply, String here, List<String> stations) implements CustomPacketPayload {
     public static final Type<RobotStatusPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Eln.MODID, "robot_status"));
     private static final StreamCodec<ByteBuf, List<String>> NAMES = ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list());
@@ -35,6 +35,7 @@ public record RobotStatusPayload(int containerId, int address, int free, int oth
         b.writeEnum(state);
         b.writeEnum(fault);
         b.writeEnum(refused);
+        b.writeByte(mast);
         b.writeBlockPos(at);
         b.writeEnum(facing);
         b.writeFloat(supply);
@@ -44,7 +45,7 @@ public record RobotStatusPayload(int containerId, int address, int free, int oth
 
     static RobotStatusPayload read(FriendlyByteBuf b) {
         return new RobotStatusPayload(b.readContainerId(), b.readUnsignedByte(), b.readUnsignedByte(), b.readVarInt(), b.readBoolean(), b.readEnum(State.class),
-            b.readEnum(Result.class), b.readEnum(Result.class), b.readBlockPos(), b.readEnum(Direction.class), b.readFloat(), b.readUtf(), NAMES.decode(b));
+            b.readEnum(Result.class), b.readEnum(Result.class), b.readByte(), b.readBlockPos(), b.readEnum(Direction.class), b.readFloat(), b.readUtf(), NAMES.decode(b));
     }
 
     @Override

@@ -7,6 +7,7 @@ import mods.eln.robotics.bogie.RobotMenu;
 import mods.eln.robotics.bogie.RobotMenu.Order;
 import mods.eln.robotics.bogie.RobotStatusPayload;
 import mods.eln.robotics.bogie.RobotText;
+import mods.eln.robotics.module.RobotModules;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -27,12 +28,15 @@ import static mods.eln.i18n.I18N.tr;
  * to a station, and set its bus address. Every press is a menu button (RobotMenu).
  */
 public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
-    private static final Map<Order, String> ARROWS = Map.of(Order.FORWARD, "forward", Order.BACK, "back", Order.LEFT, "left", Order.RIGHT, "right",
-        Order.UP, "up", Order.DOWN, "down", Order.TURN_LEFT, "turn_left", Order.TURN_RIGHT, "turn_right");
+    private static final Map<Order, String> ARROWS = Map.ofEntries(Map.entry(Order.FORWARD, "forward"), Map.entry(Order.BACK, "back"), Map.entry(Order.LEFT, "left"), Map.entry(Order.RIGHT, "right"),
+        Map.entry(Order.UP, "up"), Map.entry(Order.DOWN, "down"), Map.entry(Order.TURN_LEFT, "turn_left"), Map.entry(Order.TURN_RIGHT, "turn_right"),
+        Map.entry(Order.MAST_IN, "mast_in"), Map.entry(Order.MAST_OUT, "mast_out"));
 
     private final Layout.Result layout;
     private int step;
     private Button steps, free;
+    /** Only for a robot with a mast. */
+    private final List<Button> mast = new java.util.ArrayList<>();
     private EaField address;
     /** What was typed there last is no address. */
     private boolean badAddress;
@@ -68,6 +72,8 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
             case TURN_LEFT -> tr("Turn left");
             case TURN_RIGHT -> tr("Turn right");
             case STOP -> tr("Stop");
+            case MAST_IN -> tr("Retract");
+            case MAST_OUT -> tr("Extend");
         };
     }
 
@@ -79,7 +85,11 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
     @Override
     protected void init() {
         super.init();
-        ARROWS.forEach((o, id) -> button(id, label(o), null, () -> press(RobotMenu.order(o, step))));
+        mast.clear();
+        ARROWS.forEach((o, id) -> {
+            Button b = button(id, label(o), null, () -> press(RobotMenu.order(o, step)));
+            if (o == Order.MAST_IN || o == Order.MAST_OUT) mast.add(b);
+        });
         steps = button("step", steps(), tr("Blocks moved per click"), () -> {
             step = (step + 1) % RobotMenu.STEPS.length;
             steps.setMessage(Component.literal(steps()));
@@ -117,6 +127,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         super.containerTick();
         RobotStatusPayload s = menu.status;
         address.setFromDevice(address());
+        for (Button b : mast) b.visible = s != null && s.mast() >= 0;
         free.visible = s != null && s.free() != 0 && (s.address() == 0 || s.others() > 0);
         if (free.visible) free.setMessage(Component.literal(tr("Use %1$", s.free())));
     }
@@ -136,6 +147,7 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         line(g, "state", RobotText.of(s.state()), s.state() == Protocol.State.FAULT ? ElnScreen.ERROR_TEXT : s.state() == Protocol.State.IDLE ? ElnScreen.LABEL : ElnScreen.OK_TEXT);
         line(g, "where", tr("%1$, facing %2$", s.at().toShortString(), s.facing().getSerializedName()), ElnScreen.LABEL);
         if (refused || fault) line(g, "fault", refused ? RobotText.of(s.refused()) : RobotText.fault(s.fault(), s.supply()), ElnScreen.ERROR_TEXT);
+        if (s.mast() >= 0) line(g, "mast", tr("Mast %1$ of %2$ blocks", s.mast(), RobotModules.MAST_REACH), ElnScreen.LABEL);
         line(g, "stationsl", s.stations().isEmpty() ? tr("No stations: name one with a pendant") : tr("Send to station:"), ElnScreen.LABEL);
         if (badAddress) line(g, "bus", tr("Only 17 to 255"), ElnScreen.ERROR_TEXT);
         else if (s.others() > 0) line(g, "bus", tr("Address taken"), ElnScreen.ERROR_TEXT);
