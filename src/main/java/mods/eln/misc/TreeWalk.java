@@ -3,6 +3,7 @@ package mods.eln.misc;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Comparator;
@@ -12,7 +13,8 @@ import java.util.Set;
 
 /**
  * The blocks of one tree, from where it is cut: logs that touch (corners too) up to RANGE steps on, and leaves up to
- * LEAF_RANGE steps, which carry it into no other tree joined by its crown alone. The nearest come first. The Electrical
+ * LEAF_RANGE steps, which carry it into no other tree joined by its crown alone; farther out only the leaves held by those
+ * (the game's own distance from a log rises from one to the next), which would decay. The nearest come first. The Electrical
  * Axe and a robot's Saw both fell by it (the rule is Botania's Terra Truncator's, used with its licence's permission).
  */
 public final class TreeWalk {
@@ -50,6 +52,7 @@ public final class TreeWalk {
     public @org.jspecify.annotations.Nullable BlockPos next(Level level) {
         for (Step s; (s = todo.poll()) != null; ) {
             if (s.range <= 0 || !done.add(s.at)) continue;
+            int far = s.range == 1 && level.isLoaded(s.at) ? level.getBlockState(s.at).getValueOrElse(LeavesBlock.DISTANCE, 0) : 0;
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
                 BlockPos p = s.at.offset(dx, dy, dz);
                 if (p.getY() < floor || level.isOutsideBuildHeight(p) || done.contains(p)) continue;
@@ -58,7 +61,10 @@ public final class TreeWalk {
                     continue;
                 }
                 BlockState b = level.getBlockState(p);
-                if (isTree(b)) todo.add(new Step(p, b.is(BlockTags.LOGS) ? s.range - 1 : Math.min(LEAF_RANGE, s.range - 1)));
+                if (!isTree(b)) continue;
+                int range = b.is(BlockTags.LOGS) ? s.range - 1 : Math.min(LEAF_RANGE, s.range - 1);
+                if (range == 0 && far > 0 && Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 1 && b.getValueOrElse(LeavesBlock.DISTANCE, 0) == far + 1) range = 1;
+                todo.add(new Step(p, range));
             }
             return s.at;
         }

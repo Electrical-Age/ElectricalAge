@@ -312,20 +312,22 @@ public final class RobotModuleCases {
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int y = 2; y <= 4; y++) if (dx != 0 || dz != 0 || y == 4)
                 l.setBlock(foot.offset(dx, y, dz), Blocks.OAK_LEAVES.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, Math.abs(dx) + Math.abs(dz) + (y == 4 ? 1 : 0)), Block.UPDATE_ALL);
+            for (int dx = 3; dx <= 5; dx++)   // (a bough beyond the walk's own range)
+                l.setBlock(foot.offset(dx, 3, 0), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, dx), Block.UPDATE_ALL);
             c.after(12, () -> {
                 bolt(r, ModuleType.SAW, CORE, Direction.NORTH);
                 bolt(r, ModuleType.CRATE, CORE, Direction.EAST);
                 c.check("off", r.commands.accept(new Command.Use(ModuleType.SAW)) == Result.OK, "");
             });
             for (int t = 13; t < 120; t++) c.after(t, () -> {
-                for (BlockPos p : BlockPos.betweenClosed(foot.offset(-2, 0, -2), foot.offset(2, 4, 2)))
+                for (BlockPos p : BlockPos.betweenClosed(foot.offset(-2, 0, -2), foot.offset(5, 4, 2)))
                     if (l.getBlockState(p).getValueOrElse(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 0) >= 7) orphans++;
             });
         }
 
         public void measure(TestContext c) {
             c.check("no leaf was ever cut off", orphans == 0, orphans + " seen");
-            c.check("all of it", treeLeft(c, foot) == 0 && r.commands.fault() == Result.OK, treeLeft(c, foot) + " left, " + r.commands.fault());
+            c.check("all of it, the bough too", treeLeft(c, foot) == 0 && treeLeft(c, foot.east(3)) == 0 && r.commands.fault() == Result.OK, treeLeft(c, foot) + " left, " + r.commands.fault());
             c.check("nothing on the ground", c.drops(foot, 5).isEmpty(), c.drops(foot, 5) + "");
             c.check("the logs in the crate", r.crates().get(0).countItem(Items.OAK_LOG) == 4, "");
             r.crates().get(0).clearContent();
