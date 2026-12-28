@@ -101,6 +101,43 @@ class PumpTest {
         assertTrue(lift[1] > 0.7 * 2e5, "an anyPhase pump makes most of its head on gas: " + lift[1]);
     }
 
+    /**
+     * An inline pump running dry (Incognito, 2026-12-28): its inlet at 0.1 Pa, 2.6 bar behind it. It moves nothing to speak
+     * of, and must put next to nothing into the fluid; with gas's work taken as volume times lift it gave ~90 W for
+     * ever, and had the oil shut in behind it at 470 C. From an atmosphere with a small lift the work is still volume
+     * times lift, and a liquid's always is. The slope in the drive follows.
+     */
+    @Test
+    void anyPhasePumpAtAVacuumDoesNoWork() {
+        double[] p = {0.1, 1e5, 1e5}, up = {2.6e5, 2.6e5, 1e3}, share = new double[3];
+        for (int k = 0; k < 3; k++) {
+            Network net = new Network();
+            var a = net.add(new Network.Node(1e-3, 0, 1, false).fill(0, p[k] * 1e-3 / (287.05 * 300), 300));
+            var b = net.add(new Network.Node(1e-3, 0, 1, false).fill(0, (p[k] + up[k]) * 1e-3 / (287.05 * 300), 300));
+            var e = pump(net, a, b, 0.1, 2.5e6);
+            e.anyPhase = true;
+            double[] w = Network.pumpWork(e);
+            e.anyPhase = false;
+            e.h0 = 2.5e6 / Network.prime(e);   // (the same head and flow as the anyPhase pump's, its work volume times lift)
+            share[k] = w[0] / Network.pumpWork(e)[0];
+            e.anyPhase = true;
+            e.h0 = 2.5e6;
+            // (the slope in the drive, by the outlet's pressure)
+            double d = 1, dp = Network.portP(a, 0) - Network.portP(b, 0);
+            e.boost = d;
+            double hi = Network.pumpWork(e)[0];
+            e.boost = -d;
+            double lo = Network.pumpWork(e)[0];
+            e.boost = 0;
+            System.out.printf("pump from %.1f Pa up %.0f Pa (dp %.0f): %.4g W, %.4g of volume x lift; slope %.4g, by differences %.4g%n", p[k], up[k], dp, w[0],
+                share[k], w[1], (hi - lo) / (2 * d));
+            assertEquals((hi - lo) / (2 * d), w[1], 1e-3 * Math.abs(w[1]) + 1e-12, "slope");
+        }
+        assertTrue(share[0] < 1e-3, "from a vacuum: " + share[0]);
+        assertTrue(share[1] > 0.5 && share[1] < 0.8, "compressed 3.6 times, the adiabatic work: " + share[1]);
+        assertTrue(share[2] > 0.98 && share[2] <= 1, "a small lift: " + share[2]);
+    }
+
     @Test
     void slopesMatchFiniteDifferences() {
         Network net = new Network();

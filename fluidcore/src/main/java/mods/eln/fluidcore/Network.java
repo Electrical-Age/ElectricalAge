@@ -183,6 +183,8 @@ public final class Network {
         public final double dz;
         /** With FREEZE_HEAD: the densities each stream's head is weighed by, taken at the step's start (NaN: live). */
         double rhoA = Double.NaN, rhoB = Double.NaN;
+        /** With FREEZE_HEAD, an anyPhase pump's: its inlet's gas pressure (Pa) and the liquid's share of its draw at the step's start (NaN: live). */
+        double pInA = Double.NaN, wetA = Double.NaN;
         /** With FREEZE_HEAD, a gas pump's: its gas's own density at the step's start, what pumpWork weighs its flow by (NaN: live). */
         double rhoG = Double.NaN;
         public Kind kind = Kind.PIPE;
@@ -674,12 +676,17 @@ public final class Network {
         return e.a.fluid.rhoGas() * (1 - e.a.fluid.liquidWindow(e.fa));
     }
 
+    /** (gamma - 1) / gamma of the gas an anyPhase pump compresses (a diatomic gas's): its work a volume drawn is p ((1 + P / p)^n - 1) / n. */
+    static final double GAS_WORK_N = 2.0 / 7;
+
     /**
      * The power a pump puts into the fluid (W) at its current states, and its slope in the drive: q P / (rho eta), P the
      * pressure it lifts by (a softplus of -drive, SPLIT_DP wide: nothing where the flow runs downhill on its own). A
      * gas pump's rho is its gas's own density: q already carries the share of the port above the liquid, and dividing
      * by gasDraw, which carries it too, cancelled it, so a pump with its port all but under water took its full dry
-     * power to move next to nothing (spec Flux.Impl.pumpWork).
+     * power to move next to nothing (spec Flux.Impl.pumpWork). An anyPhase pump's P is, for the gas in its draw, the
+     * adiabatic work of compressing it from the inlet's pressure (GAS_WORK_N): the same for a small lift, next to
+     * nothing from a vacuum.
      */
     static double[] pumpWork(Edge e) {
         if (e.kind != Kind.PUMP) return null;
@@ -688,6 +695,14 @@ public final class Network {
         double rho = e.gas ? Double.isNaN(e.rhoG) ? e.a.fluid.rhoGas() : e.rhoG : Double.isNaN(e.rhoA) ? rhoDraw(e.a, e.fa) : e.rhoA;
         if (qs[0] == 0 || !(rho > 0) || !(e.eta > 0)) return new double[2];
         double S = SPLIT_DP, x = -arg / S, P = S * spc(x), dP = -sgc(x), k = 1 / (rho * e.eta);
+        if (e.anyPhase && !e.gas) {
+            // (gas is squeezed as it is lifted, so its volume times the lift is far too much: an inline pump at a drained
+            // inlet of 0.1 Pa put 50-150 W into the oil shut in behind it for ever, moving nothing, and had it at 470 C)
+            double wet = Double.isNaN(e.wetA) ? e.a.fluid.liquidWindow(e.fa) : e.wetA;
+            double pIn = Math.max(1e-3, Double.isNaN(e.pInA) ? e.a.P() : e.pInA), up = Math.pow(1 + P / pIn, GAS_WORK_N);
+            dP *= wet + (1 - wet) * up / (1 + P / pIn);
+            P = wet * P + (1 - wet) * pIn * (up - 1) / GAS_WORK_N;
+        }
         return new double[]{qs[0] * P * k, (qs[2] * P + qs[0] * dP) * k};
     }
 
@@ -1064,6 +1079,9 @@ public final class Network {
             e.rhoA = !f ? Double.NaN : e.kind == Kind.TURBINE ? e.a.fluid.rhoGas() : e.gas ? gasDraw(e) : rhoDraw(e.a, e.fa);
             e.rhoB = f ? rhoDraw(e.b, e.fb) : Double.NaN;
             e.rhoG = f && e.kind == Kind.PUMP && e.gas ? e.a.fluid.rhoGas() : Double.NaN;
+            boolean squeeze = f && e.kind == Kind.PUMP && e.anyPhase;
+            e.pInA = squeeze ? e.a.P() : Double.NaN;
+            e.wetA = squeeze ? e.a.fluid.liquidWindow(e.fa) : Double.NaN;
             e.bleed = 0;
             if (e.gasOnly) {
                 e.gasShare = Math.max(0, 1 - e.a.fluid.liquidWindow(e.fa));
