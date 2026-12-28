@@ -157,8 +157,18 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     }
 
     @Override
-    public Footprint footprint() {
+    public Footprint footprint(int mast) {
         return Footprint.CORE;
+    }
+
+    @Override
+    public Result mast(BlockPos at, Direction facing, int from, int to) {
+        return Result.INVALID;
+    }
+
+    @Override
+    public double mastForce(boolean out) {
+        return 0;
     }
 
     @Override
@@ -194,12 +204,12 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         data.look(l, from);
         data.look(l, to);
         if (!data.graph.joined(from, way)) return Result.NO_RAIL;
-        return clear(footprint().at(to, facing));
+        return clear(footprint(driver.motion().mast()).at(to, facing));
     }
 
     @Override
     public Result turn(BlockPos at, Direction facing, boolean clockwise) {
-        return clear(footprint().turning(at, facing, clockwise));
+        return clear(footprint(driver.motion().mast()).turning(at, facing, clockwise));
     }
 
     /** May it be in these blocks: each where things tick and time runs, with nothing solid but rails in it? */
@@ -279,7 +289,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         super.onAddedToLevel();
         if (!(level() instanceof ServerLevel l)) return;
         RailNet.of(l).join(this);
-        claim(driver.cells(clock, footprint()));   // (another robot there, in a restored chunk: it keeps the place, and this one can't move)
+        claim(driver.cells(clock, this::footprint));   // (another robot there, in a restored chunk: it keeps the place, and this one can't move)
     }
 
     @Override

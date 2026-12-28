@@ -72,6 +72,26 @@ class FootprintTest {
         assertEquals(Set.of(BlockPos.ZERO), Footprint.CORE.turning(BlockPos.ZERO, Direction.EAST, true), "the core turns in place");
     }
 
+    /** A mast 16 out ahead swings through a quarter disc: every block the far end's middle passes is in it, in good time. */
+    @Test
+    void aLongMastAhead() {
+        List<Vec3i> l = new java.util.ArrayList<>(List.of(Vec3i.ZERO));
+        for (int i = 1; i <= 18; i++) l.add(new Vec3i(0, 0, -i));
+        long t0 = System.nanoTime();
+        Set<BlockPos> s = new Footprint(l).turning(BlockPos.ZERO, Direction.NORTH, true);
+        double ms = (System.nanoTime() - t0) / 1e6;
+        for (int i = 0; i <= 9000; i++) {
+            double th = Math.toRadians(i / 100.0);
+            for (int r = 0; r <= 18; r++) {
+                BlockPos p = b((int) Math.round(r * Math.sin(th)), (int) -Math.round(r * Math.cos(th)));
+                assertTrue(s.contains(p), "at " + r + ", " + i / 100.0 + " degrees: " + p);
+            }
+        }
+        for (BlockPos p : s) assertTrue(Math.hypot(p.getX(), p.getZ()) < 18.5 + 0.8 && p.getX() >= -1 && p.getZ() <= 1, "in reach: " + p);
+        System.out.printf("a mast 18 ahead: %d blocks, %.1f ms%n", s.size(), ms);
+        assertTrue(ms < 100, ms + " ms");
+    }
+
     @Test
     void facingTurnsIt() {
         Footprint f = new Footprint(List.of(Vec3i.ZERO, new Vec3i(1, 2, -1)));   // right, up, ahead

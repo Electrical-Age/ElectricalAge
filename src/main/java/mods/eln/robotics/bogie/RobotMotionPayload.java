@@ -30,6 +30,7 @@ public record RobotMotionPayload(int entityId, RobotMotion motion, long now) imp
         b.writeByte(motion.facing().get3DDataValue() | motion.way().get3DDataValue() << 4);
         b.writeByte(motion.kind().ordinal());
         b.writeByte(motion.quarters());
+        b.writeByte(motion.mast());
         for (double d : new double[]{s.from(), s.v0(), s.to(), s.vmax(), s.accel()}) b.writeDouble(d);
         b.writeVarLong(s.startTick());
         b.writeVarLong(now);
@@ -39,11 +40,11 @@ public record RobotMotionPayload(int entityId, RobotMotion motion, long now) imp
         int id = b.readVarInt();
         var from = b.readBlockPos();
         int ways = b.readByte();
-        var kind = RobotMotion.Kind.values()[Math.floorMod(b.readByte(), 3)];
-        int quarters = b.readByte();
+        var kind = RobotMotion.Kind.byId(b.readByte());
+        int quarters = b.readByte(), mast = b.readByte();
         double from0 = b.readDouble(), v0 = b.readDouble(), to = b.readDouble(), vmax = b.readDouble(), accel = b.readDouble();
         Segment s = new Segment(b.readVarLong(), from0, v0, to, vmax, accel);
-        return new RobotMotionPayload(id, new RobotMotion(from, Direction.from3DDataValue(ways & 7), kind, Direction.from3DDataValue(ways >> 4 & 7), quarters, s), b.readVarLong());
+        return new RobotMotionPayload(id, new RobotMotion(from, Direction.from3DDataValue(ways & 7), kind, Direction.from3DDataValue(ways >> 4 & 7), quarters, s, mast), b.readVarLong());
     }
 
     @Override

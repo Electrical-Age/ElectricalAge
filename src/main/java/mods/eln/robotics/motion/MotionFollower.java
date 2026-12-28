@@ -31,7 +31,7 @@ public final class MotionFollower {
     /** The last three paces seen: their middle one counts, so one hitch at either end doesn't. */
     private final double[] seen = {1, 1, 1};
     private int next;
-    private double dx, dy, dz, dturn;
+    private double dx, dy, dz, dturn, dmast;
 
     /** The motion m, at tick now of its clock. */
     public MotionFollower(RobotMotion m, long now) {
@@ -42,6 +42,7 @@ public final class MotionFollower {
     /** Word from the server: this is its motion, and its clock is at now. */
     public void hear(RobotMotion m, long now) {
         Pose was = pose();
+        double mastWas = mast();
         if (since >= PACED) {
             double p = Mth.clamp((now - heard) / (double) since, 0, FASTEST);
             if (since >= SURE) Arrays.fill(seen, p);
@@ -62,6 +63,8 @@ public final class MotionFollower {
         dy = was.y() - p.y();
         dz = was.z() - p.z();
         dturn = Math.IEEEremainder(was.turn() - p.turn(), 2 * Math.PI);
+        dmast = mastWas - m.mast(clock);
+        if (Math.abs(dmast) > LOST_BLOCKS) dmast = 0;
         if (dx * dx + dy * dy + dz * dz > LOST_BLOCKS * LOST_BLOCKS) dx = dy = dz = dturn = 0;
     }
 
@@ -73,6 +76,12 @@ public final class MotionFollower {
         dy *= EASE;
         dz *= EASE;
         dturn *= EASE;
+        dmast *= EASE;
+    }
+
+    /** How far its mast is out, blocks. */
+    public double mast() {
+        return motion.mast(clock) + dmast;
     }
 
     public Pose pose() {

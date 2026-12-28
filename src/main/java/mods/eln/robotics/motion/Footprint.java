@@ -3,9 +3,12 @@ package mods.eln.robotics.motion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -20,16 +23,15 @@ public final class Footprint {
      * the core swings 0.08 past the 3x3 square.
      */
     public static final double DIP = 0.1;
-    private static final int STEPS = 90;
+    /** A turn is followed in steps that move no part of it further than this (blocks). */
+    private static final double STEP = 0.02;
 
     private final Set<Vec3i> cells;
-    /** The offsets a quarter turn passes through, from facing north: clockwise (seen from above), and the other way. */
-    private final Set<Vec3i> right, left;
+    /** The offsets a quarter turn passes through, from facing north: clockwise (seen from above), and the other way; worked out when asked for. */
+    private @Nullable Set<Vec3i> right, left;
 
     public Footprint(Collection<Vec3i> cells) {
         this.cells = java.util.Collections.unmodifiableSet(new LinkedHashSet<>(cells));
-        right = sweep(1);
-        left = sweep(-1);
     }
 
     public Set<Vec3i> cells() {
@@ -43,7 +45,8 @@ public final class Footprint {
 
     /** The blocks a quarter turn from facing passes through, its first and last included. */
     public Set<BlockPos> turning(BlockPos core, Direction facing, boolean clockwise) {
-        return place(clockwise ? right : left, core, facing);
+        if (clockwise) return place(right == null ? right = sweep(1) : right, core, facing);
+        return place(left == null ? left = sweep(-1) : left, core, facing);
     }
 
     private static Set<BlockPos> place(Set<Vec3i> offsets, BlockPos core, Direction facing) {
@@ -68,26 +71,29 @@ public final class Footprint {
      */
     private Set<Vec3i> sweep(int sign) {
         Set<Vec3i> out = new LinkedHashSet<>(cells);
+        Map<Long, Set<Vec3i>> columns = new HashMap<>();   // (what a column passes doesn't depend on its height)
         for (Vec3i c : cells) {
             int cx = c.getX(), cz = c.getZ();
             if (cx == 0 && cz == 0) continue;
-            int reach = (int) Math.ceil(Math.hypot(Math.abs(cx) + 0.5, Math.abs(cz) + 0.5));
-            for (int x = -reach; x <= reach; x++)
-                for (int z = -reach; z <= reach; z++)
-                    if (passes(cx, cz, x, z, sign)) out.add(new Vec3i(x, c.getY(), z));
+            for (Vec3i p : columns.computeIfAbsent((long) cx << 32 | cz & 0xFFFFFFFFL, k -> passed(cx, cz, sign))) out.add(new Vec3i(p.getX(), c.getY(), p.getZ()));
         }
         return java.util.Collections.unmodifiableSet(out);
     }
 
-    /** Does the unit square at (cx, cz), turned a quarter about the origin, reach deeper than DIP into the one at (x, z)? */
-    private static boolean passes(int cx, int cz, int x, int z, int sign) {
-        for (int i = 0; i <= STEPS; i++) {
-            double th = sign * Math.PI / 2 * i / STEPS, cos = Math.cos(th), sin = Math.sin(th);
+    /** The squares that the unit square at (cx, cz), turned a quarter about the origin, reaches deeper than DIP into. */
+    private static Set<Vec3i> passed(int cx, int cz, int sign) {
+        Set<Vec3i> out = new LinkedHashSet<>();
+        int steps = (int) Math.ceil(Math.PI / 2 * (Math.hypot(cx, cz) + 0.71) / STEP);
+        for (int i = 0; i <= steps; i++) {
+            double th = sign * Math.PI / 2 * i / steps, cos = Math.cos(th), sin = Math.sin(th);
             // (x right, z back: a turn clockwise seen from above takes +x to +z)
             double mx = cx * cos - cz * sin, mz = cx * sin + cz * cos;
-            if (overlap(mx - x, mz - z, cos, sin)) return true;
+            int x0 = (int) Math.round(mx), z0 = (int) Math.round(mz);
+            for (int x = x0 - 1; x <= x0 + 1; x++)
+                for (int z = z0 - 1; z <= z0 + 1; z++)
+                    if (overlap(mx - x, mz - z, cos, sin)) out.add(new Vec3i(x, 0, z));
         }
-        return false;
+        return out;
     }
 
     /**

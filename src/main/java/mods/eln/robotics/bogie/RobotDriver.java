@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.IntFunction;
 
 /**
  * What moves a robot: the steps left to do, the motion it is in, and what it may do next. Each tick it makes sure of the
@@ -28,7 +29,8 @@ import java.util.Set;
  */
 public final class RobotDriver {
     /** A run, and a turn (positions in radians). 400 V (Baughn 2026-12-27); a lift at full speed takes 7.4 kW of a feeder's 10. */
-    public static final Drive RUN = new Drive(400, 3, 1.5, 20, 0.82, 200), TURN = new Drive(400, 1.6, 3, 20, 0.82, 200);
+    public static final Drive RUN = new Drive(400, 3, 1.5, 20, 0.82, 200), TURN = new Drive(400, 1.6, 3, 20, 0.82, 200),
+        MAST = new Drive(400, 1.5, 1.5, 20, 0.82, 200);
     /** This long without power and the command under way is over (LOW_POWER). */
     public static final int GIVE_UP_TICKS = 100;
     /** The least ticks between two changes of speed, after a tick that wasn't paid in full too; and how much of a change counts. */
@@ -46,6 +48,9 @@ public final class RobotDriver {
         /** May it make a quarter turn here? */
         Result turn(BlockPos at, Direction facing, boolean clockwise);
 
+        /** May its mast go from this far out (blocks) to that far, one block on or back? INVALID: it has none, or not so long. */
+        Result mast(BlockPos at, Direction facing, int from, int to);
+
         /** Have these blocks, and no others, kept for it; false (nothing changes): another robot has one. */
         boolean claim(Collection<BlockPos> cells);
 
@@ -58,17 +63,34 @@ public final class RobotDriver {
         /** What its rail would keep giving, a tick, if it asked for this much every tick, J. */
         double grant(BlockPos rail, double joules);
 
-        Footprint footprint();
+        /** The blocks it takes up with its mast this far out. */
+        Footprint footprint(int mast);
+
+        /** What its mast moves against going out (or in), N; under 0: it goes by its own weight. */
+        double mastForce(boolean out);
 
         double massKg();
     }
 
-    /** One thing after another: a straight run (way, that many rails), or a turn (way null: quarters, clockwise over 0). */
-    public record Step(@Nullable Direction way, int n) {
+    /** One thing after another: a straight run (way, that many rails), a turn (way null: quarters, clockwise over 0), or the mast (blocks out, in under 0). */
+    public record Step(@Nullable Direction way, int n, boolean mast) {
         static final Codec<Step> CODEC = RecordCodecBuilder.create(i -> i.group(
             Direction.CODEC.optionalFieldOf("way").forGetter(s -> Optional.ofNullable(s.way)),
-            Codec.INT.fieldOf("n").forGetter(Step::n)
-        ).apply(i, (w, n) -> new Step(w.orElse(null), n)));
+            Codec.INT.fieldOf("n").forGetter(Step::n),
+            Codec.BOOL.optionalFieldOf("mast", false).forGetter(Step::mast)
+        ).apply(i, (w, n, m) -> new Step(w.orElse(null), n, m)));
+
+        public Step(@Nullable Direction way, int n) {
+            this(way, n, false);
+        }
+
+        public static Step mast(int blocks) {
+            return new Step(null, blocks, true);
+        }
+
+        RobotMotion.Kind kind() {
+            return mast ? RobotMotion.Kind.MAST : way == null ? RobotMotion.Kind.TURN : RobotMotion.Kind.RUN;
+        }
 
         public static Step of(RailGraph.Leg l) {
             return new Step(l.dir(), l.length());
@@ -111,7 +133,7 @@ public final class RobotDriver {
     }
 
     public static RobotDriver at(BlockPos rail, Direction facing) {
-        return new RobotDriver(RobotMotion.rest(0, rail, facing));
+        return new RobotDriver(RobotMotion.rest(0, rail, facing, 0));
     }
 
     public RobotMotion motion() {
@@ -147,11 +169,12 @@ public final class RobotDriver {
     }
 
     /** The blocks it is in, and those it is sure of ahead. */
-    public Set<BlockPos> cells(long t, Footprint f) {
+    public Set<BlockPos> cells(long t, IntFunction<Footprint> f) {
         return cells(t, f, sure);
     }
 
-    private Set<BlockPos> cells(long t, Footprint f, int sure) {
+    private Set<BlockPos> cells(long t, IntFunction<Footprint> byMast, int sure) {
+        Footprint f = byMast.apply(motion.mast());
         Set<BlockPos> out = new LinkedHashSet<>();
         Direction facing = motion.facing();
         int from = motion.kind() == RobotMotion.Kind.REST ? 0 : (int) Math.floor(at(t) / unit() + EPS);
@@ -164,6 +187,10 @@ public final class RobotDriver {
                 boolean cw = motion.quarters() > 0;
                 if (from >= sure) out.addAll(f.at(motion.from(), turned(facing, cw, from)));
                 for (int i = from; i < sure; i++) out.addAll(f.turning(motion.from(), turned(facing, cw, i), cw));
+            }
+            case MAST -> {
+                int sign = Integer.signum(motion.quarters());
+                for (int i = from; i <= Math.max(from, sure); i++) out.addAll(byMast.apply(motion.mast() + sign * i).at(motion.from(), facing));
             }
         }
         return out;
@@ -184,7 +211,7 @@ public final class RobotDriver {
         }
         if (g.supply(motion.from()) < Drive.STALL_SHARE) return Result.LOW_POWER;
         Step s = todo.getFirst();
-        Result r = check(s, 0, motion.from(), motion.facing(), g);
+        Result r = check(s, 0, motion, g);
         if (r != Result.OK) return r;
         steps.addAll(todo);
         ending = Result.OK;
@@ -195,7 +222,14 @@ public final class RobotDriver {
         return Result.OK;
     }
 
-    private static Result check(Step s, int i, BlockPos from, Direction facing, Ground g) {
+    /** The step's i-th rail, quarter or block on from where m started. */
+    private static Result check(Step s, int i, RobotMotion m, Ground g) {
+        BlockPos from = m.from();
+        Direction facing = m.facing();
+        if (s.mast) {
+            int sign = Integer.signum(s.n), at = m.mast() + sign * i;
+            return g.mast(from, facing, at, at + sign);
+        }
         return s.way != null ? g.next(from.relative(s.way, i), s.way, facing) : g.turn(from, turned(facing, s.n > 0, i), s.n > 0);
     }
 
@@ -249,19 +283,18 @@ public final class RobotDriver {
         if (motion.kind() == RobotMotion.Kind.REST) {
             if (steps.isEmpty()) {
                 stalledTicks = 0;
-                g.claim(cells(t, g.footprint()));   // (its place, if another had it when this one was loaded)
+                g.claim(cells(t, g::footprint));   // (its place, if another had it when this one was loaded)
                 return false;
             }
             Step s = steps.poll();
             goal = Math.abs(s.n);
             sure = 0;
-            motion = new RobotMotion(motion.from(), motion.facing(), s.way == null ? RobotMotion.Kind.TURN : RobotMotion.Kind.RUN,
-                s.way == null ? motion.facing() : s.way, s.way == null ? s.n : 0, Segment.rest(t, 0));
+            motion = new RobotMotion(motion.from(), motion.facing(), s.kind(), s.way == null ? motion.facing() : s.way, s.way == null ? s.n : 0, Segment.rest(t, 0), motion.mast());
         }
-        boolean turn = motion.kind() == RobotMotion.Kind.TURN;
-        Drive drive = turn ? TURN : RUN;
+        boolean turn = motion.kind() == RobotMotion.Kind.TURN, mast = motion.kind() == RobotMotion.Kind.MAST;
+        Drive drive = turn ? TURN : mast ? MAST : RUN;
         double unit = unit(), accel = drive.accel() / 400, vmax = drive.vmaxAt(share) / 20;
-        double force = turn ? Drive.turnTorque(g.massKg()) : Drive.travelForce(g.massKg(), motion.way());
+        double force = turn ? Drive.turnTorque(g.massKg()) : mast ? g.mastForce(motion.quarters() > 0) : Drive.travelForce(g.massKg(), motion.way());
 
         stalledTicks = stalled ? stalledTicks + 1 : 0;
         if (stalledTicks == GIVE_UP_TICKS) {   // (it goes on to the next rail once there is power; the command is over)
@@ -283,10 +316,10 @@ public final class RobotDriver {
             // what it can't stop short of any more must be clear, and its own
             double dt = t + 1 - next.startTick(), v1 = next.velocity(dt);
             int need = Math.min(goal, (int) Math.ceil((next.position(dt) + v1 * v1 / (2 * accel)) / unit - EPS));
-            Step s = new Step(turn ? null : motion.way(), turn ? motion.quarters() : goal);
+            Step s = new Step(turn || mast ? null : motion.way(), turn || mast ? motion.quarters() : goal, mast);
             while (sure < need) {
-                Result r = check(s, sure, motion.from(), motion.facing(), g);
-                if (r == Result.OK && !g.claim(cells(t, g.footprint(), sure + 1))) r = Result.BLOCKED;
+                Result r = check(s, sure, motion, g);
+                if (r == Result.OK && !g.claim(cells(t, g::footprint, sure + 1))) r = Result.BLOCKED;
                 if (r != Result.OK) {
                     goal = sure;
                     steps.clear();
@@ -319,11 +352,11 @@ public final class RobotDriver {
         speed = (p1 - p) * 20;
         if (goal * unit - p1 < EPS && motion.segment().arrived(t + 1 - motion.segment().startTick())) {
             RobotMotion m = motion.with(Segment.rest(t + 1, goal * unit));
-            motion = RobotMotion.rest(t + 1, m.end(), m.endFacing());
+            motion = RobotMotion.rest(t + 1, m.end(), m.endFacing(), m.endMast());
             goal = sure = 0;
             if (steps.isEmpty()) end(ending);
         }
-        g.claim(cells(t + 1, g.footprint()));
+        g.claim(cells(t + 1, g::footprint));
         return !motion.equals(was);
     }
 }

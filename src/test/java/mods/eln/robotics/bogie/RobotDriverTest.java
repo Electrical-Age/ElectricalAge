@@ -3,6 +3,7 @@ package mods.eln.robotics.bogie;
 import com.mojang.serialization.JsonOps;
 import mods.eln.robotics.bogie.Protocol.Result;
 import mods.eln.robotics.bogie.RobotDriver.Step;
+import mods.eln.robotics.motion.Drive;
 import mods.eln.robotics.motion.Footprint;
 import mods.eln.robotics.motion.Pose;
 import net.jqwik.api.Arbitraries;
@@ -13,6 +14,7 @@ import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
@@ -71,8 +73,21 @@ class RobotDriverTest {
         }
 
         @Override
-        public Footprint footprint() {
-            return Footprint.CORE;
+        public Result mast(BlockPos at, Direction facing, int from, int to) {
+            return to < 0 || to > 16 ? Result.INVALID : bad.getOrDefault(at.below(to), Result.OK);
+        }
+
+        /** A mast hanging straight down: out so far, it takes so many blocks. */
+        @Override
+        public Footprint footprint(int mast) {
+            Set<Vec3i> s = new HashSet<>();
+            for (int i = 0; i <= mast; i++) s.add(new Vec3i(0, -i, 0));
+            return new Footprint(s);
+        }
+
+        @Override
+        public double mastForce(boolean out) {
+            return Drive.travelForce(50, out ? Direction.DOWN : Direction.UP);
         }
 
         @Override
@@ -91,6 +106,9 @@ class RobotDriverTest {
         for (double s : new double[]{-0.499, 0.499}) {
             BlockPos in = BlockPos.containing(p.x + (off(p.x) ? s : 0), p.y + (off(p.y) ? s : 0), p.z + (off(p.z) ? s : 0));
             assertTrue(g.claimed.contains(in), "in " + in + " at " + p + ", which isn't among " + g.claimed);
+            double tip = d.motion().mast(t + 1);
+            BlockPos end = BlockPos.containing(p.x + (off(p.x) ? s : 0), p.y - tip + (off(p.y) || off(tip + 0.5) ? s : 0), p.z + (off(p.z) ? s : 0));
+            assertTrue(g.claimed.contains(end), "its mast's tip in " + end + ", which isn't among " + g.claimed);
         }
     }
 
@@ -228,8 +246,9 @@ class RobotDriverTest {
     Arbitrary<List<Step>> todos() {
         Arbitrary<Step> one = Arbitraries.oneOf(
             Combinators.combine(Arbitraries.of(Direction.class), Arbitraries.integers().between(1, 12)).as(Step::new),
-            Arbitraries.of(new Step(null, 1), new Step(null, -1), new Step(null, 2)));
-        return one.list().ofMinSize(1).ofMaxSize(5);
+            Arbitraries.of(new Step(null, 1), new Step(null, -1), new Step(null, 2)),
+            Arbitraries.integers().between(-6, 6).filter(n -> n != 0).map(Step::mast));
+        return one.list().ofMinSize(1).ofMaxSize(5).filter(l -> !l.getFirst().mast() || l.getFirst().n() > 0);
     }
 
     /**
@@ -241,7 +260,7 @@ class RobotDriverTest {
         var rnd = new java.util.Random(seed);
         Fake g = new Fake();
         RobotDriver d = RobotDriver.at(O, Direction.NORTH);
-        g.claim(d.cells(0, g.footprint()));   // (as the entity does when it comes into the level)
+        g.claim(d.cells(0, g::footprint));   // (as the entity does when it comes into the level)
         assertEquals(Result.OK, d.begin(todo, g));
         int ends = 0;
         long t = 0;
@@ -253,6 +272,7 @@ class RobotDriverTest {
             if (k == 2) g.share = 0;
             if (k == 3) g.share = 0.2 + 1.2 * rnd.nextDouble();
             if (k == 4) g.most = 20 + 500 * rnd.nextDouble();
+            if (k == 8) g.bad.put(d.rail(t).below(1 + rnd.nextInt(6)), Result.BLOCKED);
             if (k == 5) g.bad.put(d.rail(t).relative(d.motion().way(), rnd.nextInt(6)), Result.byId(1 + rnd.nextInt(2)));
             if (k == 6) d = RobotDriver.CODEC.parse(JsonOps.INSTANCE, RobotDriver.CODEC.encodeStart(JsonOps.INSTANCE, d).getOrThrow()).getOrThrow();
             if (t == 1500 || k == 7) {
@@ -271,6 +291,32 @@ class RobotDriverTest {
         Pose p = d.motion().pose(t);
         assertEquals(0, p.position().distanceTo(Vec3.atCenterOf(d.motion().from())), 1e-9);
         assertEquals(Pose.turnOf(d.motion().facing()), p.turn(), 1e-9);
-        assertEquals(Set.of(d.motion().from()), g.claimed);
+        assertEquals(d.motion().mast(t), d.motion().mast(), 1e-9);
+        assertEquals(g.footprint(d.motion().mast()).at(d.motion().from(), d.motion().facing()), g.claimed);
+    }
+
+    /** The mast goes out, stays out as the robot drives and through a save, and comes in; lifting it costs its weight's work. */
+    @Test
+    void theMast() {
+        Fake g = new Fake();
+        RobotDriver d = RobotDriver.at(O, Direction.NORTH);
+        assertEquals(Result.INVALID, d.begin(List.of(Step.mast(-1)), g), "it is in");
+        d.begin(List.of(Step.mast(6), new Step(Direction.EAST, 2)), g);
+        long t = run(d, 0, g, 400);
+        assertEquals(Result.OK, d.ended());
+        assertEquals(6, d.motion().mast());
+        assertEquals(7, g.claimed.size());
+        d = RobotDriver.CODEC.parse(JsonOps.INSTANCE, RobotDriver.CODEC.encodeStart(JsonOps.INSTANCE, d).getOrThrow()).getOrThrow();
+        assertEquals(6, d.motion().mast(), "saved");
+        g.used = 0;
+        d.begin(List.of(Step.mast(-6)), g);
+        long t1 = run(d, t, g, 400);
+        assertEquals(50 * 9.81 * 1.03 * 6 / 0.82 + (t1 - t), g.used, 10);
+        assertEquals(0, d.motion().mast());
+        g.bad.put(O.east(2).below(4), Result.BLOCKED);
+        d.begin(List.of(Step.mast(9)), g);
+        run(d, t1, g, 400);
+        assertEquals(Result.BLOCKED, d.ended());
+        assertEquals(3, d.motion().mast(), "as far as it could");
     }
 }
