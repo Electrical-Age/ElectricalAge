@@ -79,6 +79,7 @@ Target `Network.pumpWork` spec (F3):
 For a gas pump, `q = rhoGas * (1 - liquidWindow) * pumpFlow(...)` and `W = q * P / (rhoGas * eta)` (NOT dividing by
 `gasDraw = rhoGas * (1 - liquidWindow)`!), so work goes smoothly to `0` as `liquidWindow -> 1`.
 Here `rhoFluid` is `rhoGas` for a gas pump and `rhoDraw` for a liquid pump, and `qMass` is the actual mass flow `qs[0]`.
+Not covered: an anyPhase pump on gas (the adiabatic work of compression in place of `P`; PumpTest checks it).
 -/
 def pumpWork (qMass rhoFluid eta S drive : Float) : Float :=
   if qMass <= 0.0 || rhoFluid <= 0.0 || eta <= 0.0 then 0.0

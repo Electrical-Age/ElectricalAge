@@ -103,9 +103,9 @@ class PumpTest {
 
     /**
      * An inline pump running dry (Incognito, 2026-12-28): its inlet at 0.1 Pa, 2.6 bar behind it. It moves nothing to speak
-     * of, and must put next to nothing into the fluid; with gas's work taken as volume times lift it gave ~90 W for
+     * of, and must put next to nothing into the fluid; with gas's work taken as volume times lift it gave 87 W for
      * ever, and had the oil shut in behind it at 470 C. From an atmosphere with a small lift the work is still volume
-     * times lift, and a liquid's always is. The slope in the drive follows.
+     * times lift. The slope in the drive follows.
      */
     @Test
     void anyPhasePumpAtAVacuumDoesNoWork() {
@@ -136,6 +136,54 @@ class PumpTest {
         assertTrue(share[0] < 1e-3, "from a vacuum: " + share[0]);
         assertTrue(share[1] > 0.5 && share[1] < 0.8, "compressed 3.6 times, the adiabatic work: " + share[1]);
         assertTrue(share[2] > 0.98 && share[2] <= 1, "a small lift: " + share[2]);
+    }
+
+    /** The same through whole steps (20 s, water shut in behind a pump at a vacuum): the water stays cool. It warmed by 8 K. */
+    @Test
+    void waterBehindADryPumpStaysCool() {
+        Network net = new Network();
+        var a = net.add(new Network.Node(1e3, 0, 1, true).fill(0, 0.1 * 1e3 / (287.05 * 300), 300));
+        var b = net.add(new Network.Node(1e-4, 0, 1, false).fill(0.05, 2.6e5 * 5e-5 / (287.05 * 300), 300));
+        var e = pump(net, a, b, 0.1, 2.5e6);
+        e.anyPhase = true;
+        double T0 = b.T();
+        for (int s = 0; s < 400; s++) net.step(DT);
+        System.out.printf("water behind a dry pump: %.2f -> %.2f K, %.3g W%n", T0, b.T(), e.work);
+        assertEquals(0, net.stats.failures, "failed sub-steps");
+        assertEquals(T0, b.T(), 0.1, "it stays cool");
+    }
+
+    /** An anyPhase pump under water works as a liquid pump does; at the water's surface, half gas, its slopes hold. */
+    @Test
+    void anyPhasePumpOnWaterAndAtItsSurface() {
+        double[] work = new double[2];
+        for (int k = 0; k < 2; k++) {
+            Network net = new Network();
+            var a = net.add(new Network.Node(2e-3, 0, 1, false).fill(1.5, 1e-3, 300));
+            var b = net.add(new Network.Node(2e-3, 0, 1, false).fill(0.5, 5e-3, 300));
+            var e = pump(net, a, b, 0.02, 3e5);
+            e.anyPhase = k == 1;
+            for (int s = 0; s < 40; s++) {
+                net.step(DT);
+                work[k] += e.work * DT;
+            }
+        }
+        System.out.printf("40 steps on water: %.4g J, anyPhase %.4g J%n", work[0], work[1]);
+        assertTrue(work[0] > 0);
+        assertEquals(work[0], work[1], 1e-6 * work[0], "on water");
+        Network net = new Network();
+        var a = net.add(new Network.Node(1e-1, 0, 1, true).fill(1.0, 1e-1, 300));
+        var b = net.add(new Network.Node(2e-3, 0, 1, false).fill(0.5, 3e-3, 320));
+        var e = pump(net, a, b, 0.02, 3e5);
+        e.anyPhase = true;
+        // (before it nears its shut-off head: there the flow's own slope, in the mass rows, outruns the differences)
+        for (int s = 0; s < 15; s++) {
+            net.step(DT);
+            assertTrue(e.work > 0 && e.wetA > 0.05 && e.wetA < 0.95, "at the surface: " + e.wetA);
+            String r = net.checkJacobian(DT);
+            double worst = Double.parseDouble(r.substring(0, r.indexOf(' ')));
+            assertTrue(worst < 1e-3, "step " + s + ": " + r);
+        }
     }
 
     @Test

@@ -194,7 +194,7 @@ public final class Network {
          * back-pressure dp (b's port over a's, its own head included) is speed qMax sqrt(1 - dp / h0), smoothed over
          * PUMP_W of h0 at the shut-off so its slope stays finite (Network.pumpStreams); qMax and h0 are for a liquid,
          * and scale with the density drawn under PUMP_PRIME_RHO (a gas: it loses its prime); the work it does on the
-         * fluid, q dp / (rho eta), goes into b as power. work: that power over the last step (W).
+         * fluid, q dp / (rho eta) (an anyPhase pump's on gas: pumpWork), goes into b as power. work: that power over the last step (W).
          */
         public double qMax, h0, speed = 1, eta = 0.7, work;
         /**
@@ -207,7 +207,8 @@ public final class Network {
          * PUMP that keeps its shut-off head h0 whatever density it draws (the inline pump; Baughn 2026-11-15: "as implausible
          * as it may be, I think it ought to work equally well on gas and liquid"). Its flow still scales with the density
          * drawn under PUMP_PRIME_RHO, as a liquid pump's (a volume, roughly: on gas it moves about its rated volume a
-         * second), so a pump on a vessel's vapour slows as it thins it rather than pulling a hard vacuum at once.
+         * second), so a pump on a vessel's vapour slows as it thins it rather than pulling a hard vacuum at once. Its work
+         * on gas is that of compressing it (pumpWork): next to nothing from a vacuum.
          */
         public boolean anyPhase;
         /**
@@ -697,7 +698,7 @@ public final class Network {
         double S = SPLIT_DP, x = -arg / S, P = S * spc(x), dP = -sgc(x), k = 1 / (rho * e.eta);
         if (e.anyPhase && !e.gas) {
             // (gas is squeezed as it is lifted, so its volume times the lift is far too much: an inline pump at a drained
-            // inlet of 0.1 Pa put 50-150 W into the oil shut in behind it for ever, moving nothing, and had it at 470 C)
+            // inlet of 0.1 Pa put 50-300 W into the oil shut in behind it for ever, moving nothing, and had it at 470-540 C)
             double wet = Double.isNaN(e.wetA) ? e.a.fluid.liquidWindow(e.fa) : e.wetA;
             double pIn = Math.max(1e-3, Double.isNaN(e.pInA) ? e.a.P() : e.pInA), up = Math.pow(1 + P / pIn, GAS_WORK_N);
             dP *= wet + (1 - wet) * up / (1 + P / pIn);

@@ -872,6 +872,7 @@ theorem window_full {B f : ℝ} (hB : 0 < B) : window B f 1 = 1 := by
 /--
 **F9. Pump shaft power (`Network.pumpWork`)**: for a pump moving mass rate `qMass` of fluid of density `rhoFluid`
 (`rhoGas` for a gas pump, NOT `gasDraw = rhoGas * (1 - w)`!) against head `P = S * spc(-drive / S)` at efficiency `eta`.
+Not specified here: an anyPhase pump on gas, whose `P` is replaced by the adiabatic work of compression (PumpTest checks it).
 -/
 noncomputable def pumpWork (qMass rhoFluid eta S drive : ℝ) : ℝ :=
   qMass * (S * spc (-drive / S)) / (rhoFluid * eta)
