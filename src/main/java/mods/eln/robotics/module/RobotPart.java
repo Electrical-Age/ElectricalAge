@@ -12,6 +12,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -50,9 +51,11 @@ public final class RobotPart extends PartEntity<RobotBogie> {
             double x = TUBE * (1 - Math.abs(out.getStepX())), y = TUBE * (1 - Math.abs(out.getStepY())), z = TUBE * (1 - Math.abs(out.getStepZ()));
             b = b.minmax(AABB.ofSize(e.position().add(0, HALF, 0), 2 * Math.max(x, z), 2 * y, 2 * Math.max(x, z)));
         }
+        boolean first = box == null;
         box = b;
         setOldPosAndRot();
         setPos(p.x(), p.y() - HALF, p.z());
+        if (first) setOldPosAndRot();
     }
 
     @Override
@@ -84,7 +87,13 @@ public final class RobotPart extends PartEntity<RobotBogie> {
         return getParent().hurtServer(level, source, damage);
     }
 
-    /** (It hits the robot itself too: once is enough.) */
+    /** Only its robot moves it. */
+    @Override
+    public PushReaction getPistonPushReaction() {
+        return PushReaction.IGNORE_ENTITY;
+    }
+
+    /** (A blast counts once, for the robot itself: one out of its reach, by the end of a long mast, does nothing.) */
     @Override
     public boolean ignoreExplosion(net.minecraft.world.level.Explosion explosion) {
         return true;

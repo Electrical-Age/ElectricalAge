@@ -18,13 +18,17 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
- * One use of a saw (Baughn 2026-12-28: the whole tree): it fells the tree in front of it from the cut up (TreeWalk), each
- * block paid for from the rail before it goes, and asked for in the name of who told it to. What falls goes into the
- * robot's crates, else to the ground.
+ * One use of a saw (Baughn 2026-12-28: the whole tree): it looks over the tree in front of it from the cut up (TreeWalk),
+ * then takes it down, each block paid for from the rail before it goes, and asked for in the name of who told it to. The
+ * leaves go first: without their logs they would be gone by themselves before their turn, their saplings on the ground.
+ * What falls goes into the robot's crates, else to the ground.
  */
 public final class SawJob {
     /** The saw's motor, W, and what a log and a block of leaves take, J. */
@@ -32,36 +36,43 @@ public final class SawJob {
     /** The most blocks looked at in a tick. */
     private static final int LOOK = 64;
 
-    private final TreeWalk tree;
+    private final BlockPos cut;
     private final UUID who;
-    /** The block it is at, not paid for yet. */
-    private @Nullable BlockPos at;
+    /** While it looks: saved then, it looks again from the start. */
+    private @Nullable TreeWalk tree;
+    /** What it found, in the order it goes; the first is not paid for yet. */
+    private final ArrayDeque<BlockPos> leaves = new ArrayDeque<>(), logs = new ArrayDeque<>();
     private double joules;
     /** What went wrong on the way, the first of it (OK: nothing). */
     private Result trouble;
     private int waited;
 
     public static final Codec<SawJob> CODEC = RecordCodecBuilder.create(i -> i.group(
-        TreeWalk.CODEC.fieldOf("tree").forGetter(j -> j.tree),
+        BlockPos.CODEC.fieldOf("cut").forGetter(j -> j.cut),
         UUIDUtil.CODEC.fieldOf("who").forGetter(j -> j.who),
-        BlockPos.CODEC.optionalFieldOf("at").forGetter(j -> java.util.Optional.ofNullable(j.at)),
+        BlockPos.CODEC.listOf().optionalFieldOf("todo").forGetter(j -> j.tree != null ? Optional.empty()
+            : Optional.of(Stream.concat(j.leaves.stream(), j.logs.stream()).toList())),
         Codec.INT.xmap(Result::byId, r -> r.id).optionalFieldOf("trouble", Result.OK).forGetter(j -> j.trouble)
-    ).apply(i, (tree, who, at, trouble) -> {
-        SawJob j = new SawJob(tree, who);
-        j.at = at.orElse(null);
+    ).apply(i, (cut, who, todo, trouble) -> {
+        SawJob j = new SawJob(cut, who);
+        todo.ifPresent(all -> {
+            j.tree = null;
+            j.logs.addAll(all);
+        });
         j.trouble = trouble;
         return j;
     }));
 
-    private SawJob(TreeWalk tree, UUID who) {
-        this.tree = tree;
+    private SawJob(BlockPos cut, UUID who) {
+        this.cut = cut;
+        tree = TreeWalk.from(cut, cut.getY());
         this.who = who;
         trouble = Result.OK;
     }
 
     /** Fell what stands here. */
     public static SawJob at(BlockPos cut, UUID who) {
-        return new SawJob(TreeWalk.from(cut, cut.getY()), who);
+        return new SawJob(cut, who);
     }
 
     /** It waits for power. */
@@ -80,10 +91,13 @@ public final class SawJob {
         waited = 0;
         joules += r.take(r.rail(), WATTS / 20);
         for (int i = 0; i < LOOK; i++) {
-            if (at == null && (at = tree.next(l)) == null) {
-                if (tree.cutShort()) trouble(Result.UNLOADED_EDGE);
-                return trouble;
+            if (tree != null) {
+                look(l);
+                continue;
             }
+            var todo = leaves.isEmpty() ? logs : leaves;
+            BlockPos at = todo.peek();
+            if (at == null) return trouble;
             BlockState s = RobotBogie.ticks(l, at) ? l.getBlockState(at) : null;
             if (s == null) trouble(Result.UNLOADED_EDGE);
             else if (TreeWalk.isTree(s)) {
@@ -99,9 +113,19 @@ public final class SawJob {
                     }
                 }
             }
-            at = null;
+            todo.remove();
         }
         return null;
+    }
+
+    /** One block further through the tree; at its end, what is found is all there is to do. */
+    private void look(ServerLevel l) {
+        BlockPos p = tree.next(l);
+        if (p != null) (l.getBlockState(p).is(BlockTags.LOGS) ? logs : leaves).add(p);
+        else {
+            if (tree.cutShort()) trouble(Result.UNLOADED_EDGE);
+            tree = null;
+        }
     }
 
     private void stow(RobotBogie r, ServerLevel l, BlockPos from, ItemStack s) {

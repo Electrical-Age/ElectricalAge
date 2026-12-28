@@ -52,6 +52,12 @@ public class RailFeederDescriptor extends TransparentNodeDescriptor implements F
         return front;
     }
 
+    /** Bolted to its rail: facing up or down, its cable comes from where a floor would be, or it hangs over a ceiling's rail. */
+    @Override
+    public boolean mustHaveFloor() {
+        return false;
+    }
+
     @Override
     public void draw() {
         if (obj == null) return;
@@ -74,7 +80,7 @@ public class RailFeederDescriptor extends TransparentNodeDescriptor implements F
     public void addInformation(ItemStack stack, Player player, List list, boolean par4) {
         super.addInformation(stack, player, list, par4);
         list.add(tr("Powers the robots on a Robot Rail and joins the rail to an RS485 bus."));
-        list.add(tr("Placed at a rail it faces it, also from above or below; a wrench turns it."));
+        list.add(tr("Faces any adjacent rail, including above or below; a wrench turns it."));
         mods.eln.client.ItemTooltips.detail(list, tr("Several feeders on one rail share the load."));
     }
 }

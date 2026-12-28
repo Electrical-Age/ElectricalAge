@@ -89,7 +89,7 @@ public class RailDockBlock extends Block implements EntityBlock {
         RobotBogie r = RailNet.of(level).robotAt(rail);
         return ProbeLines.of().headline(I18N.tr("Mode"), mode(s))
             .headline(I18N.tr("Robot"), !(level.getBlockState(rail).getBlock() instanceof RobotRailBlock) ? I18N.tr("No rail in front")
-                : r == null ? I18N.tr("None") : r.crates().isEmpty() ? I18N.tr("Has no crate") : r.getDisplayName().getString());
+                : r == null ? I18N.tr("None") : r.crates().isEmpty() ? I18N.tr("%1$ (no crate)", r.getDisplayName().getString()) : r.getDisplayName().getString());
     }
 
     @Override

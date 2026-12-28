@@ -42,6 +42,7 @@ public final class RobotRailCases {
         cases.add(new Claims());
         cases.add(new ForcedChunk());
         cases.add(new Feeders());
+        cases.add(new FeedersUnderAndOver());
     }
 
     static RobotRailBlock rail() {
@@ -307,6 +308,56 @@ public final class RobotRailCases {
         @Override
         public BusPort port() {
             return port;
+        }
+    }
+
+    /** Placed under a floor's rail and over a ceiling's a feeder faces it, needs no floor, and takes a cable up or down a wall at its back. */
+    static final class FeedersUnderAndOver extends Room {
+        RailFeederElement under, over;
+        VoltageSource su, so;
+        BlockPos low, high;
+
+        public String id() {
+            return "rail_feeders_under_and_over";
+        }
+
+        public int ticks() {
+            return 30;
+        }
+
+        private void cable(TestContext c, BlockPos p) {
+            c.level().setBlock(p.west(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            CableCases.voxel(c, p, mods.eln.node.voxel.CablePart.arms(3, CableCases.WEST, CableCases.DOWN, CableCases.UP));
+        }
+
+        public void build(TestContext c) {
+            low = c.at(2, 3, 3);
+            high = c.at(6, 3, 3);
+            c.level().setBlock(low, rail().state(Direction.DOWN, arms(Direction.EAST)), Block.UPDATE_ALL);
+            c.level().setBlock(high, rail().state(Direction.UP, arms(Direction.EAST)), Block.UPDATE_ALL);
+            under = (RailFeederElement) c.placeTransparent(Feeders.FEEDER, low.below());
+            over = (RailFeederElement) c.placeTransparent(Feeders.FEEDER, high.above());
+            c.check("each faces its rail", under.rail().equals(low) && over.rail().equals(high), under.front + ", " + over.front);
+            cable(c, low.below(2));
+            cable(c, high.above(2));
+            su = TestContext.hold(under.machine.powerLoad(), 400);
+            so = TestContext.hold(over.machine.powerLoad(), 400);
+        }
+
+        private double volts(TestContext c, BlockPos p) {
+            double u = 0;
+            for (double[] s : c.voxelAt(p).cableStates()) u = Math.max(u, s[0]);
+            return u;
+        }
+
+        public void measure(TestContext c) {
+            var l = c.level();
+            c.check("both stay without a floor", c.nodeAt(low.below()) != null && c.nodeAt(high.above()) != null, "");
+            c.checkValue("the cable below is on its power port [V]", volts(c, low.below(2)), 400);
+            c.checkValue("... and the one above on the other's [V]", volts(c, high.above(2)), 400);
+            c.check("both feed", RailNet.of(l).feeders(low)[1] == 1 && RailNet.of(l).feeders(high)[1] == 1, "");
+            mods.eln.Eln.simulator.removeElectricalComponent(su);
+            mods.eln.Eln.simulator.removeElectricalComponent(so);
         }
     }
 

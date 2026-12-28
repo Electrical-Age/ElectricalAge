@@ -1,7 +1,5 @@
 package mods.eln.misc;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
@@ -9,7 +7,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Set;
 
@@ -22,8 +19,6 @@ public final class TreeWalk {
     public static final int RANGE = 32, LEAF_RANGE = 3;
 
     private record Step(BlockPos at, int range) {
-        static final Codec<Step> CODEC = RecordCodecBuilder.create(i -> i.group(
-            BlockPos.CODEC.fieldOf("at").forGetter(Step::at), Codec.INT.fieldOf("range").forGetter(Step::range)).apply(i, Step::new));
     }
 
     private final PriorityQueue<Step> todo = new PriorityQueue<>(Comparator.comparingInt((Step s) -> -s.range));
@@ -31,15 +26,6 @@ public final class TreeWalk {
     /** Nothing below this is the tree's. */
     private final int floor;
     private boolean cutShort;
-
-    /** Saved, it keeps what is left to do (what was cut is gone by then). */
-    public static final Codec<TreeWalk> CODEC = RecordCodecBuilder.create(i -> i.group(
-        Step.CODEC.listOf().fieldOf("todo").forGetter(w -> List.copyOf(w.todo)),
-        Codec.INT.fieldOf("floor").forGetter(w -> w.floor)).apply(i, (todo, floor) -> {
-            TreeWalk w = new TreeWalk(floor);
-            w.todo.addAll(todo);
-            return w;
-        }));
 
     private TreeWalk(int floor) {
         this.floor = floor;
@@ -66,7 +52,7 @@ public final class TreeWalk {
             if (s.range <= 0 || !done.add(s.at)) continue;
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
                 BlockPos p = s.at.offset(dx, dy, dz);
-                if (p.getY() < floor || done.contains(p)) continue;
+                if (p.getY() < floor || level.isOutsideBuildHeight(p) || done.contains(p)) continue;
                 if (!level.isLoaded(p)) {
                     cutShort = true;
                     continue;

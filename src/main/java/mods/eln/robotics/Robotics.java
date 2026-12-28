@@ -18,6 +18,7 @@ import mods.eln.robotics.module.ModuleType;
 import mods.eln.robotics.module.RobotModuleItem;
 import mods.eln.robotics.rail.RailDockBlock;
 import mods.eln.robotics.rail.RailDockEntity;
+import mods.eln.robotics.rail.RailDockItem;
 import mods.eln.robotics.rail.RailFeederDescriptor;
 import mods.eln.robotics.rail.RailGraphData;
 import mods.eln.robotics.rail.RailNet;
@@ -62,7 +63,7 @@ public final class Robotics implements ElnContent {
     /** Where robots load and unload. */
     public static final DeferredBlock<RailDockBlock> RAIL_DOCK = BLOCKS.registerBlock("rail_dock", RailDockBlock::new,
         p -> p.mapColor(MapColor.METAL).strength(3f, 6f).sound(SoundType.METAL).requiresCorrectToolForDrops());
-    public static final DeferredItem<net.minecraft.world.item.BlockItem> RAIL_DOCK_ITEM = ITEMS.registerSimpleBlockItem(RAIL_DOCK);
+    public static final DeferredItem<RailDockItem> RAIL_DOCK_ITEM = ITEMS.registerItem("rail_dock", p -> new RailDockItem(RAIL_DOCK.get(), p.useBlockDescriptionPrefix()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RailDockEntity>> RAIL_DOCK_ENTITY =
         ElnRegistry.BLOCK_ENTITIES.register("rail_dock", () -> new BlockEntityType<>(RailDockEntity::new, RAIL_DOCK.get()));
 

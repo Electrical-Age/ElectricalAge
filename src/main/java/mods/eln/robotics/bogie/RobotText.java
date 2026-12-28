@@ -17,7 +17,7 @@ public final class RobotText {
             case IDLE -> tr("Idle");
             case MOVING -> tr("Moving");
             case TURNING -> tr("Turning");
-            case MAST -> tr("Moving its mast");
+            case MAST -> tr("Moving mast");
             case WORKING -> tr("Working");
             case FAULT -> tr("Stopped");
         };
@@ -31,13 +31,13 @@ public final class RobotText {
     /** Why a module can't go there, or come off. */
     public static String of(RobotModules.Refusal r) {
         return switch (r) {
-            case FULL -> tr("No room for more modules (%1$ at most)", RobotModules.MAX);
+            case FULL -> tr("At most %1$ modules per robot", RobotModules.MAX);
             case TOO_FAR -> tr("Too far from the robot's body");
-            case TAKEN -> tr("No space there");
+            case TAKEN -> tr("Already occupied");
             case ONE_MAST -> tr("Only one mast per robot");
-            case MAST_WAY -> tr("In the way of the mast");
-            case SAW_WAY -> tr("In front of a saw");
-            case MAST_END -> tr("Nothing attaches to the module on the mast's end");
+            case MAST_WAY -> tr("Mast needs a clear path");
+            case SAW_WAY -> tr("Saw needs a clear front");
+            case MAST_END -> tr("Only one module on the mast's end");
             case HOLDS -> tr("Other modules are attached to it");
         };
     }
@@ -55,7 +55,7 @@ public final class RobotText {
             case INVALID -> tr("No such station or module");
             case BUSY -> tr("Still busy");
             case STOPPED -> tr("Stopped by order");
-            case FULL -> tr("Its crates are full");
+            case FULL -> tr("Crates full");
             case NOTHING_THERE -> tr("Nothing there to cut");
         };
     }

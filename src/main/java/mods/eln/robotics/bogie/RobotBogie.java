@@ -105,6 +105,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
     /** Where the parts were last put; null: anew. */
     private @Nullable Pose placed;
     private double placedMast;
+    private boolean settled;
     /** The tree it is felling, and how the last one came out, till that is told. */
     private @Nullable SawJob job;
     private @Nullable Result jobEnded;
@@ -173,7 +174,13 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         setPos(p.x(), p.y() - SIZE / 2, p.z());
         setYRot(p.yaw());
         double mast = mast();
-        if (parts.length == 0 || p.equals(placed) && mast == placedMast) return;
+        if (parts.length == 0) return;
+        if (p.equals(placed) && mast == placedMast) {
+            if (!settled) for (RobotPart q : parts) q.setOldPosAndRot();   // (it stands: nothing between two places)
+            settled = true;
+            return;
+        }
+        settled = false;
         placed = p;
         placedMast = mast;
         for (RobotPart q : parts) q.place(p, mast);
@@ -306,7 +313,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Bolt this onto that side (in the world) of the module at `on` (the core: 0). Null: done; else why not. */
     public @Nullable String attach(@Nullable ServerPlayer by, ItemStack held, ModuleType type, Vec3i on, Direction side) {
-        if (busy()) return I18N.tr("Not while the robot is at work");
+        if (busy()) return I18N.tr("Stop the robot first");
         int mast = driver.motion().mast();
         RobotModules.Refusal no = modules.refuses(type, on, RobotModules.toRobot(side, facing()));
         if (no != null) return RobotText.of(no);
@@ -326,7 +333,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** Take this off; it and what it holds fall there. Null: done; else why not. */
     public @Nullable String takeOff(RobotModule m) {
-        if (busy()) return I18N.tr("Not while the robot is at work");
+        if (busy()) return I18N.tr("Stop the robot first");
         RobotModules.Refusal no = modules.keeps(m);
         if (no != null) return RobotText.of(no);
         if (m.type == ModuleType.MAST && driver.motion().mast() > 0) return I18N.tr("Retract the mast first");
@@ -499,7 +506,11 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         clock++;
         place(driver.motion().pose(clock));
         entityData.set(STATE, commands.state().ordinal());
-        if (changed || !driver.idle() && clock % MotionFollower.WORD == 0) PacketDistributor.sendToPlayersTrackingEntity(this, RobotMotionPayload.of(getId(), driver.motion(), clock));
+        if (changed || !driver.idle() && clock % MotionFollower.WORD == 0) tellMotion();
+    }
+
+    private void tellMotion() {
+        PacketDistributor.sendToPlayersTrackingEntity(this, RobotMotionPayload.of(getId(), driver.motion(), clock));
     }
 
     /** Client: a motion from the server. */
@@ -571,7 +582,10 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
         job = in.read("job", SawJob.CODEC).orElse(null);
         jobEnded = in.getInt("job_ended").map(Result::byId).orElse(null);
         if (modules.mast() == null && driver.motion().mast() > 0) driver = RobotDriver.at(rail(), facing());   // (a mast this version doesn't know)
-        if (level() instanceof ServerLevel l && l.getEntity(getId()) == this) changedModules();   // (/data on one that is there)
+        if (level() instanceof ServerLevel l && l.getEntity(getId()) == this) {   // (/data on one that is there)
+            changedModules();
+            tellMotion();
+        }
         else setParts();
         place(driver.motion().pose(clock));
         setOldPosAndRot();
@@ -610,9 +624,9 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
             if (player instanceof ServerPlayer p) {
                 String no = null;
                 if (player.isSecondaryUseActive()) no = takeOff(on.module);
-                else if (busy()) no = I18N.tr("Not while the robot is at work");
+                else if (busy()) no = I18N.tr("Stop the robot first");
                 else if (modules.turn(on.module)) changedModules();
-                else no = I18N.tr("Sneak to remove");
+                else no = on.module.type == ModuleType.SAW ? RobotText.of(RobotModules.Refusal.SAW_WAY) : I18N.tr("Sneak to remove");
                 if (no != null) p.sendOverlayMessage(Component.literal(no));
                 else level().playSound(null, blockPosition(), SoundEvents.METAL_PLACE, SoundSource.NEUTRAL, 1, 1);
             }

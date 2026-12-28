@@ -108,6 +108,13 @@ public final class RobotModuleCases {
                 Vec3i left = new Vec3i(-1, 0, 0);
                 c.check("a crate on its north side", click(c, new ItemStack(Robotics.CRATE_BAY.get()), r, Direction.NORTH, false).isEmpty() && r.modules.get(left) != null, r.modules.all().size() + "");
                 RobotPart crate = part(r, left);
+                c.check("no way from elsewhere", crate.oldPosition().equals(crate.position()), crate.oldPosition() + "");
+                c.check("no piston moves it", crate.getPistonPushReaction() == net.minecraft.world.level.material.PushReaction.IGNORE_ENTITY, "");
+                c.inGameMode(c.player(), net.minecraft.world.level.GameType.ADVENTURE, () -> {
+                    c.check("adventure mode puts nothing on", click(c, new ItemStack(Robotics.CHASSIS_FRAME.get()), crate, Direction.UP, true).getCount() == 1 && r.modules.all().size() == 1, "");
+                    click(c, wrench(), crate, Direction.UP, true);
+                    c.check("... and takes nothing off", r.modules.all().size() == 1, "");
+                });
                 c.check("there", crate.getBoundingBox().getCenter().distanceTo(Vec3.atCenterOf(a.east().north())) < 1e-6, crate.position() + "");
                 c.check("a click names it by its id", l.getEntityOrPart(crate.getId()) == crate && l.dragonParts().contains(crate), "");
                 c.check("a look finds it", l.getEntities((Entity) null, new AABB(a.east().north()), Entity::isPickable).equals(List.of(crate)), "");
@@ -158,6 +165,15 @@ public final class RobotModuleCases {
                 c.check("a module it doesn't know is no module", r.modules.all().size() == 1 && l.dragonParts().stream().filter(q -> q.getParent() == r).count() == 1, "");
                 var kept = c.saved(r);
                 c.check("... but is kept", kept.getListOrEmpty("modules").toString().contains("from_the_future"), kept.getListOrEmpty("modules") + "");
+                bolt(r, ModuleType.FRAME, new Vec3i(-1, 0, 0), Direction.UP);   // (where that one was)
+                kept = c.saved(r);
+                String back = kept.getListOrEmpty("modules").toString().replace("from_the_future", "saw");
+                c.check("its place taken meanwhile", back.contains("saw"), back);
+                for (int i = 0; i < 3; i++) if (kept.getListOrEmpty("modules").getCompoundOrEmpty(i).toString().contains("from_the_future"))
+                    kept.getListOrEmpty("modules").getCompoundOrEmpty(i).putString("type", "saw");
+                c.load(r, kept);
+                c.check("known again, it replaces nothing", r.modules.get(new Vec3i(-1, 1, 0)).type == ModuleType.FRAME && r.modules.all().size() == 2, "");
+                c.check("... and is still kept", c.saved(r).getListOrEmpty("modules").size() == 3, c.saved(r).getListOrEmpty("modules") + "");
                 c.load(r, tag);
                 crate = part(r, new Vec3i(-1, 0, 0));
                 c.check("loaded: as it was", r.modules.all().size() == 2 && crate.module.crate().getItem(3).getCount() == 32 && l.getEntityOrPart(crate.getId()) == crate, "");
@@ -166,7 +182,10 @@ public final class RobotModuleCases {
 
         public void measure(TestContext c) {
             var p = c.player();
-            for (int i = 0; i < 3; i++) part(r, new Vec3i(-1, 0, 0)).hurtServer(c.level(), c.level().damageSources().playerAttack(p), 1);
+            c.check("a blast is the robot's alone", java.util.Arrays.stream(r.getParts()).allMatch(q -> q.ignoreExplosion(null)), "");
+            for (int i = 0; i < 2; i++) part(r, new Vec3i(-1, 0, 0)).hurtServer(c.level(), c.level().damageSources().playerAttack(p), 1);
+            c.check("two hits don't break it", !r.isRemoved(), "");
+            part(r, new Vec3i(-1, 0, 0)).hurtServer(c.level(), c.level().damageSources().playerAttack(p), 1);
             var fell = c.drops(r.rail(), 3);
             c.check("broken by hits on a part: it, its modules and its load fall", r.isRemoved() && fell.stream().anyMatch(s -> s.is(Robotics.ROBOT_BOGIE_ITEM.get()))
                 && fell.stream().anyMatch(s -> s.is(Robotics.CRATE_BAY.get())) && fell.stream().anyMatch(s -> s.is(Robotics.CHASSIS_FRAME.get()))
@@ -231,9 +250,9 @@ public final class RobotModuleCases {
                 c.check("at work: nothing else", r.commands.state() == Protocol.State.WORKING && r.commands.accept(new Command.Turn(1)) == Result.BUSY
                     && r.takeOff(r.modules.get(new Vec3i(1, 0, 0))) != null, r.commands.state() + "");
             });
-            c.after(26, () -> {
+            c.after(20, () -> {
                 int left = treeLeft(c, foot);
-                c.check("log by log, as it is paid for", left < 31 && left > 5, left + " left");
+                c.check("bit by bit, as it is paid for; the leaves first", left < 32 && left > 6 && l.getBlockState(foot).is(Blocks.OAK_LOG) && l.getBlockState(foot.above(4)).is(Blocks.OAK_LOG), left + " left");
                 var tag = c.saved(r);
                 r.setRemoved(Entity.RemovalReason.UNLOADED_TO_CHUNK);
                 RobotBogie b = Robotics.ROBOT_BOGIE.get().create(l, EntitySpawnReason.LOAD);

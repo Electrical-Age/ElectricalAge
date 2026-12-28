@@ -95,7 +95,7 @@ Robotics v2 (`robotics/rail`, `robotics/motion`, `robotics/bogie`; Baughn 2026-1
 mount, an open cage. Two rails are joined where both have the arm; placing adds arms and never takes one, a wrench toggles
 the arm pointed at. Its block state is a multipart of the parts in cadmodels `RobotParts` (`ElnModels.robotRail`, checked by
 `RobotRailModelTest`). `RailGraph` is the network in unloaded chunks too. The Rail Feeder (`eln:transparent_node@5569`,
-400 V, 10 kW, trips on an overvoltage) stands with its front against a rail and feeds its whole network with power and the
+400 V, 10 kW, trips on an overvoltage) has its front against a rail, beside, under or over it (it needs no floor), and feeds its whole network with power and the
 RS485 bus on its right flank; feeders on one network share the load by what each has. Recipes: 8 rails from 4 iron plates,
 2 copper cables and a field bus cable; a feeder from a machine block, a copper cable, 5 iron plates, a field bus
 cable and a rail. Tests: `gametest/cases/RobotRailCases`.
@@ -117,7 +117,7 @@ mass and what the mast lifts. Each module is a `RobotPart` (a NeoForge `PartEnti
 as long as it is on (`RobotBogie.setParts`, `ServerLevelParts`): it can be clicked, hit and looked at, and keeps blocks out
 of its place. Clients get them, with the parts' ids, in `RobotModulesPayload`. A broken robot drops all of it.
 A saw's use (`SawJob`) fells the tree in front of it from the cut up: `misc/TreeWalk` says which blocks (the Electrical Axe
-fells by it too), each is paid for from the rail before it goes, and broken through `node/OwnerActs` as the act of the
+fells by it too), the leaves go first (else they decay and drop their saplings on the ground), each is paid for from the rail before it goes, and broken through `node/OwnerActs` as the act of the
 player at the controls, or over the bus of the robot's owner, so claims hold. Models: cadmodels `RobotModules`.
 
 The Rail Dock (`eln:rail_dock`, `RailDockBlock`, `RailDockEntity`) is the block a rail is bolted to: it moves a stack every

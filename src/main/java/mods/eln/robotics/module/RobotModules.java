@@ -227,7 +227,8 @@ public final class RobotModules {
         unknown.clear();
         in.stream().forEach(c -> {
             RobotModule m = RobotModule.load(c);
-            if (m != null) add(m);
+            // (one whose place was taken while its type was unknown stays packed away, rather than replace what is there)
+            if (m != null && free(m.at) && (m.type != ModuleType.MAST || mast() == null)) add(m);
             else c.read(RAW).ifPresent(unknown::add);
         });
         changed();
