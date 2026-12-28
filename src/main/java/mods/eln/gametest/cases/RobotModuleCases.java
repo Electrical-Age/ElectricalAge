@@ -289,7 +289,7 @@ public final class RobotModuleCases {
     /** While a tree with real leaves comes down, none is ever cut off from its log (it would decay, its drops on the ground); all of it is in the crate. */
     static final class LeavesInOrder extends RobotBogieCases.Room {
         RobotBogie r;
-        BlockPos foot;
+        BlockPos foot, hedge;
         int orphans;
 
         public String id() {
@@ -314,6 +314,9 @@ public final class RobotModuleCases {
                     .setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, Math.abs(dx) + Math.abs(dz) + (y == 4 ? 1 : 0)), Block.UPDATE_ALL);
             for (int dx = 3; dx <= 5; dx++)   // (a bough beyond the walk's own range)
                 l.setBlock(foot.offset(dx, 3, 0), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, dx), Block.UPDATE_ALL);
+            hedge = foot.offset(5, 3, 1);
+            l.setBlock(hedge, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 6)
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), Block.UPDATE_ALL);
             c.after(12, () -> {
                 bolt(r, ModuleType.SAW, CORE, Direction.NORTH);
                 bolt(r, ModuleType.CRATE, CORE, Direction.EAST);
@@ -321,13 +324,14 @@ public final class RobotModuleCases {
             });
             for (int t = 13; t < 120; t++) c.after(t, () -> {
                 for (BlockPos p : BlockPos.betweenClosed(foot.offset(-2, 0, -2), foot.offset(5, 4, 2)))
-                    if (l.getBlockState(p).getValueOrElse(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 0) >= 7) orphans++;
+                    if (!p.equals(hedge) && l.getBlockState(p).getValueOrElse(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 0) >= 7) orphans++;
             });
         }
 
         public void measure(TestContext c) {
             c.check("no leaf was ever cut off", orphans == 0, orphans + " seen");
-            c.check("all of it, the bough too", treeLeft(c, foot) == 0 && treeLeft(c, foot.east(3)) == 0 && r.commands.fault() == Result.OK, treeLeft(c, foot) + " left, " + r.commands.fault());
+            c.check("all of it, the bough too", treeLeft(c, foot) == 0 && treeLeft(c, foot.east(3)) == 1 && r.commands.fault() == Result.OK, treeLeft(c, foot) + " left, " + r.commands.fault());
+            c.check("but the leaves somebody placed there", c.level().getBlockState(hedge).is(Blocks.OAK_LEAVES), "");
             c.check("nothing on the ground", c.drops(foot, 5).isEmpty(), c.drops(foot, 5) + "");
             c.check("the logs in the crate", r.crates().get(0).countItem(Items.OAK_LOG) == 4, "");
             r.crates().get(0).clearContent();
