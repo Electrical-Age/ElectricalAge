@@ -334,7 +334,7 @@ public final class GasPlantCases {
     /**
      * Natural gas at its real heating value (Baughn 2026-11-11, 1570091283270336655): a gas main at 3 bar on its fuel
      * flange lights it and carries its 7 kW load at speed; the
-     * fuel heat it reports is the gas it burnt x 50 MJ/kg (within 5 %), ~0.5 g/s, ~560 mB/s.
+     * fuel heat it reports is the gas it burnt x 50 MJ/kg x gasTurbineFuelFactor (within 5 %), ~0.5 g/s over that factor.
      */
     static final class RealGas extends PlumbingCases.Big {
         GasLine l;
@@ -381,8 +381,9 @@ public final class GasPlantCases {
                 lit / 20.0, full / 20.0, burnt / secs * 1000, fuel / secs / 1000, fuel / Math.max(1e-12, burnt) / 1e6, l.gt.fuelGasKg() * 1000, main.P() / 1e5, l.gt.getWaila());
             ctx.line("gas turbine on real gas: " + what);
             ctx.check("gas turbine on natural gas: lights and carries its 7 kW load", lit > 0 && full > 0, what);
-            ctx.check("gas turbine on natural gas: 50 MJ/kg (within 5 %)", Math.abs(fuel / Math.max(1e-12, burnt) - 50e6) < 2.5e6, what);
-            ctx.check("gas turbine on natural gas: ~0.5 g/s (0.4-0.65)", burnt / secs > 0.4e-3 && burnt / secs < 0.65e-3, what);
+            double f = mods.eln.ElnConfig.gasTurbineFuelFactor, perKg = f * 50e6, gs = burnt / secs * f;
+            ctx.check("gas turbine on natural gas: gasTurbineFuelFactor x 50 MJ/kg (within 5 %)", Math.abs(fuel / Math.max(1e-12, burnt) - perKg) < 0.05 * perKg, what);
+            ctx.check("gas turbine on natural gas: ~0.5 g/s over that factor (0.4-0.65)", gs > 0.4e-3 && gs < 0.65e-3, what);
         }
     }
 

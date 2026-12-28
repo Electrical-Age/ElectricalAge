@@ -425,7 +425,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 - Natural gas (and syngas) at real heating values (Baughn 2026-11-11: "we'll make the gas numbers real"): 1.12
   multiplied gases by 1000 ("Minecraft gases are heavily pressurized"). Now a mB of natural gas is what a fluid node
   holds as gas, 1e-6 kg x M/M_water, times methane's 50 MJ/kg: ~44 J/mB, 1/55 of before. The gas turbine burns
-  ~0.5 g/s (~560 mB/s) at 7 kW; its fuel flange takes up to 2000 mB/s (was 200) to keep up. Burning associated gas is
+  ~0.26 g/s (~290 mB/s) at 7 kW (0.5 before `gasTurbineFuelFactor`); its fuel flange takes up to 2000 mB/s (was 200) to keep up. Burning associated gas is
   a small efficiency gain, not a power source. `gas_turbine_real_gas`.
 - Pipe Purge Valve (Baughn 2026-11-10: "a valve that lets out only gas, never liquid ... it goes by phase, not species;
   it'll let out steam"): a safety valve with a float (shapeless: safety valve + bowl; blue cap). It vents the gas of the
@@ -492,7 +492,8 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 - Shaft redo, part 4 (Baughn 2026-10-29). Gas Turbine (same id, GasTurbineElement): fuel (FuelRegistry's gasoline,
   gas and diesel lists, by energy per mB: e.g. gasoline 1.74 kJ/mB, diesel 2.64, natural gas 2.43) from a 16-bucket tank
   by any pipe or capability; an open cycle, 28 % of the fuel's heat onto the shaft at rated speed, none under half speed
-  (it must be spun up: a Shaft Motor); 10 kW; H 1 s, fuel valve 0.3 s; governor/trip/windage as the steam turbines, a
+  (it must be spun up: a Shaft Motor); since 2026-12-28 its fuel gives `gasTurbineFuelFactor` 2x its heating value
+  (Baughn), so 56 % of the real heat, where a furnace-fired condensing HP plant gets 41-47 % with the furnaces' 2.5x; 10 kW; H 1 s, fuel valve 0.3 s; governor/trip/windage as the steam turbines, a
   signal on its front sets the valve by hand; the rest of the heat leaves as air at 500 C out of its back (a large
   pipe's port) or vents. Counterflow Heat Exchanger (transparent_node@5304): blocks stack 2 x 2 across and up to 8 long along their
   fronts into one exchanger (HeatExchangerGroup, as tank boxes: merge, split on break, shares saved per block), 50 W/K

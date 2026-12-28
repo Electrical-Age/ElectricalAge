@@ -79,8 +79,8 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
     public final mods.eln.fluid.DeviceInlet fuelIn = new mods.eln.fluid.DeviceInlet("fuelIn", TANK_MB, fuels()).sealed()
         .label(mods.eln.i18n.I18N.tr("Fuel inlet"));
     /**
-     * Fuel heat taken out of the vessel and not yet burnt (J), and what the flame asked for since the last fluid step
-     * (J): the flame burns out of the bank, and the vessel refills it between fluid steps.
+     * Fuel heat taken out of the vessel and not yet burnt (J, after gasTurbineFuelFactor), and what the flame asked for
+     * since the last fluid step (J): the flame burns out of the bank, and the vessel refills it between fluid steps.
      */
     double bank, wanted;
     /**
@@ -112,7 +112,9 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
             // (a little over what the flame asked for, so the bank lasts to the next step)
             double need = wanted > 0 ? 1.2 * wanted - bank : 0;
             wanted = 0;
-            if (need > 0) bank += fuelHeat(v, need);
+            // (each kg gives gasTurbineFuelFactor times its heating value, against the furnaces' 2.5: Baughn 2026-12-28)
+            double f = mods.eln.ElnConfig.gasTurbineFuelFactor;
+            if (need > 0) bank += f * fuelHeat(v, need / f);
             fuelReady = liquidReady(v) || gasHeat(v) > 0;
         }
         fuelIn.settle(dt);
@@ -235,7 +237,7 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
 
     public double gate;
     public boolean tripped, burning, exhaustPiped;
-    /** Fuel heat (W), shaft power (W), averaged a second; totals since loaded (J). */
+    /** Fuel heat (W, after gasTurbineFuelFactor), shaft power (W), averaged a second; totals since loaded (J). */
     public double fuelW, shaftW, totalFuelJ, totalWork, totalExhaustJ;
     double meterFuel, meterWork, meterTime;
 

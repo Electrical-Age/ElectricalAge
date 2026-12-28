@@ -21,7 +21,7 @@ public final class ElnConfig {
     static final ModConfigSpec.BooleanValue CABLE_RESTS;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
-    static final ModConfigSpec.DoubleValue DEPTH_C, DEPTH_PER_BLOCK, NETHER_C, HEAT_FURNACE_FUEL;
+    static final ModConfigSpec.DoubleValue DEPTH_C, DEPTH_PER_BLOCK, NETHER_C, HEAT_FURNACE_FUEL, GAS_TURBINE_FUEL;
     static final ModConfigSpec.DoubleValue BIKE_POWERED, BIKE_PEDALLING, BIKE_WINDOW, BIKE_MOTOR, BIKE_TIP_DELAY, BIKE_TIP_CHANCE,
         BIKE_CRASH, BIKE_JUMP, BIKE_STEP, BIKE_TURN, BIKE_TURN_TOP, BIKE_LAMP, TERRAIN_STEP, TERRAIN_JUMP, TERRAIN_MOTOR;
     static final ModConfigSpec.DoubleValue ANVIL_POWER, ANVIL_UNIT, ANVIL_NAME, ANVIL_RESUME, ANVIL_SAG, ANVIL_GAP, ANVIL_PLATEAU;
@@ -37,6 +37,8 @@ public final class ElnConfig {
             .defineInRange("batteryLifeFactor", 25.0, 0.01, 10000.0);
         HEAT_FURNACE_FUEL = b.comment("Fuel heat output multiplier in the Stone and Fuel Heat Furnaces.")
             .defineInRange("heatFurnaceFuelFactor", 2.5, 0.01, 100.0);
+        GAS_TURBINE_FUEL = b.comment("Fuel heat multiplier in the Gas Turbine: higher burns less fuel for the same power and exhaust.")
+            .defineInRange("gasTurbineFuelFactor", 2.0, 0.01, 100.0);
         AUTOMINER_RANGE = b.comment("Auto Miner ore search radius in blocks around its shaft once at depth.")
             .defineInRange("autominerRange", 24, 1, 64);
         b.pop();
@@ -164,6 +166,7 @@ public final class ElnConfig {
     /** Cached (the battery processes read it every second). */
     public static volatile double batteryLifeFactor = 25.0;
     public static volatile double heatFurnaceFuelFactor = 2.5;
+    public static volatile double gasTurbineFuelFactor = 2.0;
     /** Whether Jade shows detail lines without sneaking (config probe.details). */
     public static volatile boolean probeDetails = false;
     /** The six-node Power Capacitor's leak, RC (s): config capacitorBank.powerCapacitorLeakTauSeconds. */
@@ -172,6 +175,7 @@ public final class ElnConfig {
     static void refresh() {
         batteryLifeFactor = BATTERY_LIFE_FACTOR.get();
         heatFurnaceFuelFactor = HEAT_FURNACE_FUEL.get();
+        gasTurbineFuelFactor = GAS_TURBINE_FUEL.get();
         probeDetails = PROBE_DETAILS.get();
         mods.eln.introspect.Introspect.remote = INTROSPECT_REMOTE.get();
         mods.eln.node.voxel.CableConverter.convertOnLoad = CONVERT_CABLES.get();
