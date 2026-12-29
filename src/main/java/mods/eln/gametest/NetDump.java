@@ -94,10 +94,27 @@ public final class NetDump {
      * followed through all of them. With devices, the report ends with the area's devices and their Jade lines.
      */
     public static Dump capture(Instant now, java.util.function.Predicate<NodeBase> area, boolean devices) {
+        Named named = new Named();
+        for (NodeBase n : new ArrayList<>(NodeManager.instance.getNodes())) named.add(n);
+        return capture(now, area, devices, named);
+    }
+
+    /** What the states and components of the devices added belong to (a bug report adds a world's devices over several ticks). */
+    public static final class Named {
+        private final Map<Object, Owner> owners = new IdentityHashMap<>();
+        private final Map<State, Limit> limits = new IdentityHashMap<>();
+
+        public void add(NodeBase n) {
+            owners(owners, n);
+            limits(limits, n);
+        }
+    }
+
+    public static Dump capture(Instant now, java.util.function.Predicate<NodeBase> area, boolean devices, Named named) {
         var root = Eln.simulator.mna;
         if (root == null) throw new IllegalStateException("no simulator");
-        Map<Object, Owner> owners = owners();
-        Map<State, Limit> limits = limits();
+        Map<Object, Owner> owners = named.owners;
+        Map<State, Limit> limits = named.limits;
         List<SubSystem> all = root.systems();
         Map<SubSystem, Integer> index = new IdentityHashMap<>();
         for (SubSystem s : all) index.put(s, index.size());
@@ -214,19 +231,15 @@ public final class NetDump {
     }
 
     /** States and components by owner: everything a node, its elements, or their collections hold (by reflection). */
-    static Map<Object, Owner> owners() {
-        Map<Object, Owner> m = new IdentityHashMap<>();
-        for (NodeBase n : new ArrayList<>(NodeManager.instance.getNodes())) {
-            scan(m, n, n, n.getClass().getSimpleName());
-            if (n instanceof SixNode six)
-                for (SixNodeElement e : six.sideElementList) if (e != null) scan(m, n, e, e.getClass().getSimpleName() + "@" + e.side);
-            if (n instanceof TransparentNode t && t.element != null) scan(m, n, t.element, t.element.getClass().getSimpleName());
-            if (n instanceof mods.eln.node.voxel.VoxelNode v) {
-                v.nameElectricalLoads((load, name) -> m.putIfAbsent(load, new Owner(n, "VoxelNode", name)));
-                for (Component c : v.cableLinks()) m.putIfAbsent(c, new Owner(n, "VoxelNode", "link"));
-            }
+    private static void owners(Map<Object, Owner> m, NodeBase n) {
+        scan(m, n, n, n.getClass().getSimpleName());
+        if (n instanceof SixNode six)
+            for (SixNodeElement e : six.sideElementList) if (e != null) scan(m, n, e, e.getClass().getSimpleName() + "@" + e.side);
+        if (n instanceof TransparentNode t && t.element != null) scan(m, n, t.element, t.element.getClass().getSimpleName());
+        if (n instanceof mods.eln.node.voxel.VoxelNode v) {
+            v.nameElectricalLoads((load, name) -> m.putIfAbsent(load, new Owner(n, "VoxelNode", name)));
+            for (Component c : v.cableLinks()) m.putIfAbsent(c, new Owner(n, "VoxelNode", "link"));
         }
-        return m;
     }
 
     /** The thermal loads of the nodes that pass, by device and place. */
@@ -294,19 +307,15 @@ public final class NetDump {
     }
 
     /** Voltage watchdog limits by state: every element's VoltageStateWatchDog in its slow processes. */
-    static Map<State, Limit> limits() {
-        Map<State, Limit> m = new IdentityHashMap<>();
-        for (NodeBase n : new ArrayList<>(NodeManager.instance.getNodes())) {
-            List<Object[]> els = new ArrayList<>();
-            if (n instanceof SixNode six)
-                for (SixNodeElement e : six.sideElementList) if (e != null) els.add(new Object[]{e, e.slowProcessList});
-            if (n instanceof TransparentNode t && t.element != null) els.add(new Object[]{t.element, t.element.slowProcessList});
-            for (Object[] e : els)
-                for (Object p : (Collection<?>) e[1])
-                    if (p instanceof mods.eln.sim.process.destruct.VoltageStateWatchDog w && w.state() != null)
-                        m.putIfAbsent(w.state(), new Limit(w.min(), w.max(), e[0].getClass().getSimpleName()));
-        }
-        return m;
+    private static void limits(Map<State, Limit> m, NodeBase n) {
+        if (n instanceof SixNode six) for (SixNodeElement e : six.sideElementList) if (e != null) limits(m, e, e.slowProcessList);
+        if (n instanceof TransparentNode t && t.element != null) limits(m, t.element, t.element.slowProcessList);
+    }
+
+    private static void limits(Map<State, Limit> m, Object device, Collection<?> processes) {
+        for (Object p : processes)
+            if (p instanceof mods.eln.sim.process.destruct.VoltageStateWatchDog w && w.state() != null)
+                m.putIfAbsent(w.state(), new Limit(w.min(), w.max(), device.getClass().getSimpleName()));
     }
 
     /** The readable report: checks first, then one block per sub-system, then the devices. */

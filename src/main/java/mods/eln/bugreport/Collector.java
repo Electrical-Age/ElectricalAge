@@ -58,7 +58,7 @@ final class Collector {
     static final int RADIUS = 16;
     /** The nearest devices only, in a very full area. */
     static final int MAX_NODES = 600;
-    private static final int MAX_ENTITIES = 50;
+    private static final int MAX_ENTITIES = 50, NAMED_AT_ONCE = 200;
     private static final long TICK_NANOS = 5_000_000;
     /** Parts that took longer are listed in the report. */
     private static final long SLOW_NANOS = 2_000_000;
@@ -310,7 +310,18 @@ final class Collector {
 
     private void electrical() {
         if (Eln.simulator.mna == null) return;
-        electrical = NetDump.capture(Instant.now(), this::inArea, false);
+        // (every device on the server is named first, some at a time: the circuits here can reach any of them)
+        NetDump.Named named = new NetDump.Named();
+        List<NodeBase> all = new ArrayList<>(NodeManager.instance.getNodes());
+        jobs.addFirst(new Job("circuits", () -> circuits(named)));
+        for (int i = 0; i < all.size(); i += NAMED_AT_ONCE) {
+            List<NodeBase> some = all.subList(i, Math.min(all.size(), i + NAMED_AT_ONCE));
+            jobs.addFirst(new Job("names", () -> some.forEach(named::add)));
+        }
+    }
+
+    private void circuits(NetDump.Named named) {
+        electrical = NetDump.capture(Instant.now(), this::inArea, false, named);
         texts.put("electrical.txt", electrical.report());
         texts.put("electrical.falstad.txt", electrical.falstad());
     }
