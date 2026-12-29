@@ -164,11 +164,6 @@ public class GroundRadarScreen extends ElnScreen {
         texFor[v] = null;
     }
 
-    @Override
-    protected boolean fitsGuiScale() {
-        return true;
-    }
-
     int layers() {
         return render.picture == null ? 1 : render.picture.layers.length;
     }

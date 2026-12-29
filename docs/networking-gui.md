@@ -146,6 +146,10 @@ Rules:
 - `src/main/java/mods/eln/client/gui/ElnScreen.java`: base screen. Builders by layout id (`button`, `field`, `slider`,
   ...) throw if the layout lacks the id. `containerTick` -> refreshers -> `update()` (read live values from the render).
   `EaField` commits on Enter, on focus loss, or before a click elsewhere on the screen acts (so a button sees the typed value); `EaSlider` sends on release or a key press, and follows the device while idle.
+- `src/main/java/mods/eln/client/gui/GuiScaleFit.java`: while a screen is open whose panel doesn't fit the window at the
+  player's GUI scale, the window takes the largest smaller scale at which it does; `removed()` puts the player's back.
+  `ElnScreen` does this for every device screen, `RobotScreen` calls it itself. The other container screens (belt,
+  toolbag, trunk, X-ray) are under 240 GUI px tall, which automatic scale always leaves.
 - Code editor (board #45): `client/gui/CodeEditor.java`, a widget over `gui/code/CodeBuffer` (pure Java: lines,
   cursor, selection, undo/redo; tested by `CodeBufferTest`) with a `gui/code/LanguageAdapter` (tokens to colour,
   diagnostics to mark, rules to draw). Text is drawn in fixed 6 px cells, each glyph of the game font centred in its

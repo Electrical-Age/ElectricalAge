@@ -83,8 +83,11 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
         return n == 1 ? tr("Go 1 block") : tr("Go %1$ blocks", n);
     }
 
+    private final GuiScaleFit scale = new GuiScaleFit();
+
     @Override
     protected void init() {
+        scale.fit(this, imageWidth, imageHeight);
         super.init();
         mast.clear();
         ARROWS.forEach((o, id) -> {
@@ -122,6 +125,12 @@ public class RobotScreen extends AbstractContainerScreen<RobotMenu> {
     private List<EaList.Row> stations() {
         RobotStatusPayload s = menu.status;
         return s == null ? List.of() : s.stations().stream().map(n -> new EaList.Row(n, n.equals(s.here()) ? tr("here") : "")).toList();
+    }
+
+    @Override
+    public void removed() {
+        scale.restore();
+        super.removed();
     }
 
     @Override

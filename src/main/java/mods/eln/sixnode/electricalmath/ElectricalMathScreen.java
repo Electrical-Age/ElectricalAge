@@ -43,11 +43,6 @@ public class ElectricalMathScreen extends ElnScreen {
     }
 
     @Override
-    protected boolean fitsGuiScale() {
-        return true;
-    }
-
-    @Override
     protected void init() {
         super.init();
         String text = editor != null ? editor.buffer.text() : render.expression == null ? "" : render.expression;

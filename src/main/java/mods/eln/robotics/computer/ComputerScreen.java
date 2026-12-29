@@ -105,11 +105,6 @@ public class ComputerScreen extends ElnScreen {
         inventoryLabelY = -10000;  // (no room for the inventory's title above it)
     }
 
-    @Override
-    protected boolean fitsGuiScale() {
-        return true;
-    }
-
     /** The address field's column: right of the drives, and of their label (its width differs by language). */
     int addressX() {
         int drives = 9 + 8 * 18 + 14;
