@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * "// doc:end spec"), and must equal that region (its common indentation removed). Every region here is shown in the
  * page, and the samples use only what the eln-api jars hold: mods.eln.api and .lowlevel, the testkit in the tests
  * (*Test.java); not mods.eln.api.impl, .spi or .element (but HeaterElement, the EA-element sample, which names EA's
- * types). The build also compiles them against the jars alone (compileApiConsumer). Code blocks of other languages are
+ * types). The build also compiles them against the jars alone (compileApiConsumer). Blocks in other languages but Gradle are
  * refused: every sample on the page is compiled.
  */
 public class ApiDocSamplesTest {

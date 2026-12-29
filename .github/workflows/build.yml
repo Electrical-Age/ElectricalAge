@@ -19,7 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # (only ci/ branches share a group: elsewhere every push gets its build)
+  group: build-${{ startsWith(github.ref, 'refs/heads/ci/') && github.ref || github.run_id }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/ci/') }}
 
 jobs:
