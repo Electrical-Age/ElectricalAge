@@ -30,13 +30,35 @@ EA's build makes the API into jars of its own, for other mods to compile against
 - **`build/libs/eln-api-testkit-<version>.jar`:** `mods.eln.api.testkit`, for tests only.
 
 `./gradlew publishAllPublicationsToBuildRepoRepository` also writes them to `build/repo` as `mods.eln:eln-api` and
-`mods.eln:eln-api-testkit`, with `ElnApi.API_VERSION` as their version (`mods.eln:eln-api:1.4.0`). A version that has
-been published never changes: raise `API_VERSION` before publishing changed jars.
+`mods.eln:eln-api-testkit`, with `ElnApi.API_VERSION` as their version.
+
+Released versions are on [GitHub](https://github.com/Electrical-Age/ElectricalAge/releases), each under its own tag,
+`api-<API version>`. Gradle can fetch them from there:
+
+```groovy
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = "https://github.com/"
+                patternLayout { artifact "Electrical-Age/ElectricalAge/releases/download/api-[revision]/[module]-[revision](-[classifier]).[ext]" }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeGroup "mods.eln" }
+    }
+}
+dependencies {
+    compileOnly "mods.eln:eln-api:<API version>"
+}
+```
+
+A released version never changes. To release changed jars, raise `API_VERSION`, land that on `develop`, and push the
+tag (`.github/workflows/build.yml`).
 
 The jars are for compiling only, and EA's own mod jar is the implementation. In your mod's `build.gradle`:
 
-- Add `compileOnly files("libs/eln-api-<version>.jar")`, or `compileOnly "mods.eln:eln-api:<API version>"` from a Maven
-  repository.
+- Add `compileOnly "mods.eln:eln-api:<API version>"` as above, or `compileOnly files("libs/eln-api-<version>.jar")`.
 - Don't ship the jar or jar-in-jar it. EA's jar has the same classes, and two copies of a package break the game.
 - In a dev run, EA must be loaded as a mod. For example, put its jar in the run's `mods` folder.
 
@@ -66,6 +88,7 @@ What is in the jars:
 
 Changes by version:
 
+- **1.4.1**: the first version released on GitHub. The API is that of 1.4.0.
 - **1.4.0** (spaced units): `Meters.of(value, unit)` formats any unit with EA's prefixes. Every `Meters` method now
   puts a space between number and unit ("230 V", "1.50 kW", "85.0 °C"), as all of EA's text does (Baughn: spaced
   units everywhere). Strings from `Meters` are for players; don't parse them. No outside users yet, so the format

@@ -16,6 +16,7 @@ JDKs: Gradle and the mod use JDK 25, and NeoForge's data and game-test runs also
 | Build the jar (`build/libs/eln-26.3-0.1.0-port.jar`) | `./gradlew build` |
 | Unit and property tests (JUnit 5 + vintage, jqwik) | `./gradlew test` |
 | The API jars for other mods (`build/libs/eln-api-*.jar`, `eln-api-testkit-*.jar`) and their leak check; sources/javadoc jars come from `assemble` (or `*SourcesJar`/`*JavadocJar`), and `publishAllPublicationsToBuildRepoRepository` populates `build/repo` | `./gradlew apiJar apiTestkitJar compileApiConsumerTest` |
+| The public build (`.github/workflows/build.yml`): each push to `develop` is built and unit-tested on GitHub; a tag on `develop`, `v26.3-<version>` for the mod or `api-<API_VERSION>` for the API jars, makes a release | `git push upstream <tag>` |
 | All GameTests headless (exit code = number of failed tests) | `./gradlew runGameTestServer` |
 | Cable benchmark instead of the tests | `./gradlew runGameTestServer -PelnBench=result.json [-PelnBenchLabel=name]` |
 | Datagen: lang, tags, recipes, item models into `src/generated/resources` | `./gradlew runClientData` |
