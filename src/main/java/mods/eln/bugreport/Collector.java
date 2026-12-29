@@ -130,6 +130,10 @@ final class Collector {
         return new Coordonate(q.anchor, q.level).dimention;
     }
 
+    String said() {
+        return q.said;
+    }
+
     /** Gather for a few milliseconds. True when everything is in. */
     boolean tick() {
         long until = System.nanoTime() + TICK_NANOS;

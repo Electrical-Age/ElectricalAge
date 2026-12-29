@@ -28,6 +28,8 @@ class LimitsTest {
         assertNull(l.take("u", a, Limits.EXPIRES));
         l.offer("v", a, "1", 0);
         l.offer("w", a, "2", 0);
+        assertEquals("w", l.offered(a));
+        assertEquals("", l.offered(b));
         assertFalse(l.has("v", a, 1), "one a player");
         for (int i = 0; i < Limits.MAX_PENDING; i++) l.offer("p" + i, UUID.randomUUID(), "x", 1);
         assertFalse(l.has("w", a, 1), "the oldest goes");

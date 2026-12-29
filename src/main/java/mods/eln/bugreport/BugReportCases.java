@@ -87,6 +87,8 @@ public final class BugReportCases implements TestCase {
         var commands = c.level().getServer().getCommands().getDispatcher();
         c.check("anyone may report", commands.parse("eln bugreport it hums", player).getExceptions().isEmpty()
             && !commands.parse("eln bugreport it hums", player).getReader().canRead(), "");
+        String issue = BugReports.issue("ELN-7K3FQ2X9", "it hums & \"sparks\" #5").toString();
+        c.check("the issue has what was typed, escaped", issue.endsWith("it%20hums%20%26%20%22sparks%22%20%235"), issue);
         c.check("describe stays with ops", commands.parse("eln describe 0 0 0", player).getReader().canRead(), "");
     }
 

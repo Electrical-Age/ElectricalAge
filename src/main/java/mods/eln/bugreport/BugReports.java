@@ -64,7 +64,7 @@ public final class BugReports {
     public static volatile String url = DEFAULT_URL;
 
     /** A finished report waiting for its player's answer. */
-    record Pending(byte[] zip, String file, URI to) {
+    record Pending(byte[] zip, String file, URI to, String said) {
     }
 
     /** One server's state: what comes back from another thread after the server has stopped finds it replaced. */
@@ -86,9 +86,9 @@ public final class BugReports {
             .then(Commands.literal("bugreport").executes(c -> start(c, ""))
                 .then(Commands.argument("what went wrong", StringArgumentType.greedyString())
                     .executes(c -> start(c, StringArgumentType.getString(c, "what went wrong")))))
-            .then(Commands.literal("bugreport-send").then(Commands.argument("report", StringArgumentType.word())
+            .then(Commands.literal("bugreport-send").executes(c -> send(c.getSource(), now.limits.offered(id(c.getSource())))).then(Commands.argument("report", StringArgumentType.word())
                 .executes(c -> send(c.getSource(), StringArgumentType.getString(c, "report")))))
-            .then(Commands.literal("bugreport-cancel").then(Commands.argument("report", StringArgumentType.word())
+            .then(Commands.literal("bugreport-cancel").executes(c -> cancel(c.getSource(), now.limits.offered(id(c.getSource())))).then(Commands.argument("report", StringArgumentType.word())
                 .executes(c -> cancel(c.getSource(), StringArgumentType.getString(c, "report")))))));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, e -> tick());
         NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, e -> now.players.add(e.getEntity().getGameProfile().name()));
@@ -167,12 +167,12 @@ public final class BugReports {
             back(src, s, () -> {
                 s.packing = false;
                 if (f == null) fail(src, I18N.tr("Bug report failed: could not save the report."));
-                else offer(src, who, z, f);
+                else offer(src, who, z, f, done.said());
             });
         });
     }
 
-    private static void offer(CommandSourceStack src, UUID who, byte[] zip, Path file) {
+    private static void offer(CommandSourceStack src, UUID who, byte[] zip, Path file, String said) {
         String shown = trusted(src) ? file.toAbsolutePath().normalize().toString() : FOLDER + "/" + file.getFileName();
         URI to = upload ? Upload.address(url) : null;
         if (to == null) {
@@ -182,10 +182,10 @@ public final class BugReports {
             return;
         }
         String token = token();
-        now.limits.offer(token, who, new Pending(zip, shown, to), ms());
-        tell(src, Component.literal(I18N.tr("Bug report ready (%1$): nearby machines with their settings and programs, the whole pipe and power networks they are on, coordinates, recent errors and the mod list (no computer files, passwords or chat).", Meters.of(zip.length, "B"))));
+        now.limits.offer(token, who, new Pending(zip, shown, to, said), ms());
+        tell(src, Component.literal(I18N.tr("Bug report ready (%1$): nearby machines, their programs, whole networks and coordinates, errors and mods. No computer files, passwords or chat.", Meters.of(zip.length, "B"))));
         tell(src, Component.literal(url.equals(DEFAULT_URL)
-            ? I18N.tr("Uploads to %1$. Only Baughn and the mod's maintainers (including AI agents) can read it; deleted within 180 days.", to.getHost())
+            ? I18N.tr("Uploads to %1$ for Baughn and the mod's maintainers, including AI agents. Deleted within 180 days.", to.getHost())
             : I18N.tr("Uploads to %1$ (set by this server).", to.getHost())));
         tell(src, button(I18N.tr("Send"), ChatFormatting.GREEN, "/eln bugreport-send " + token).append("  ")
             .append(button(I18N.tr("Cancel"), ChatFormatting.GRAY, "/eln bugreport-cancel " + token)));
@@ -226,7 +226,7 @@ public final class BugReports {
             Eln.LOG.info("bug report {}: upload status {}, id {}", p.file, r.status(), r.id());
             back(src, s, () -> {
                 s.limits.uploaded(who, ms(), r.id() != null);
-                if (r.id() != null) sent(src, r.id());
+                if (r.id() != null) sent(src, r.id(), p.said);
                 else fail(src, trusted(src) ? I18N.tr("Upload failed (%1$). Saved to %2$.", why(r, p.to), p.file)
                     : I18N.tr("Upload failed (%1$). Saved on the server as %2$; ask a server admin for the file.", why(r, p.to), p.file));
             });
@@ -242,17 +242,17 @@ public final class BugReports {
         });
     }
 
-    private static void sent(CommandSourceStack src, String id) {
+    private static void sent(CommandSourceStack src, String id, String said) {
         MutableComponent code = Component.literal(id).withStyle(s -> s.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.CopyToClipboard(id))
             .withHoverEvent(new HoverEvent.ShowText(Component.literal(I18N.tr("Click to copy %1$", id)))));
-        MutableComponent issue = Component.literal("[" + I18N.tr("Open GitHub issue") + "]").withStyle(s -> s.withUnderlined(true).withClickEvent(new ClickEvent.OpenUrl(issue(id)))
+        MutableComponent issue = Component.literal("[" + I18N.tr("Open GitHub issue") + "]").withStyle(s -> s.withUnderlined(true).withClickEvent(new ClickEvent.OpenUrl(issue(id, said)))
             .withHoverEvent(new HoverEvent.ShowText(Component.literal(I18N.tr("Open a pre-filled bug report on GitHub")))));
         tell(src, Component.literal(I18N.tr("Bug report sent as")).append(" ").append(code).append("  ").append(issue));
     }
 
-    /** A new issue with the report's ID and the versions; what went wrong is for the player to write. */
-    static URI issue(String id) {
-        String body = "Bug report: " + id + "\nElectrical Age " + version() + " (" + BuildInfo.COMMIT + ")\n\nWhat went wrong:\n";
+    /** A new issue with the report's ID, the versions and what the player wrote; they see it before they post it. */
+    static URI issue(String id, String said) {
+        String body = "Bug report: " + id + "\nElectrical Age " + version() + " (" + BuildInfo.COMMIT + ")\n\nWhat went wrong:\n" + said;
         return URI.create(ISSUES + "?title=" + encode("[" + id + "] ") + "&body=" + encode(body));
     }
 

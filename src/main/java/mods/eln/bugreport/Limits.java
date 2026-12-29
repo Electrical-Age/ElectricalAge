@@ -44,6 +44,12 @@ final class Limits<P> {
         pending.put(token, new Offer<>(who, report, now + EXPIRES));
     }
 
+    /** The token of the report offered to this player ("" if none). */
+    String offered(UUID who) {
+        for (var e : pending.entrySet()) if (e.getValue().who.equals(who)) return e.getKey();
+        return "";
+    }
+
     boolean has(String token, UUID who, long now) {
         Offer<P> o = pending.get(token);
         return o != null && o.who.equals(who) && now < o.until;
