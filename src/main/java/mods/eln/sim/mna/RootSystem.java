@@ -229,7 +229,7 @@ public class RootSystem {
             if (c instanceof Resistor) {
                 new InterSystemAbstraction(this, (Resistor) c);
             } else {
-                Utils.println("ELN generateInterSystems: " + c.getClass().getSimpleName()
+                mods.eln.Eln.LOG.warn("generateInterSystems: " + c.getClass().getSimpleName()
                     + " straddles two SubSystems and is not a resistor; left unsimulated until re-added");
             }
 

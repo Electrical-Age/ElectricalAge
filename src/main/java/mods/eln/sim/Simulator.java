@@ -78,7 +78,7 @@ public class Simulator /* ,IPacketHandler */ {
 
     public boolean checkThermalLoad(double thermalRs, double thermalRp, double thermalC) {
         if (thermalC < getMinimalThermalC(thermalRs, thermalRp)) {
-            Utils.println("checkThermalLoad ERROR");
+            mods.eln.Eln.LOG.warn("checkThermalLoad: Rs {}, Rp {}, C {} are too fast for the simulator", thermalRs, thermalRp, thermalC);
             throw new IllegalStateException("Thermal load outside safe limits.");
         }
         return true;
@@ -189,7 +189,7 @@ public class Simulator /* ,IPacketHandler */ {
                 }
 
             } else {
-                Utils.println("***** addThermalConnection ERROR ****");
+                mods.eln.Eln.LOG.warn("addThermalConnection: one load is slow, the other fast");
             }
         }
     }
@@ -582,6 +582,37 @@ public class Simulator /* ,IPacketHandler */ {
         ThermalScan.scan(out, "slow", THERMAL_SLOW_PERIOD, thermalSlowLoadList, thermalSlowConnectionList, namer);
         out.add("substeps per step now: fast " + (fastJoined ? "pending" : fastSubsteps) + ", slow " + (slowJoined ? "pending" : slowSubsteps));
         return out;
+    }
+
+    /** The thermal networks as they are now (bug reports): the named loads, each connection of theirs with the load at its
+     *  other end, and the substeps taken. */
+    public java.util.List<String> thermalDump(java.util.function.Function<ThermalLoad, String> namer) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        thermalDump(out, "fast", thermalPeriod, fastSubsteps, thermalFastLoadList, thermalFastConnectionList, namer);
+        thermalDump(out, "slow", THERMAL_SLOW_PERIOD, slowSubsteps, thermalSlowLoadList, thermalSlowConnectionList, namer);
+        return out;
+    }
+
+    private static void thermalDump(java.util.List<String> out, String list, double dt, int substeps, java.util.List<ThermalLoad> loads,
+                                    java.util.List<ThermalConnection> cons, java.util.function.Function<ThermalLoad, String> namer) {
+        out.add(list + " list: " + dt + " s a step, " + substeps + " substeps; " + loads.size() + " loads and " + cons.size() + " connections on the server");
+        java.util.Map<ThermalLoad, Integer> ids = new java.util.IdentityHashMap<>();
+        java.util.List<String> links = new java.util.ArrayList<>();
+        java.util.List<ThermalLoad> listed = new java.util.ArrayList<>();
+        java.util.function.ToIntFunction<ThermalLoad> id = l -> ids.computeIfAbsent(l, x -> {
+            listed.add(x);
+            return listed.size() - 1;
+        });
+        for (ThermalLoad l : loads) if (namer.apply(l) != null) id.applyAsInt(l);
+        for (ThermalConnection c : cons)
+            if (namer.apply(c.L1) != null || namer.apply(c.L2) != null) links.add("link " + id.applyAsInt(c.L1) + " " + id.applyAsInt(c.L2));
+        for (int i = 0; i < listed.size(); i++) {
+            ThermalLoad l = listed.get(i);
+            String name = namer.apply(l);
+            out.add("load " + i + " Tc=" + l.Tc + " ambient=" + l.ambient + " C=" + l.C + " Rp=" + l.Rp + " Rs=" + l.Rs + " Pc=" + l.Pc
+                + " Prs=" + l.Prs + " Psp=" + l.Psp + "  " + (name == null ? "(outside the area)" : name));
+        }
+        out.addAll(links);
     }
 
     /** At most this many substeps per thermal step (a load with a near-zero C would otherwise stall the tick). */

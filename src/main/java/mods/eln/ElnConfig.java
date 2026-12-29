@@ -20,6 +20,8 @@ public final class ElnConfig {
     static final ModConfigSpec.DoubleValue CABLE_REST_COST;
     static final ModConfigSpec.BooleanValue CABLE_RESTS;
     static final ModConfigSpec.BooleanValue INTROSPECT_REMOTE;
+    static final ModConfigSpec.BooleanValue REPORT_UPLOAD;
+    static final ModConfigSpec.ConfigValue<String> REPORT_URL;
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
     static final ModConfigSpec.DoubleValue DEPTH_C, DEPTH_PER_BLOCK, NETHER_C, HEAT_FURNACE_FUEL, GAS_TURBINE_FUEL;
     static final ModConfigSpec.DoubleValue BIKE_POWERED, BIKE_PEDALLING, BIKE_WINDOW, BIKE_MOTOR, BIKE_TIP_DELAY, BIKE_TIP_CHANCE,
@@ -160,6 +162,11 @@ public final class ElnConfig {
         INTROSPECT_REMOTE = b.comment("Allow operator clients to query live device introspection reports over the network (/eln describe works for ops either way).")
             .define("remote", false);
         b.pop();
+        b.push("bugreport");
+        REPORT_UPLOAD = b.comment("Offer to upload the reports made with /eln bugreport to the mod's maintainers. Off: they are only saved in eln-bugreports.")
+            .define("upload", true);
+        REPORT_URL = b.comment("Where bug reports are uploaded. Must be an https address.").define("url", mods.eln.bugreport.BugReports.DEFAULT_URL);
+        b.pop();
         SPEC = b.build();
     }
 
@@ -178,6 +185,8 @@ public final class ElnConfig {
         gasTurbineFuelFactor = GAS_TURBINE_FUEL.get();
         probeDetails = PROBE_DETAILS.get();
         mods.eln.introspect.Introspect.remote = INTROSPECT_REMOTE.get();
+        mods.eln.bugreport.BugReports.upload = REPORT_UPLOAD.get();
+        mods.eln.bugreport.BugReports.url = REPORT_URL.get();
         mods.eln.node.voxel.CableConverter.convertOnLoad = CONVERT_CABLES.get();
         mods.eln.node.voxel.VoxelNode.linksFrozen = LINKS_FROZEN.get();
         mods.eln.sim.process.destruct.Wreck.repairable = WRECKS_REPAIRABLE.get();

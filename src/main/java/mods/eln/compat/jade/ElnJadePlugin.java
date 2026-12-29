@@ -154,10 +154,10 @@ public class ElnJadePlugin implements IWailaPlugin {
         public void appendServerData(CompoundTag tag, BlockAccessor acc) {
             // (all of it: the client cuts to elnHead unless the player sneaks or probe.details is enabled)
             var owner = ghostOwner(acc);
-            // (first of all, in red: keep exact callout as requested)
+            // (first of all, in red)
             var at = alarmBlocks(acc, owner);
             if (at.stream().anyMatch(mods.eln.fluid.FluidWorld::solverFailedAt))
-                tag.putString("elnAlarm", mods.eln.i18n.I18N.tr("SOLVER FAILED: CALL BAUGHN"));
+                tag.putString("elnAlarm", mods.eln.i18n.I18N.tr("SOLVER FAILED: run /eln bugreport"));
             else {
                 String heavy = null;
                 for (long q : at) if (heavy == null) heavy = mods.eln.fluid.FluidWorld.heavyAt(q);

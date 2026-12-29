@@ -45,8 +45,8 @@ public final class Introspect {
             .playToClient(DescribePayload.Response.TYPE, DescribePayload.Response.CODEC,
                 (DescribePayload.Response r, IPayloadContext ctx) -> clientAnswer.accept(r.nonce(), DescribePayload.inflate(r.json()))));
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, e -> e.getDispatcher().register(
-            Commands.literal("eln").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                .then(Commands.literal("describe")
+            Commands.literal("eln")
+                .then(Commands.literal("describe").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(c -> block(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos"), false))
                         .then(Commands.literal("json").executes(c -> block(c.getSource(), BlockPosArgument.getLoadedBlockPos(c, "pos"), true))))

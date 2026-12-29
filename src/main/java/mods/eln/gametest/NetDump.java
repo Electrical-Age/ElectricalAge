@@ -227,6 +227,22 @@ public final class NetDump {
         return m;
     }
 
+    /** The thermal loads of the nodes that pass, by device and place. */
+    public static Map<mods.eln.sim.ThermalLoad, String> thermalNames(java.util.function.Predicate<NodeBase> which) {
+        Map<mods.eln.sim.ThermalLoad, String> names = new IdentityHashMap<>();
+        for (NodeBase n : NodeManager.instance.getNodes()) {
+            if (!which.test(n)) continue;
+            String at = " at " + n.coordonate;
+            if (n instanceof TransparentNode t && t.element != null)
+                for (var l : t.element.thermalLoadList) names.put(l, t.element.transparentNodeDescriptor.name + at);
+            if (n instanceof SixNode s)
+                for (SixNodeElement e : s.sideElementList)
+                    if (e != null) for (var l : e.thermalLoadList) names.put(l, e.sixNodeElementDescriptor.name + at);
+            if (n instanceof mods.eln.node.voxel.VoxelNode v) v.nameThermalLoads(names);
+        }
+        return names;
+    }
+
     static boolean wanted(Object x) {
         return x instanceof State || x instanceof Component;
     }

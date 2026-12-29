@@ -38,6 +38,7 @@ public final class ElnGameTests {
         l.addAll(mods.eln.gametest.cases.Batch1Cases.cases());
         l.addAll(mods.eln.gametest.cases.SolarCases.cases());
         mods.eln.gametest.cases.MpptCases.addTo(l);
+        mods.eln.bugreport.BugReportCases.addTo(l);
         mods.eln.gametest.cases.Wp9aCases.addTo(l);
         mods.eln.gametest.cases.RouteLeakCases.addTo(l);
         mods.eln.gametest.cases.RouteJoinCases.addTo(l);

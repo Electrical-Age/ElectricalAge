@@ -27,7 +27,7 @@ public final class ReportZip {
     static final int KEEP = 20;
     static final long KEEP_BYTES = 64L << 20;
     static final int MAX_ENTRIES = 2_000;
-    static final long MAX_UNPACKED = 256L << 20;
+    static final int MAX_UNPACKED = 256 << 20;
 
     static final String SPIKES = "fluid/spikes.txt", CUT = "cut.txt";
     /** What goes first when a report is too large: the recorded steps (their older half at a time), then these. */
@@ -94,16 +94,20 @@ public final class ReportZip {
 
     /** A report's files. It may come from anybody: names, counts and sizes are checked, and nothing is written. */
     public static Map<String, byte[]> read(byte[] zip) throws IOException {
+        return read(zip, MAX_UNPACKED);
+    }
+
+    static Map<String, byte[]> read(byte[] zip, int maxUnpacked) throws IOException {
         Map<String, byte[]> out = new LinkedHashMap<>();
-        long total = 0;
+        int total = 0;
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(zip))) {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 String name = e.getName();
                 if (out.size() >= MAX_ENTRIES) throw new IOException("too many files");
                 if (!name.matches("[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*)*")) throw new IOException("a file name that isn't a report's");
-                byte[] data = z.readNBytes((int) (MAX_UNPACKED - total + 1));
+                byte[] data = z.readNBytes(maxUnpacked - total + 1);
                 total += data.length;
-                if (total > MAX_UNPACKED) throw new IOException("too large unpacked");
+                if (total > maxUnpacked) throw new IOException("too large unpacked");
                 if (out.put(name, data) != null) throw new IOException("a file twice");
             }
         }

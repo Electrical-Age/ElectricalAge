@@ -168,6 +168,11 @@ public final class FluidWorld implements IProcess {
 
     /** /elnlab fluidstats: every network by its stepping cost, with where one of its devices is. */
     public static List<String> stats() {
+        return stats(null);
+    }
+
+    /** The same with only these networks listed (null: all); the first line is about all of them either way. */
+    public static List<String> stats(java.util.Collection<FluidNetwork> only) {
         INSTANCE.rebuildIfDirty();
         List<FluidNetwork> ns = new ArrayList<>(INSTANCE.networks);
         ns.sort((x, y) -> Long.compare(y.nanos, x.nanos));
@@ -204,6 +209,7 @@ public final class FluidWorld implements IProcess {
             INSTANCE.piecesNanos / wt, INSTANCE.devicesNanos / wt, mods.eln.sim.fluid.CoreStep.threads(), INSTANCE.wallTicks == 0 ? 0 : 100.0 * INSTANCE.pooledTicks / INSTANCE.wallTicks,
             steps == 0 ? 0 : total / 1e6 / steps, workers / 1e6, bg, spike));
         for (FluidNetwork n : ns) {
+            if (only != null && !only.contains(n)) continue;
             String where = "?";
             outer:
             for (FluidDevice d : INSTANCE.devices)

@@ -279,16 +279,7 @@ public final class LabCommands {
                 }))
                 .then(Commands.literal("thermalscan").executes(c -> {
                     // (#760) explicit thermal steps: which loads and networks are near the stability limit
-                    var names = new java.util.IdentityHashMap<mods.eln.sim.ThermalLoad, String>();
-                    for (var nd : mods.eln.node.NodeManager.instance.getNodes()) {
-                        String at = " at " + nd.coordonate;
-                        if (nd instanceof mods.eln.node.transparent.TransparentNode t && t.element != null)
-                            for (var l : t.element.thermalLoadList) names.put(l, t.element.transparentNodeDescriptor.name + at);
-                        if (nd instanceof mods.eln.node.six.SixNode s)
-                            for (var se : s.sideElementList)
-                                if (se != null) for (var l : se.thermalLoadList) names.put(l, se.sixNodeElementDescriptor.name + at);
-                        if (nd instanceof mods.eln.node.voxel.VoxelNode v) v.nameThermalLoads(names);
-                    }
+                    var names = NetDump.thermalNames(n -> true);
                     var lines = mods.eln.Eln.simulator.thermalScan(l -> names.getOrDefault(l, "?"));
                     for (String l : lines) mods.eln.Eln.LOG.info("thermalscan: " + l);
                     c.getSource().sendSuccess(() -> Component.literal(lines.size() + " lines (server log, 'thermalscan')"), false);

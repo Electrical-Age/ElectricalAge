@@ -4,8 +4,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
@@ -17,6 +20,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -34,21 +38,42 @@ import javax.crypto.spec.SecretKeySpec;
  */
 final class Privacy {
     /** Keys whose texts EA writes itself, or that a player's program needs to be understood (expression). */
-    private static final Set<String> KEPT = Set.of("tag", "mode", "expression", "tier", "burnt", "sp", "kind", "legacyCore", "FluidName");
+    private static final Set<String> KEPT = Set.of("tag", "mode", "expression", "tier", "burnt", "sp", "species", "kind", "legacyCore", "FluidName");
     private static final Pattern KEPT_ENDINGS = Pattern.compile(".*(trip|lastTrip|unitName)");
     /** Number arrays that could hold a player's id. */
     private static final Pattern PERSON = Pattern.compile("(?i).*(owner|uuid|player|placer|who|author|profile|thrower).*");
     private static final Pattern UUID_TEXT = Pattern.compile("(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b");
-    private static final Pattern IP = Pattern.compile("(?<![\\w.])(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?(?![\\w.])");
+    private static final Pattern IP = Pattern.compile("(?<![\\w.])(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?(?![\\w-]|\\.\\w)");   // (not a version: 26.3.0.119-beta)
     private static final Pattern IP6 = Pattern.compile("(?i)(?<![\\w:])(?:[0-9a-f]{1,4}:){3,7}(?::?[0-9a-f]{1,4}){1,4}(?![\\w:])");
 
+    /** Three coordinates: 1, 2, 3 or x=1, y=2, z=3 or X : 1 Y : 2 Z : 3 (decimals too). */
+    private static final Pattern PLACE;
+
+    static {
+        String n = "(-?\\d{1,8})(?:\\.\\d+)?";
+        PLACE = Pattern.compile("(?i)(?<![\\w.,-])(?:" + n + ", ?" + n + ", ?" + n + "|x ?[=:] ?" + n + ",? y ?[=:] ?" + n + ",? z ?[=:] ?" + n + ")(?![\\w,]|\\.\\d)");
+    }
+
+    /** Saved arrays longer than this (radar pictures, loggers' histories) say nothing about a fault. */
+    private static final int MAX_ARRAY = 4096;
+
+    /** Is this block near what the report is about? Free text loses other places (somebody else's machines). */
+    interface Near {
+        boolean test(int x, int y, int z);
+    }
+
+    private final Near near;
     private final Mac mac;
     private final Predicate<String> registered;
     /** Texts replaced so far, and their codes. */
     private final Map<String, String> codes = new HashMap<>();
+    /** Those long enough to look for inside other text, longest first, and how many codes there were then. */
+    private List<Map.Entry<Pattern, String>> inside = List.of();
+    private int insideOf;
 
     /** registered: is this the id of an item, block or fluid? */
-    Privacy(Predicate<String> registered) {
+    Privacy(Predicate<String> registered, Near near) {
+        this.near = near;
         this.registered = registered;
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
@@ -75,6 +100,7 @@ final class Privacy {
         if (isItem(tag)) return item(tag);
         CompoundTag out = new CompoundTag();
         for (String key : tag.keySet()) {
+            if (tag.contains("targetKind") && key.matches("target[XYZ]")) continue;   // (a teleporter's other end)
             Tag t = clean(key, tag.get(key));
             if (t != null) out.put(key, t);
         }
@@ -92,8 +118,14 @@ final class Privacy {
             }
             return out;
         }
-        if (t instanceof NumericTag) return t.copy();
-        return PERSON.matcher(key).matches() ? null : t.copy();   // (number arrays)
+        if (PERSON.matcher(key).matches() && (t instanceof LongTag || !(t instanceof NumericTag))) return null;
+        if (t instanceof IntArrayTag a && isUuid(a.getAsIntArray())) return null;
+        return t instanceof CollectionTag c && c.size() > MAX_ARRAY ? null : t.copy();
+    }
+
+    /** Four numbers with a random UUID's version and variant bits. */
+    private static boolean isUuid(int[] a) {
+        return a.length == 4 && (a[1] >>> 12 & 15) == 4 && a[2] >>> 30 == 2;
     }
 
     private String text(String key, String s) {
@@ -114,21 +146,35 @@ final class Privacy {
             if (key.startsWith("eln:") || key.equals("minecraft:damage") || key.equals("minecraft:custom_data")) {
                 Tag c = clean(key, all.get(key));
                 if (c != null) kept.put(key, c);
-            }
+            } else if (key.equals("minecraft:custom_name")) nameTexts(all.get(key));
         if (!kept.isEmpty()) out.put("components", kept);
         return out;
     }
 
+    /** An item's given name isn't in the report, and readouts lose it too. */
+    private void nameTexts(Tag t) {
+        if (t instanceof StringTag s) names(List.of(s.value()));
+        else if (t instanceof CompoundTag c) nameTexts(c.get("text"));
+    }
+
     /** Free text (a log line, a device's readout) without what was replaced elsewhere, addresses and ids. */
     String scrub(String s) {
+        if (codes.containsKey(s)) return codes.get(s);   // (all of it, however short)
         s = replaceAll(s, UUID_TEXT);
         s = replaceAll(s, IP);
         s = replaceAll(s, IP6);
-        for (String secret : codes.keySet().stream().sorted(Comparator.comparingInt(String::length).reversed()).toList()) {
-            if (secret.length() < 3 || !s.contains(secret)) continue;
-            s = Pattern.compile("(?<![\\p{L}\\p{N}_])" + Pattern.quote(secret) + "(?![\\p{L}\\p{N}_])").matcher(s)
-                .replaceAll(Matcher.quoteReplacement(codes.get(secret)));
+        s = PLACE.matcher(s).replaceAll(m -> {
+            int g = m.group(1) != null ? 1 : 4;
+            return near.test(Integer.parseInt(m.group(g)), Integer.parseInt(m.group(g + 1)), Integer.parseInt(m.group(g + 2)))
+                ? Matcher.quoteReplacement(m.group()) : "(elsewhere)";
+        });
+        if (insideOf != codes.size()) {
+            insideOf = codes.size();
+            inside = codes.entrySet().stream().filter(e -> e.getKey().length() >= 3)
+                .sorted(Comparator.comparingInt((Map.Entry<String, String> e) -> e.getKey().length()).reversed())
+                .map(e -> Map.entry(Pattern.compile("(?<![\\p{L}\\p{N}_])" + Pattern.quote(e.getKey()) + "(?![\\p{L}\\p{N}_])"), e.getValue())).toList();
         }
+        for (var e : inside) s = e.getKey().matcher(s).replaceAll(Matcher.quoteReplacement(e.getValue()));
         return s;
     }
 

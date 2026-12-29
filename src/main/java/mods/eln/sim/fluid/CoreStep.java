@@ -120,7 +120,7 @@ public final class CoreStep {
                 notLevel++;
                 String what = String.format("dz %.3f: %s %s at %.3f -> %s %s at %.3f (z %.3f / %.3f, h %.3f / %.3f)", za - zb,
                     e.kind, e.a.fixed ? "fixed" : "node", fa, e.b.fixed ? "fixed" : "node", e.b.lumpable ? "lump" : "", fb, e.a.z, e.b.z, e.a.height, e.b.height);
-                if (SEEN.add(what)) System.out.println("[fluidcore] edge not level, " + what);
+                if (SEEN.add(what)) mods.eln.Eln.LOG.warn("[fluidcore] edge not level, " + what);
                 if (Math.abs(za - zb) > worstDz) {
                     worstDz = Math.abs(za - zb);
                     worstEdge = what;
@@ -267,7 +267,7 @@ public final class CoreStep {
         failedSteps++;
         if (!sane) discardedSteps++;
         if (failedSteps == 1 || Long.bitCount(failedSteps) == 1)
-            System.out.println("[fluidcore] failed steps so far: " + failedSteps + ", of them put back " + discardedSteps + " (this one: "
+            mods.eln.Eln.LOG.warn("[fluidcore] failed steps so far: " + failedSteps + ", of them put back " + discardedSteps + " (this one: "
                 + cn.length + " nodes, the first at z " + nodes.get(0).z + ")");
         if (dumped || dumps >= 30) {
             if (!sane) discard(m0, u0);
@@ -282,9 +282,9 @@ public final class CoreStep {
             java.nio.file.Files.createDirectories(dir);
             java.nio.file.Path f = dir.resolve(n + ".txt");
             java.nio.file.Files.writeString(f, text);
-            System.out.println("[fluidcore] a step failed (" + cn.length + " nodes, " + ce.length + " edges); written to " + f.toAbsolutePath());
+            mods.eln.Eln.LOG.warn("[fluidcore] a step failed (" + cn.length + " nodes, " + ce.length + " edges); written to " + f.toAbsolutePath());
         } catch (java.io.IOException e) {
-            System.out.println("[fluidcore] a step failed; could not write it out: " + e);
+            mods.eln.Eln.LOG.warn("[fluidcore] a step failed; could not write it out: " + e);
         }
     }
 
@@ -343,9 +343,9 @@ public final class CoreStep {
             java.nio.file.Files.createDirectories(dir);
             java.nio.file.Path f = dir.resolve(n + "-slow.txt");
             java.nio.file.Files.writeString(f, text);
-            System.out.println("[fluidcore] a step took " + substeps + " sub-steps (" + cn.length + " nodes); written to " + f.toAbsolutePath());
+            mods.eln.Eln.LOG.warn("[fluidcore] a step took " + substeps + " sub-steps (" + cn.length + " nodes); written to " + f.toAbsolutePath());
         } catch (java.io.IOException e) {
-            System.out.println("[fluidcore] a slow step; could not write it out: " + e);
+            mods.eln.Eln.LOG.warn("[fluidcore] a slow step; could not write it out: " + e);
         }
     }
 
@@ -867,7 +867,7 @@ public final class CoreStep {
         mods.eln.fluid.FluidWorld.recordSlow(nodes, next);
         // (solves accepted at the precision floor, counted to watch: a few thousand in the 28 steam GameTests)
         long crawled = CRAWLS.addAndGet(net.stats.crawls - crawls0);
-        if (net.stats.crawls > crawls0 && Long.bitCount(crawled) == 1 && crawled >= 16) System.out.println("[fluidcore] solves accepted at the precision floor so far: " + crawled);
+        if (net.stats.crawls > crawls0 && Long.bitCount(crawled) == 1 && crawled >= 16) mods.eln.Eln.LOG.warn("[fluidcore] solves accepted at the precision floor so far: " + crawled);
         // (a result that isn't finite is a failed step, written out and put back below, never healed into the nodes: it
         // did none of its time, which is owed; in a row, from the second on, its network is stalled)
         boolean finite = true;
