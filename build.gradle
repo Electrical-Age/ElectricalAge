@@ -295,7 +295,8 @@ tasks.register('quadTexture', JavaExec) {
 // ---- The eln-api jars: the API for other mods, to compile against (compileOnly; EA's own jar is the implementation)
 // build/libs/eln-api-<version>.jar (mods.eln.api, .lowlevel, .spi) and eln-api-testkit-<version>.jar (mods.eln.api.testkit,
 // for tests), each with its sources and javadoc jars; publishAllPublicationsToBuildRepoRepository puts them in
-// build/repo as mods.eln:eln-api and mods.eln:eln-api-testkit. Their manifests carry ElnApi.API_VERSION.
+// build/repo as mods.eln:eln-api and mods.eln:eln-api-testkit, versioned by ElnApi.API_VERSION (the mod's version stays
+// the same from build to build, and a published version must never change). Their manifests carry it too.
 def apiVersionMatch = file('src/api/java/mods/eln/api/ElnApi.java').text =~ /String API_VERSION = "(\d+\.\d+\.\d+)";/
 if (!apiVersionMatch.find()) throw new GradleException('ElnApi.java has no API_VERSION = "major.minor.patch"')
 def apiVersion = apiVersionMatch.group(1)
@@ -393,15 +394,20 @@ publishing {
             create(setName, MavenPublication) {
                 groupId = project.group
                 artifactId = artifactName
-                version = project.version
+                version = apiVersion
                 artifact apiJars[setName].jar
                 artifact apiJars[setName].sources
                 artifact apiJars[setName].javadoc
+                pom {
+                    name = artifactName
+                    url = 'https://github.com/Electrical-Age/ElectricalAge'
+                    licenses { license { name = mod_license; url = 'https://www.gnu.org/licenses/lgpl-3.0.html' } }
+                }
                 if (setName == 'apiTestkit') pom.withXml {
                     def dep = asNode().appendNode('dependencies').appendNode('dependency')
                     dep.appendNode('groupId', project.group)
                     dep.appendNode('artifactId', 'eln-api')
-                    dep.appendNode('version', project.version)
+                    dep.appendNode('version', apiVersion)
                 }
             }
         }

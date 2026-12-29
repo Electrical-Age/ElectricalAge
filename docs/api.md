@@ -30,11 +30,12 @@ EA's build makes the API into jars of its own, for other mods to compile against
 - **`build/libs/eln-api-testkit-<version>.jar`:** `mods.eln.api.testkit`, for tests only.
 
 `./gradlew publishAllPublicationsToBuildRepoRepository` also writes them to `build/repo` as `mods.eln:eln-api` and
-`mods.eln:eln-api-testkit`.
+`mods.eln:eln-api-testkit`, with `ElnApi.API_VERSION` as their version (`mods.eln:eln-api:1.4.0`). A version that has
+been published never changes: raise `API_VERSION` before publishing changed jars.
 
 The jars are for compiling only, and EA's own mod jar is the implementation. In your mod's `build.gradle`:
 
-- Add `compileOnly files("libs/eln-api-<version>.jar")`, or `compileOnly "mods.eln:eln-api:<version>"` from a Maven
+- Add `compileOnly files("libs/eln-api-<version>.jar")`, or `compileOnly "mods.eln:eln-api:<API version>"` from a Maven
   repository.
 - Don't ship the jar or jar-in-jar it. EA's jar has the same classes, and two copies of a package break the game.
 - In a dev run, EA must be loaded as a mod. For example, put its jar in the run's `mods` folder.
