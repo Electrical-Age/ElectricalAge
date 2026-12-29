@@ -28,13 +28,23 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
         inventoryLabelY = VehicleTrunkMenu.INV_Y - 11;
     }
 
+    private final GuiScaleFit scale = new GuiScaleFit();
+
+    @Override
+    public void removed() {
+        scale.restore();
+        super.removed();
+    }
+
     /** Room for the panel: the trunk sits left of centre so trunk and panel together are centred. */
     @Override
     protected void init() {
+        laidOutWithControls = controls();
+        laidOutWithBag = bagOpen();
+        scale.fit(this, (laidOutWithControls ? CTRL_W + CTRL_GAP : 0) + (laidOutWithBag ? PANEL_LEFT + PANEL_W : imageWidth), imageHeight);
         super.init();
         leftPos = Math.max(0, (width - (PANEL_LEFT + PANEL_W)) / 2);
         refresh.clear();
-        laidOutWithControls = controls();
         if (laidOutWithControls) {
             leftPos = Math.max(leftPos, CTRL_W + CTRL_GAP);
             int x = -CTRL_W - CTRL_GAP + 6, w = CTRL_W - 12, y = 40;
@@ -51,7 +61,12 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
         return menu.vehiclePanel(0) > 0;
     }
 
-    boolean laidOutWithControls;
+    boolean laidOutWithControls, laidOutWithBag;
+
+    /** Whether a bag's panel shows, right of the trunk. */
+    boolean bagOpen() {
+        return menu.openTab() != 0 && menu.panelSize() > 0;
+    }
 
     Quadcopter.State engine() {
         return Quadcopter.State.values()[Math.floorMod(menu.vehiclePanel(0) - 1, Quadcopter.State.values().length)];
@@ -76,7 +91,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
     @Override
     protected void containerTick() {
         super.containerTick();
-        if (controls() != laidOutWithControls) rebuildWidgets();
+        if (controls() != laidOutWithControls || bagOpen() != laidOutWithBag) rebuildWidgets();
         refresh.forEach(Runnable::run);
     }
 
@@ -91,7 +106,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
     /** For JEI (ElnJeiPlugin): the open panel and the tab strip, which lie outside the trunk's own rectangle. */
     public java.util.List<net.minecraft.client.renderer.Rect2i> extraAreas() {
         java.util.List<net.minecraft.client.renderer.Rect2i> out = new java.util.ArrayList<>();
-        if (menu.openTab() != 0 && menu.panelSize() > 0)
+        if (bagOpen())
             out.add(new net.minecraft.client.renderer.Rect2i(leftPos + PANEL_LEFT, topPos + PANEL_TOP, PANEL_W, 14 + panelRows() * 18 + 8));
         return out;
     }
@@ -104,8 +119,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
         super.extractBackground(g, mouseX, mouseY, a);
         g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos, topPos, imageWidth, imageHeight);
-        boolean open = menu.openTab() != 0 && menu.panelSize() > 0;
-        if (open)
+        if (bagOpen())
             g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos + PANEL_LEFT, topPos + PANEL_TOP, PANEL_W, 14 + panelRows() * 18 + 8);
         if (laidOutWithControls) g.blitSprite(RenderPipelines.GUI_TEXTURED, ElnScreen.PANEL, leftPos - CTRL_W - CTRL_GAP, topPos, CTRL_W, CTRL_H);
         for (var s : menu.slots)
@@ -141,7 +155,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
             if (foul() > 0.01 && !engine().running()) g.text(font, Component.translatable("gui.eln.quadcopter.clean_hint"), x, 86, ElnScreen.LABEL, false);
         }
         int k = menu.openTab();
-        if (k != 0 && menu.panelSize() > 0)
+        if (bagOpen())
             g.text(font, menu.slots.get(k).getItem().getHoverName(), PANEL_LEFT + 8, PANEL_TOP + 4, ElnScreen.LABEL, false);
     }
 
@@ -161,7 +175,7 @@ public class VehicleTrunkScreen extends AbstractContainerScreen<VehicleTrunkMenu
     /** A click on the open panel isn't a click outside (which would drop what you hold). */
     @Override
     protected boolean hasClickedOutside(double mx, double my, int xo, int yo) {
-        if (menu.openTab() != 0 && menu.panelSize() > 0 && mx >= xo + PANEL_LEFT && mx < xo + PANEL_LEFT + PANEL_W
+        if (bagOpen() && mx >= xo + PANEL_LEFT && mx < xo + PANEL_LEFT + PANEL_W
             && my >= yo + PANEL_TOP && my < yo + PANEL_TOP + 14 + panelRows() * 18 + 8) return false;
         return super.hasClickedOutside(mx, my, xo, yo);
     }

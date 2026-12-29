@@ -6,8 +6,8 @@ import net.minecraft.client.gui.screens.Screen;
 /**
  * Lowers the window's GUI scale while a screen is open whose panel doesn't fit at the player's own (Baughn 2026-11-18:
  * "the largest GUI scale (&lt;= the set one) which makes it fit"; every EA screen since 2026-12-29). Automatic GUI scale
- * can leave as little as 240 GUI px of height. The screen calls {@link #fit} first thing in init() and {@link #restore}
- * in removed().
+ * leaves 240 GUI px of height at 720p and 1440p. The screen calls {@link #fit} first thing in init() and {@link #restore}
+ * in removed(); it may call fit again when its size changes (VehicleTrunkScreen's bag panel).
  */
 final class GuiScaleFit {
     /** The scale was lowered, and is put back when the screen closes. */
