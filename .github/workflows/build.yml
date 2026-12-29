@@ -6,9 +6,8 @@
 # - A tag api-<version>, e.g. api-1.4.1, does that and releases the jars other mods compile against (docs/api.md). It
 #   must be ElnApi.API_VERSION.
 #
-# Only commits on develop are released: the merge queue runs the GameTests before a change gets
-# there, which this doesn't. A release
-# is never replaced, since other builds may already have downloaded it: a fix gets a new version and tag.
+# Only commits on develop are released: the merge queue runs the GameTests before a change gets there, which this
+# doesn't. A release is never replaced, since others may already have downloaded it: a fix gets a new version and tag.
 name: Build
 
 on:
