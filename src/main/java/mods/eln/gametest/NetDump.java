@@ -99,6 +99,8 @@ public final class NetDump {
         Map<Object, Owner> owners = owners();
         Map<State, Limit> limits = limits();
         List<SubSystem> all = root.systems();
+        Map<SubSystem, Integer> index = new IdentityHashMap<>();
+        for (SubSystem s : all) index.put(s, index.size());
         List<SubSystem> subs = area == null ? all : circuits(all, owners, area);
 
         Report rep = new Report(owners, limits, all);
@@ -108,7 +110,7 @@ public final class NetDump {
         JsonArray js = new JsonArray();
         Falstad f = new Falstad();
         for (SubSystem sub : subs) {
-            int si = all.indexOf(sub);
+            int si = index.get(sub);
             JsonObject o = new JsonObject();
             o.addProperty("index", si);
             JsonArray states = new JsonArray();
@@ -139,7 +141,7 @@ public final class NetDump {
             }
             o.add("components", comps);
             JsonArray links = new JsonArray();
-            for (SubSystem other : sub.interSystemConnectivity) links.add(all.indexOf(other));
+            for (SubSystem other : sub.interSystemConnectivity) links.add(index.getOrDefault(other, -1));
             o.add("interSystems", links);
             js.add(o);
             rep.subSystem(sub, si);
@@ -247,16 +249,31 @@ public final class NetDump {
         return x instanceof State || x instanceof Component;
     }
 
-    static void scan(Map<Object, Owner> m, NodeBase node, Object holder, String device) {
-        for (Class<?> c = holder.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+    /** The fields of a class that can hold a state or component (found once: every device on the server is looked through). */
+    private static final ClassValue<Field[]> FIELDS = new ClassValue<>() {
+        @Override
+        protected Field[] computeValue(Class<?> c) {
+            List<Field> out = new ArrayList<>();
             for (Field fd : c.getDeclaredFields()) {
-                if (Modifier.isStatic(fd.getModifiers())) continue;
                 Class<?> t = fd.getType();
-                if (!State.class.isAssignableFrom(t) && !Component.class.isAssignableFrom(t)
+                if (Modifier.isStatic(fd.getModifiers()) || !State.class.isAssignableFrom(t) && !Component.class.isAssignableFrom(t)
                     && !Collection.class.isAssignableFrom(t) && !t.isArray() && t != Object.class) continue;
-                Object v;
                 try {
                     fd.setAccessible(true);
+                    out.add(fd);
+                } catch (RuntimeException e) {
+                    // a class that keeps its fields to itself
+                }
+            }
+            return out.toArray(new Field[0]);
+        }
+    };
+
+    static void scan(Map<Object, Owner> m, NodeBase node, Object holder, String device) {
+        for (Class<?> c = holder.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Field fd : FIELDS.get(c)) {
+                Object v;
+                try {
                     v = fd.get(holder);
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     continue;
@@ -286,15 +303,8 @@ public final class NetDump {
             if (n instanceof TransparentNode t && t.element != null) els.add(new Object[]{t.element, t.element.slowProcessList});
             for (Object[] e : els)
                 for (Object p : (Collection<?>) e[1])
-                    if (p instanceof mods.eln.sim.process.destruct.VoltageStateWatchDog w) {
-                        try {
-                            State s = (State) LabCommands.field(w, "state");
-                            double min = (Double) LabCommands.field(w, "min"), max = (Double) LabCommands.field(w, "max");
-                            if (s != null) m.putIfAbsent(s, new Limit(min, max, e[0].getClass().getSimpleName()));
-                        } catch (RuntimeException ex) {
-                            // a watchdog of another shape
-                        }
-                    }
+                    if (p instanceof mods.eln.sim.process.destruct.VoltageStateWatchDog w && w.state() != null)
+                        m.putIfAbsent(w.state(), new Limit(w.min(), w.max(), e[0].getClass().getSimpleName()));
         }
         return m;
     }

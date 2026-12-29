@@ -6,6 +6,11 @@ public class VoltageStateWatchDog extends ValueWatchdog {
 
     VoltageState state;
 
+    /** What it watches (dumps). */
+    public VoltageState state() {
+        return state;
+    }
+
     @Override
     double getValue() {
         return state.getU();

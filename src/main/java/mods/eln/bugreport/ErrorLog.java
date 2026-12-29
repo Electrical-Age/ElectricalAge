@@ -56,7 +56,7 @@ final class ErrorLog extends AbstractAppender {
             }
             flushRepeats();
             last = text;
-            keep(text.substring(0, Math.min(60, text.length())), Instant.ofEpochMilli(e.getTimeMillis()) + " " + text);
+            keep(text.substring(0, Math.min(40, text.length())), Instant.ofEpochMilli(e.getTimeMillis()) + " " + text);
         }
     }
 

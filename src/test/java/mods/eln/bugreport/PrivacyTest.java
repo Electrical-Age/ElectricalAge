@@ -44,6 +44,11 @@ class PrivacyTest {
         t.putString("fluid", "minecraft:water");
         t.putString("note", "some:thing");
         t.putInt("n", 4);
+        CompoundTag state = new CompoundTag(), props = new CompoundTag();
+        props.putString("type", "top");
+        state.putString("Name", "minecraft:water");
+        state.put("Properties", props);
+        t.put("host", state);
         CompoundTag c = privacy().clean(t);
         assertTrue(c.getStringOr("aunitName", "").startsWith("~"), "a logger's unit is typed");
         assertEquals("if(A, B, 0) #\nC", c.getStringOr("expression", ""));
@@ -51,6 +56,7 @@ class PrivacyTest {
         assertEquals("minecraft:water", c.getStringOr("fluid", ""));
         assertTrue(c.getStringOr("note", "").startsWith("~"));
         assertEquals(4, c.getIntOr("n", 0));
+        assertEquals(state, c.getCompoundOrEmpty("host"));
     }
 
     @Test

@@ -60,6 +60,8 @@ final class Collector {
     static final int MAX_NODES = 600;
     private static final int MAX_ENTITIES = 50;
     private static final long TICK_NANOS = 5_000_000;
+    /** Parts that took longer are listed in the report. */
+    private static final long SLOW_NANOS = 2_000_000;
     /** A network that is mid-step in the background is dumped as its next step starts; waited for this long. */
     private static final int WAIT_TICKS = 60;
     private static final long SPIKES_MS = 3_600_000;
@@ -85,6 +87,7 @@ final class Collector {
     private final Map<String, String> texts = new TreeMap<>();
     private final Map<String, String> free = new TreeMap<>();
     private final JsonObject report = new JsonObject();
+    private final JsonObject slow = new JsonObject();
     private final JsonArray notes = new JsonArray();
     private final ListTag nodes = new ListTag();
     private final JsonArray devices = new JsonArray();
@@ -132,6 +135,7 @@ final class Collector {
         long until = System.nanoTime() + TICK_NANOS;
         while (!jobs.isEmpty()) {
             Job j = jobs.poll();
+            long from = System.nanoTime();
             try {
                 j.part.run();
             } catch (VirtualMachineError e) {
@@ -140,6 +144,8 @@ final class Collector {
                 Eln.LOG.warn("bug report: {} failed", j.name, e);
                 notes.add(j.name + " failed: " + e);
             }
+            long took = System.nanoTime() - from;
+            if (took > SLOW_NANOS) slow.addProperty(j.name, Math.round(took / 1e4) / 100.0);
             if (System.nanoTime() > until) return false;
         }
         if (awaited.isEmpty()) return true;
@@ -321,6 +327,7 @@ final class Collector {
         JsonArray clean = new JsonArray();
         for (JsonElement n : notes) clean.add(paths(privacy.scrub(n.getAsString())));
         report.add("notes", clean);
+        report.add("slowPartsMs", slow);
         out.put("report.json", bytes(json.toJson(report)));
         for (var e : free.entrySet()) out.put(e.getKey(), bytes(paths(privacy.scrub(e.getValue()))));
         for (var e : texts.entrySet()) out.put(e.getKey(), bytes(e.getValue()));

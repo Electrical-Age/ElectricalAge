@@ -18,6 +18,15 @@ public abstract class ValueWatchdog implements IProcess {
 
     double rand = Utils.rand(0.5, 1.5);
 
+    /** Its limits (dumps). */
+    public double min() {
+        return min;
+    }
+
+    public double max() {
+        return max;
+    }
+
     @Override
     public void process(double time) {
         if (boot) {
