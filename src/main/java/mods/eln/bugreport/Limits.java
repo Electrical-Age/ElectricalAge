@@ -12,16 +12,20 @@ import java.util.UUID;
  * one player may not use all of it.
  */
 final class Limits<P> {
-    static final long COLLECT_EVERY = 120_000, UPLOAD_EVERY = 600_000, HOUR = 3_600_000, EXPIRES = 180_000;
-    static final int UPLOADS_AN_HOUR = 5, UPLOADS_AT_ONCE = 2, MAX_PENDING = 4;
+    static final long COLLECT_EVERY = 120_000, UPLOAD_EVERY = 600_000, HOUR = 3_600_000, DAY = 24 * HOUR, EXPIRES = 180_000;
+    static final int UPLOADS_AN_HOUR = 5, UPLOADS_A_PLAYER = 2, UPLOADS_A_DAY = 15, UPLOADS_AT_ONCE = 2, MAX_PENDING = 4;
 
     private record Offer<P>(UUID who, P report, long until) {
     }
 
-    private final Map<UUID, Long> collected = new HashMap<>(), uploaded = new HashMap<>();
-    private final ArrayDeque<Long> hour = new ArrayDeque<>();
+    private final Map<UUID, Long> collected = new HashMap<>();
+    /** The last day's uploads, oldest first. */
+    private final ArrayDeque<Sent> day = new ArrayDeque<>();
     private final LinkedHashMap<String, Offer<P>> pending = new LinkedHashMap<>();
     private int uploading;
+
+    private record Sent(UUID who, long at) {
+    }
 
     /** Start gathering a report for this player: 0, or how long they must wait. Gathering is what costs the server,
      *  so it counts whether or not the report is sent. */
@@ -50,23 +54,37 @@ final class Limits<P> {
         return has(token, who, now) ? pending.remove(token).report : null;
     }
 
+    /** Forget the reports nobody answered for. */
+    void expire(long now) {
+        pending.values().removeIf(o -> now >= o.until);
+    }
+
     /** Begin an upload: 0, or how long to wait. End it with uploaded. */
     long upload(UUID who, long now) {
-        uploaded.values().removeIf(t -> now - t >= UPLOAD_EVERY);
-        while (!hour.isEmpty() && now - hour.peekFirst() >= HOUR) hour.removeFirst();
-        Long last = uploaded.get(who);
-        if (last != null) return UPLOAD_EVERY - (now - last);
-        if (hour.size() >= UPLOADS_AN_HOUR) return HOUR - (now - hour.peekFirst());
+        while (!day.isEmpty() && now - day.peekFirst().at >= DAY) day.removeFirst();
+        long wait = Math.max(Math.max(wait(null, UPLOADS_A_DAY, DAY, now), wait(null, UPLOADS_AN_HOUR, HOUR, now)),
+            Math.max(wait(who, UPLOADS_A_PLAYER, HOUR, now), wait(who, 1, UPLOAD_EVERY, now)));
+        if (wait > 0) return wait;
         if (uploading >= UPLOADS_AT_ONCE) return 30_000;
         uploading++;
-        hour.addLast(now);
-        uploaded.put(who, now);
+        day.addLast(new Sent(who, now));
         return 0;
     }
 
-    /** An upload ended. A failed one doesn't make its player wait, but still counts for the hour. */
-    void uploaded(UUID who, long now, boolean sent) {
+    /** How long until this player (null: all of them) has had fewer than max uploads in the span. */
+    private long wait(UUID who, int max, long span, long now) {
+        long[] at = day.stream().filter(s -> (who == null || s.who.equals(who)) && now - s.at < span).mapToLong(Sent::at).toArray();
+        return at.length < max ? 0 : span - (now - at[at.length - max]);
+    }
+
+    /** An upload ended. One that failed is forgotten: the service didn't take it, and its player may try again. */
+    void uploaded(UUID who, boolean sent) {
         uploading = Math.max(0, uploading - 1);
-        if (!sent) uploaded.remove(who);
+        if (sent) return;
+        for (var i = day.descendingIterator(); i.hasNext(); )
+            if (i.next().who.equals(who)) {
+                i.remove();
+                return;
+            }
     }
 }

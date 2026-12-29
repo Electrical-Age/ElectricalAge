@@ -38,13 +38,15 @@ class PrivacyTest {
     @Test
     void whatEaWritesAndRegisteredIdsStay() {
         CompoundTag t = new CompoundTag();
-        t.putString("expression", "if(A, B, 0)");
+        t.putString("expression", "if(A, B, 0) # for Bob\nC");
+        t.putString("aunitName", "Bob");
         t.putString("lastTrip", "overheated");
         t.putString("fluid", "minecraft:water");
         t.putString("note", "some:thing");
         t.putInt("n", 4);
         CompoundTag c = privacy().clean(t);
-        assertEquals("if(A, B, 0)", c.getStringOr("expression", ""));
+        assertTrue(c.getStringOr("aunitName", "").startsWith("~"), "a logger's unit is typed");
+        assertEquals("if(A, B, 0) #\nC", c.getStringOr("expression", ""));
         assertEquals("overheated", c.getStringOr("lastTrip", ""));
         assertEquals("minecraft:water", c.getStringOr("fluid", ""));
         assertTrue(c.getStringOr("note", "").startsWith("~"));
@@ -96,7 +98,23 @@ class PrivacyTest {
         JsonObject o = new JsonObject();
         o.addProperty("Channel", "ab");
         o.addProperty("n", 4);
+        assertFalse(p.scrub("Channel: \u00a7aab").endsWith("ab"));
+        p.code("my base");
+        p.code("my base two");
+        p.code("#1 fan!");
+        assertEquals("Channel: " + p.code("my base") + " (3 bar)", p.scrub("Channel: \u00a7amy base (3 bar)"));
+        assertEquals("x " + p.code("my base two") + ", " + p.code("#1 fan!") + ", database, my bases", p.scrub("x my base two, #1 fan!, database, my bases"));
+        assertFalse(p.scrub("from 2001:db8::1 and ::1").contains("::1"));
         assertFalse(p.scrub(o).toString().contains("\"ab\""), "a short text on its own goes too");
         assertTrue(p.scrub(o).toString().contains("\"n\":4"));
+    }
+
+    @Test
+    void thousandsOfTextsAreNoTrouble() {
+        Privacy p = privacy();
+        for (int i = 0; i < 20_000; i++) p.code("lamp " + i);
+        assertTimeout(java.time.Duration.ofSeconds(5), () -> {
+            for (int i = 0; i < 2_000; i++) assertFalse(p.scrub("State: on lamp " + i + " and more").contains("lamp"));
+        });
     }
 }

@@ -47,6 +47,8 @@ public final class ReportZip {
                 cut.add(SPIKES + ": " + half.length + " of " + spikes.length + " bytes left");
             } else {
                 String next = CUT_ORDER.stream().filter(left::containsKey).findFirst().orElse(null);
+                if (next == null) next = left.keySet().stream().filter(f -> !f.equals("report.json") && !f.equals(CUT))
+                    .max(java.util.Comparator.comparingInt(f -> left.get(f).length)).orElse(null);
                 if (next == null) throw new IOException("the report stays over " + limit + " bytes");
                 left.remove(next);
                 cut.add(next + ": left out");
@@ -104,7 +106,7 @@ public final class ReportZip {
             for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
                 String name = e.getName();
                 if (out.size() >= MAX_ENTRIES) throw new IOException("too many files");
-                if (!name.matches("[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*)*")) throw new IOException("a file name that isn't a report's");
+                if (name.length() > 100 || !name.matches("[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*)*")) throw new IOException("a file name that isn't a report's");
                 byte[] data = z.readNBytes(maxUnpacked - total + 1);
                 total += data.length;
                 if (total > maxUnpacked) throw new IOException("too large unpacked");

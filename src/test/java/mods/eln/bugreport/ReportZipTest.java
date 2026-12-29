@@ -53,7 +53,7 @@ class ReportZipTest {
 
     @Test
     void aHostileZipIsRefused() throws IOException {
-        for (String name : new String[]{"../x", "/etc/x", "a/../b", "a\\b", "C:x"}) {
+        for (String name : new String[]{"../x", "/etc/x", "a/../b", "a\\b", "C:x", "a" + "/a".repeat(5000)}) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             try (ZipOutputStream z = new ZipOutputStream(out)) {
                 z.putNextEntry(new ZipEntry(name));

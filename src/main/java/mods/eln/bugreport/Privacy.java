@@ -16,8 +16,8 @@ import net.minecraft.nbt.Tag;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -37,13 +37,14 @@ import javax.crypto.spec.SecretKeySpec;
  * Items keep what they are and EA's own data on them, not names, book pages or contents.
  */
 final class Privacy {
-    /** Keys whose texts EA writes itself, or that a player's program needs to be understood (expression). */
-    private static final Set<String> KEPT = Set.of("tag", "mode", "expression", "tier", "burnt", "sp", "species", "kind", "legacyCore", "FluidName");
-    private static final Pattern KEPT_ENDINGS = Pattern.compile(".*(trip|lastTrip|unitName)");
+    /** Keys whose texts EA writes itself: nothing a player can type. */
+    private static final Set<String> KEPT = Set.of("tag", "mode", "tier", "burnt", "sp", "species", "kind", "legacyCore", "FluidName");
+    private static final Pattern KEPT_ENDINGS = Pattern.compile(".*(trip|lastTrip)");
     /** Number arrays that could hold a player's id. */
     private static final Pattern PERSON = Pattern.compile("(?i).*(owner|uuid|player|placer|who|author|profile|thrower).*");
     private static final Pattern UUID_TEXT = Pattern.compile("(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b");
     private static final Pattern IP = Pattern.compile("(?<![\\w.])(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?(?![\\w-]|\\.\\w)");   // (not a version: 26.3.0.119-beta)
+    private static final Pattern IP6_SHORT = Pattern.compile("(?i)(?<![\\w:])(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6}::(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?|::[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})(?![\\w:])");
     private static final Pattern IP6 = Pattern.compile("(?i)(?<![\\w:])(?:[0-9a-f]{1,4}:){3,7}(?::?[0-9a-f]{1,4}){1,4}(?![\\w:])");
 
     /** Three coordinates: 1, 2, 3 or x=1, y=2, z=3 or X : 1 Y : 2 Z : 3 (decimals too). */
@@ -67,9 +68,10 @@ final class Privacy {
     private final Predicate<String> registered;
     /** Texts replaced so far, and their codes. */
     private final Map<String, String> codes = new HashMap<>();
-    /** Those long enough to look for inside other text, longest first, and how many codes there were then. */
-    private List<Map.Entry<Pattern, String>> inside = List.of();
-    private int insideOf;
+    /** Those to look for inside other text, by their first word, longest first: a report can hold thousands. */
+    private final Map<String, List<String>> inside = new HashMap<>();
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}_]+");
+    private static final Pattern COLOUR = Pattern.compile("\u00a7.");
 
     /** registered: is this the id of an item, block or fluid? */
     Privacy(Predicate<String> registered, Near near) {
@@ -87,7 +89,24 @@ final class Privacy {
 
     /** The code that stands for a text. */
     String code(String text) {
-        return codes.computeIfAbsent(text, t -> "~" + HexFormat.of().formatHex(mac.doFinal(t.getBytes(StandardCharsets.UTF_8)), 0, 5));
+        String c = codes.get(text);
+        if (c != null) return c;
+        c = "~" + HexFormat.of().formatHex(mac.doFinal(text.getBytes(StandardCharsets.UTF_8)), 0, 5);
+        codes.put(text, c);
+        Matcher w = WORD.matcher(text);
+        if (text.length() >= 3 && w.find()) {
+            List<String> l = inside.computeIfAbsent(w.group(), x -> new ArrayList<>());
+            int i = 0;
+            while (i < l.size() && l.get(i).length() >= text.length()) i++;
+            l.add(i, text);
+        }
+        return c;
+    }
+
+    /** The same without looking for the text from now on (an address or id: its pattern finds it everywhere). */
+    private String brief(String text) {
+        String c = codes.get(text);
+        return c != null ? c : "~" + HexFormat.of().formatHex(mac.doFinal(text.getBytes(StandardCharsets.UTF_8)), 0, 5);
     }
 
     /** Players' names: replaced wherever scrub finds them. */
@@ -100,6 +119,7 @@ final class Privacy {
         if (isItem(tag)) return item(tag);
         CompoundTag out = new CompoundTag();
         for (String key : tag.keySet()) {
+            if (key.startsWith("rxCoord")) continue;   // (an antenna's other end)
             if (tag.contains("targetKind") && key.matches("target[XYZ]")) continue;   // (a teleporter's other end)
             Tag t = clean(key, tag.get(key));
             if (t != null) out.put(key, t);
@@ -129,6 +149,7 @@ final class Privacy {
     }
 
     private String text(String key, String s) {
+        if (key.equals("expression")) return s.replaceAll("#[^\\n]*", "#");   // (a program, without its comments)
         if (s.isEmpty() || KEPT.contains(key) || KEPT_ENDINGS.matcher(key).matches() || s.indexOf(':') > 0 && registered.test(s)) return s;
         return code(s);
     }
@@ -145,6 +166,7 @@ final class Privacy {
         for (String key : all.keySet())
             if (key.startsWith("eln:") || key.equals("minecraft:damage") || key.equals("minecraft:custom_data")) {
                 Tag c = clean(key, all.get(key));
+                if (c instanceof CompoundTag data) data.remove("place");   // (a robot pendant's last sight of its robot)
                 if (c != null) kept.put(key, c);
             } else if (key.equals("minecraft:custom_name")) nameTexts(all.get(key));
         if (!kept.isEmpty()) out.put("components", kept);
@@ -157,29 +179,60 @@ final class Privacy {
         else if (t instanceof CompoundTag c) nameTexts(c.get("text"));
     }
 
-    /** Free text (a log line, a device's readout) without what was replaced elsewhere, addresses and ids. */
+    /** Free text (a log line, a device's readout) without what was replaced elsewhere, addresses, ids and far places. */
     String scrub(String s) {
-        if (codes.containsKey(s)) return codes.get(s);   // (all of it, however short)
+        s = COLOUR.matcher(s).replaceAll("");
+        String whole = whole(s);
+        if (whole != null) return whole;
+        int label = s.indexOf(": ");   // (a readout: "Channel: ab")
+        if (label > 0 && (whole = whole(s.substring(label + 2))) != null) return s.substring(0, label + 2) + whole;
         s = replaceAll(s, UUID_TEXT);
         s = replaceAll(s, IP);
         s = replaceAll(s, IP6);
+        s = replaceAll(s, IP6_SHORT);
         s = PLACE.matcher(s).replaceAll(m -> {
             int g = m.group(1) != null ? 1 : 4;
             return near.test(Integer.parseInt(m.group(g)), Integer.parseInt(m.group(g + 1)), Integer.parseInt(m.group(g + 2)))
                 ? Matcher.quoteReplacement(m.group()) : "(elsewhere)";
         });
-        if (insideOf != codes.size()) {
-            insideOf = codes.size();
-            inside = codes.entrySet().stream().filter(e -> e.getKey().length() >= 3)
-                .sorted(Comparator.comparingInt((Map.Entry<String, String> e) -> e.getKey().length()).reversed())
-                .map(e -> Map.entry(Pattern.compile("(?<![\\p{L}\\p{N}_])" + Pattern.quote(e.getKey()) + "(?![\\p{L}\\p{N}_])"), e.getValue())).toList();
+        return withoutTexts(s);
+    }
+
+    /** The code for a text that is private as it stands, however short; else null. */
+    private String whole(String s) {
+        return codes.get(s.strip());
+    }
+
+    /** Replace the private texts in s, where they stand as words of their own. */
+    private String withoutTexts(String s) {
+        StringBuilder out = null;
+        int done = 0;
+        Matcher w = WORD.matcher(s);
+        while (w.find()) {
+            if (w.start() < done) continue;
+            for (String t : inside.getOrDefault(w.group(), List.of())) {
+                int from = w.start() - firstWord(t), to = from + t.length();
+                if (from < done || !s.startsWith(t, from) || to < s.length() && wordy(s.charAt(to)) && wordy(s.charAt(to - 1))) continue;
+                if (out == null) out = new StringBuilder();
+                out.append(s, done, from).append(codes.get(t));
+                done = to;
+                break;
+            }
         }
-        for (var e : inside) s = e.getKey().matcher(s).replaceAll(Matcher.quoteReplacement(e.getValue()));
-        return s;
+        return out == null ? s : out.append(s, done, s.length()).toString();
+    }
+
+    private static int firstWord(String t) {
+        Matcher w = WORD.matcher(t);
+        return w.find() ? w.start() : 0;
+    }
+
+    private static boolean wordy(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
     }
 
     private String replaceAll(String s, Pattern p) {
-        return p.matcher(s).replaceAll(m -> Matcher.quoteReplacement(code(m.group())));
+        return p.matcher(s).replaceAll(m -> Matcher.quoteReplacement(brief(m.group())));
     }
 
     /** The same for every text value in a JSON tree; keys stay. */

@@ -18,9 +18,13 @@ import java.util.List;
  * Kept in memory as they are logged, so a report never reads the server's log file, which holds other things (chat).
  */
 final class ErrorLog extends AbstractAppender {
-    static final int MAX_LINES = 100, MAX_CHARS = 8_000;
+    static final int MAX_LINES = 100, MAX_CHARS = 8_000, MAX_ALIKE = 10;
     static final ErrorLog INSTANCE = new ErrorLog();
-    private final ArrayDeque<String> kept = new ArrayDeque<>();
+    /** A line, and what it starts with: many alike may not push out the rest. */
+    private record Line(String start, String text) {
+    }
+
+    private final ArrayDeque<Line> kept = new ArrayDeque<>();
     private String last = "";
     private int repeats;
 
@@ -52,7 +56,7 @@ final class ErrorLog extends AbstractAppender {
             }
             flushRepeats();
             last = text;
-            keep(Instant.ofEpochMilli(e.getTimeMillis()) + " " + text);
+            keep(text.substring(0, Math.min(60, text.length())), Instant.ofEpochMilli(e.getTimeMillis()) + " " + text);
         }
     }
 
@@ -67,19 +71,30 @@ final class ErrorLog extends AbstractAppender {
     }
 
     private void flushRepeats() {
-        if (repeats > 0) keep("  (the last one " + repeats + " times more)");
+        if (repeats > 0) keep("", "  (the last one " + repeats + " times more)");
         repeats = 0;
     }
 
-    private void keep(String s) {
-        kept.addLast(s);
+    private void keep(String start, String text) {
+        if (!start.isEmpty() && kept.stream().filter(l -> l.start.equals(start)).count() >= MAX_ALIKE)
+            kept.remove(kept.stream().filter(l -> l.start.equals(start)).findFirst().orElseThrow());
+        kept.addLast(new Line(start, text));
         while (kept.size() > MAX_LINES) kept.removeFirst();
     }
 
     List<String> lines() {
         synchronized (kept) {
             flushRepeats();
-            return List.copyOf(kept);
+            return kept.stream().map(Line::text).toList();
+        }
+    }
+
+    /** A server stopped: its trouble is not the next world's. */
+    void clear() {
+        synchronized (kept) {
+            kept.clear();
+            last = "";
+            repeats = 0;
         }
     }
 }

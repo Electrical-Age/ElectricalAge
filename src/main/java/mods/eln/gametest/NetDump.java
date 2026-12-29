@@ -147,7 +147,7 @@ public final class NetDump {
         json.add("subSystems", js);
         json.addProperty("subSystemCount", all.size());
         if (devices) rep.devices(area);
-        return new Dump(json, rep.text(now, all.size(), subs.size(), area != null), f.text());
+        return new Dump(json, rep.text(now, all.size(), subs.size(), area != null, devices), f.text());
     }
 
     public static Path dump(Path dir) throws IOException {
@@ -438,10 +438,10 @@ public final class NetDump {
             }
         }
 
-        String text(Instant now, int total, int shown, boolean filtered) {
+        String text(Instant now, int total, int shown, boolean filtered, boolean listed) {
             StringBuilder sb = new StringBuilder();
             sb.append("EA netdump ").append(now).append(filtered ? "  (only an area's circuits)" : "").append('\n');
-            sb.append(String.format("%d of %d sub-networks; EA nodes %d, simulated %d%n", shown, total, nodes, simulated));
+            sb.append(String.format("%d of %d sub-networks", shown, total)).append(listed ? String.format("; EA nodes %d, simulated %d%n", nodes, simulated) : "\n");
             sb.append("Node names: N<sub-network>.<k>; GND = ground; ext: = a state in another sub-network. Owner = device(x,y,z).field.\n\n");
             sb.append("== Checks (").append(checks.size()).append(")\n");
             if (checks.isEmpty()) sb.append("  none\n");
@@ -449,7 +449,7 @@ public final class NetDump {
             if (!unpowered.isEmpty()) sb.append("  (info) no source in sub-networks ").append(unpowered).append('\n');
             if (!noGround.isEmpty()) sb.append("  (info) no path to ground in sub-networks ").append(noGround).append('\n');
             sb.append('\n').append(body);
-            sb.append("== Devices\n").append(devices);
+            if (listed) sb.append("== Devices\n").append(devices);
             return sb.toString();
         }
     }

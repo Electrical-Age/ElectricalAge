@@ -30,8 +30,18 @@ public final class BugReportCases implements TestCase {
         return "bug_report_collects";
     }
 
+    public int width() {
+        return 16;
+    }
+
     public void build(TestContext c) {
         c.source(Ids.six("Electrical Source"), c.at(1, 1, 1), Eln.LVU);
+        var booth = (mods.eln.transparentnode.teleporter.TeleporterElement) mods.eln.gametest.cases.Wp10bCases.placeFacing(c, Ids.transparent("Experimental Transporter"), c.at(9, 1, 1), Direction.XN);
+        CompoundTag t0 = new CompoundTag();
+        booth.writeToNBT(t0);
+        t0.putByte("targetKind", mods.eln.transparentnode.teleporter.Target.KIND_COORDS);
+        t0.putInt("targetX", 7654321);
+        booth.readFromNBT(t0);
         meter = (EnergyMeterElement) c.placeSix(Ids.six("Energy Meter"), c.at(2, 1, 1));
         meter.networkUnserialize(c.stream(o -> {
             o.writeByte(EnergyMeterElement.clientPasswordId);
@@ -48,7 +58,7 @@ public final class BugReportCases implements TestCase {
         BlockPos at = c.at(2, 1, 1);
         c.check("the meter took its password", PASSWORD.equals(TestContext.field(meter, "password")), "");
         try {
-            Collector col = new Collector(new Collector.Request(c.level(), at, at, "it hums"));
+            Collector col = new Collector(new Collector.Request(c.level(), at, at, "it hums"), List.of());
             int ticks = 1;
             while (!col.tick()) ticks++;
             Map<String, byte[]> files = ReportZip.read(ReportZip.pack(col.files(), ReportZip.MAX_ZIP));
@@ -62,6 +72,7 @@ public final class BugReportCases implements TestCase {
             c.check("the meter is saved, its password as a code", saved.contains("password:\"~"), "");
             c.check("the electrical dump names the meter", text(files, "electrical.json").contains("EnergyMeterElement"), "");
             for (var e : files.entrySet()) c.check("no password in " + e.getKey(), !new String(e.getValue(), StandardCharsets.UTF_8).contains(TELLTALE), "");
+            c.check("nor where the teleporter leads", !text(files, "devices.json").contains("7654321") && !saved.contains("7654321"), "");
             c.check("no password in the saved data", !saved.contains(TELLTALE), "");
             String dump = files.keySet().stream().filter(f -> f.matches("fluid/\\d+\\.txt")).findFirst().orElse(null);
             c.check("a fluid network is dumped", dump != null, files.keySet().toString());

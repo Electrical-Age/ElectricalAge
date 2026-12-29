@@ -20,6 +20,7 @@ import mods.eln.robotics.computer.ComputerElement;
 import mods.eln.sim.fluid.FluidNetwork;
 import mods.eln.sim.fluid.SpikeCapture;
 import mods.eln.sim.fluid.SpikeRing;
+import mods.eln.transparentnode.teleporter.TeleporterElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -29,7 +30,6 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.fml.ModList;
@@ -40,6 +40,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -65,7 +66,7 @@ final class Collector {
     /** Records of trouble this near count even if their network has been rebuilt since. */
     private static final int SPIKE_RADIUS = 32;
 
-    /** What is asked: where, by whom (null: not a player), and what they wrote. */
+    /** What is asked: the place, where the player stands, and what they wrote. */
     record Request(ServerLevel level, BlockPos anchor, BlockPos from, String said) {
     }
 
@@ -87,14 +88,17 @@ final class Collector {
     private final JsonArray notes = new JsonArray();
     private final ListTag nodes = new ListTag();
     private final JsonArray devices = new JsonArray();
+    /** Networks whose dump is still to come; one that comes later is ignored. */
     private final Set<FluidNetwork> awaited = new HashSet<>();
+    private NetDump.Dump electrical;
     private int waited;
 
-    Collector(Request q) {
+    /** players: the names of all who have been on since the server started. */
+    Collector(Request q, Collection<String> players) {
         this.q = q;
         server = q.level.getServer();
         privacy = new Privacy(Collector::registered, (x, y, z) -> within(x, y, z, 2 * RADIUS));
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) privacy.names(List.of(p.getGameProfile().name()));
+        privacy.names(players);
         jobs.add(new Job("report", this::about));
         jobs.add(new Job("nodes", this::nodes));
         jobs.add(new Job("entities", this::entities));
@@ -140,7 +144,6 @@ final class Collector {
         }
         if (awaited.isEmpty()) return true;
         if (++waited < WAIT_TICKS) return false;
-        for (FluidNetwork n : awaited) n.dumpWanted = null;
         notes.add(awaited.size() + " fluid networks were stepping in the background and could not be dumped");
         awaited.clear();
         return true;
@@ -172,7 +175,7 @@ final class Collector {
         report.add("mods", mods);
         JsonObject flags = new JsonObject();
         for (String k : System.getProperties().stringPropertyNames())
-            if (k.startsWith("eln.") && !k.toLowerCase(java.util.Locale.ROOT).contains("dir")) flags.addProperty(k, System.getProperty(k));
+            if (k.startsWith("eln.") && !k.toLowerCase(java.util.Locale.ROOT).contains("dir")) flags.addProperty(k, paths(System.getProperty(k)));
         report.add("flags", flags);
         report.add("config", config("", ElnConfig.SPEC.getValues(), new JsonObject()));
         if (Eln.simulator.mna != null) {
@@ -186,6 +189,7 @@ final class Collector {
         for (var e : c.entrySet()) {
             Object v = e.getValue();
             if (v instanceof UnmodifiableConfig sub) config(at + e.getKey() + ".", sub, out);
+            else if (e.getKey().equals("url")) continue;   // (where reports go may be private)
             else if (v instanceof net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<?> x) out.addProperty(at + e.getKey(), String.valueOf(x.get()));
         }
         return out;
@@ -206,6 +210,7 @@ final class Collector {
 
     private void node(NodeBase n) {
         BlockPos pos = n.coordonate.pos();
+        if (NodeManager.instance.getNodeFromCoordonate(n.coordonate) != n) return;   // (gone since)
         CompoundTag t = new CompoundTag();
         t.putString("tag", n.getNodeUuid());
         if (n instanceof TransparentNode tn && tn.element instanceof ComputerElement) {
@@ -217,6 +222,7 @@ final class Collector {
             n.writeToNBT(t);
             nodes.add(privacy.clean(t));
         }
+        if (!q.level.isLoaded(pos)) return;   // (looking at the block would load its chunk)
         JsonObject o = new JsonObject();
         o.addProperty("pos", pos.toShortString());
         o.addProperty("block", q.level.getBlockState(pos).toString());
@@ -232,6 +238,8 @@ final class Collector {
             JsonObject j = r.toJson();
             // (a voxel part's saved data as one text: nodes.nbt has it, cleaned)
             if (j.get("legacy") instanceof JsonObject l) l.remove("nbt");
+            // (a teleporter's readout names the booth at its other end, or its coordinates; its ghost blocks give it too)
+            if (j.get("id") instanceof JsonObject id && id.toString().contains("\"" + TeleporterElement.class.getSimpleName() + "\"")) j.remove("legacy");
             reports.add(j);
         }
         o.add("reports", reports);
@@ -254,22 +262,28 @@ final class Collector {
     private void fluid() {
         List<FluidNetwork> ns = networks();
         free.put("fluid/stats.txt", String.join("\n", FluidWorld.stats(ns)));
-        for (int i = 0; i < ns.size(); i++) {
+        for (int i = ns.size() - 1; i >= 0; i--) {
             FluidNetwork n = ns.get(i);
             String file = "fluid/" + i;
-            StringBuilder map = new StringBuilder("topo=" + Long.toHexString(n.topoHash()) + " background=" + n.background() + "\n" + n.stats() + "\n");
-            List<String> names = FluidWorld.nodeNames(n);
-            for (int k = 0; k < names.size(); k++) map.append("node ").append(k).append(": ").append(names.get(k)).append('\n');
-            texts.put(file + ".map.txt", map.toString());
-            String dump = n.dump(0.05);
-            if (dump != null) texts.put(file + ".txt", dump);
-            else if (n.pending()) {
-                awaited.add(n);
-                n.dumpWanted = t -> {
-                    if (awaited.remove(n)) texts.put(file + ".txt", t);
-                };
-            } else notes.add(file + ": not stepped yet");
+            jobs.addFirst(new Job(file, () -> network(n, file)));
         }
+    }
+
+    private void network(FluidNetwork n, String file) {
+        StringBuilder map = new StringBuilder("topo=" + Long.toHexString(n.topoHash()) + " background=" + n.background() + "\n" + n.stats() + "\n");
+        List<String> names = FluidWorld.nodeNames(n);
+        for (int k = 0; k < names.size(); k++) map.append("node ").append(k).append(": ").append(names.get(k)).append('\n');
+        texts.put(file + ".map.txt", map.toString());
+        String dump = n.dump(0.05);
+        if (dump != null) texts.put(file + ".txt", dump);
+        else if (n.pending()) {
+            awaited.add(n);
+            var other = n.dumpWanted;   // (/elnlab fluiddump's)
+            n.dumpWanted = t -> {
+                if (other != null) other.accept(t);
+                if (awaited.remove(n)) texts.put(file + ".txt", t);
+            };
+        } else notes.add(file + ": not stepped yet");
     }
 
     private void spikes() {
@@ -290,10 +304,9 @@ final class Collector {
 
     private void electrical() {
         if (Eln.simulator.mna == null) return;
-        NetDump.Dump d = NetDump.capture(Instant.now(), this::inArea, false);
-        texts.put("electrical.json", d.jsonText());
-        texts.put("electrical.txt", d.report());
-        texts.put("electrical.falstad.txt", d.falstad());
+        electrical = NetDump.capture(Instant.now(), this::inArea, false);
+        texts.put("electrical.txt", electrical.report());
+        texts.put("electrical.falstad.txt", electrical.falstad());
     }
 
     private void thermal() {
@@ -311,6 +324,7 @@ final class Collector {
         out.put("report.json", bytes(json.toJson(report)));
         for (var e : free.entrySet()) out.put(e.getKey(), bytes(paths(privacy.scrub(e.getValue()))));
         for (var e : texts.entrySet()) out.put(e.getKey(), bytes(e.getValue()));
+        if (electrical != null) out.put("electrical.json", bytes(electrical.jsonText()));
         out.put("devices.json", bytes(json.toJson(privacy.scrub(devices))));
         CompoundTag all = new CompoundTag();
         all.put("nodes", nodes);

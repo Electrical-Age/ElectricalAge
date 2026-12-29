@@ -36,17 +36,40 @@ class LimitsTest {
     @Test
     void uploadsAreLimitedPerPlayerAndPerServer() {
         assertEquals(0, l.upload(a, 0));
-        l.uploaded(a, 0, true);
+        l.uploaded(a, true);
         assertTrue(l.upload(a, 1) > 0);
         assertEquals(0, l.upload(b, 1));
-        l.uploaded(b, 1, false);
+        l.uploaded(b, false);
         assertEquals(0, l.upload(b, 2), "a failed one may be tried again");
         assertEquals(0, l.upload(UUID.randomUUID(), 2));
         assertTrue(l.upload(UUID.randomUUID(), 2) > 0, "two at once");
-        l.uploaded(b, 3, true);
-        assertEquals(0, l.upload(UUID.randomUUID(), 3));
-        l.uploaded(b, 3, true);
+        l.uploaded(b, true);
+        for (int i = 0; i < 2; i++) {
+            assertEquals(0, l.upload(UUID.randomUUID(), 3));
+            l.uploaded(b, true);
+        }
         assertEquals(Limits.HOUR - 4, l.upload(UUID.randomUUID(), 4), "the hour is used up");
         assertEquals(0, l.upload(UUID.randomUUID(), Limits.HOUR));
+    }
+
+    @Test
+    void onePlayerCantUseUpTheServersShare() {
+        for (int i = 0; i < Limits.UPLOADS_A_PLAYER; i++) {
+            assertEquals(0, l.upload(a, i * Limits.UPLOAD_EVERY));
+            l.uploaded(a, true);
+        }
+        assertTrue(l.upload(a, Limits.UPLOADS_A_PLAYER * Limits.UPLOAD_EVERY) > 0);
+        assertEquals(0, l.upload(b, Limits.UPLOADS_A_PLAYER * Limits.UPLOAD_EVERY));
+    }
+
+    @Test
+    void aDayHasItsLimitToo() {
+        long t = 0;
+        for (int i = 0; i < Limits.UPLOADS_A_DAY; i++, t += Limits.HOUR / 2) {
+            UUID who = UUID.randomUUID();
+            assertEquals(0, l.upload(who, t));
+            l.uploaded(who, true);
+        }
+        assertEquals(Limits.DAY - t, l.upload(b, t));
     }
 }

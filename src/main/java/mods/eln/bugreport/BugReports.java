@@ -8,6 +8,7 @@ import mods.eln.i18n.I18N;
 import mods.eln.misc.Utils;
 import mods.eln.network.BuildInfo;
 import mods.eln.node.voxel.SightLine;
+import mods.eln.sim.fluid.SpikeCapture;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -22,6 +23,7 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -35,7 +37,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -60,14 +64,21 @@ public final class BugReports {
     public static volatile String url = DEFAULT_URL;
 
     /** A finished report waiting for its player's answer. */
-    record Pending(byte[] zip, String file) {
+    record Pending(byte[] zip, String file, URI to) {
     }
 
-    private static Limits<Pending> limits = new Limits<>();
-    private static Collector collecting;
-    private static CommandSourceStack asker;
-    private static UUID askerId;
-    private static boolean packing;
+    /** One server's state: what comes back from another thread after the server has stopped finds it replaced. */
+    private static final class Session {
+        final Limits<Pending> limits = new Limits<>();
+        /** Everybody who has been on, for Privacy: the log can name them. */
+        final Set<String> players = new HashSet<>();
+        Collector collecting;
+        CommandSourceStack asker;
+        UUID askerId;
+        boolean packing;
+    }
+
+    private static volatile Session now = new Session();
 
     public static void register() {
         ErrorLog.install();
@@ -80,11 +91,11 @@ public final class BugReports {
             .then(Commands.literal("bugreport-cancel").then(Commands.argument("report", StringArgumentType.word())
                 .executes(c -> cancel(c.getSource(), StringArgumentType.getString(c, "report")))))));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, e -> tick());
+        NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedInEvent.class, e -> now.players.add(e.getEntity().getGameProfile().name()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, e -> {
-            limits = new Limits<>();
-            collecting = null;
-            asker = null;
-            packing = false;
+            now = new Session();
+            ErrorLog.INSTANCE.clear();
+            if (SpikeCapture.SHARED.ring() != null) SpikeCapture.SHARED.ring().clear();
         });
     }
 
@@ -92,7 +103,7 @@ public final class BugReports {
         return ModList.get().getModContainerById(Eln.MODID).map(m -> m.getModInfo().getVersion().toString()).orElse("unknown");
     }
 
-    private static long now() {
+    private static long ms() {
         return System.nanoTime() / 1_000_000;
     }
 
@@ -103,13 +114,13 @@ public final class BugReports {
 
     private static int start(CommandContext<CommandSourceStack> c, String said) {
         CommandSourceStack src = c.getSource();
-        if (collecting != null || packing) return fail(src, I18N.tr("Another bug report is being collected; try again in a few seconds."));
-        long wait = limits.collect(id(src), now());
+        if (now.collecting != null || now.packing) return fail(src, I18N.tr("Another bug report is being collected; try again in a few seconds."));
+        long wait = now.limits.collect(id(src), ms());
         if (wait > 0) return fail(src, I18N.tr("Please wait %1$ before making another bug report.", duration(wait)));
         BlockPos from = BlockPos.containing(src.getPosition());
-        collecting = new Collector(new Collector.Request(src.getLevel(), anchor(src, from), from, said(said)));
-        asker = src;
-        askerId = id(src);
+        now.collecting = new Collector(new Collector.Request(src.getLevel(), anchor(src, from), from, said(said)), now.players);
+        now.asker = src;
+        now.askerId = id(src);
         tell(src, Component.literal(I18N.tr("Collecting Electrical Age bug report...")));
         return 1;
     }
@@ -130,13 +141,15 @@ public final class BugReports {
     }
 
     private static void tick() {
-        if (collecting == null || !collecting.tick()) return;
-        Collector done = collecting;
-        CommandSourceStack src = asker;
-        UUID who = askerId;
-        collecting = null;
-        asker = null;
-        packing = true;
+        Session s = now;
+        s.limits.expire(ms());
+        if (s.collecting == null || !s.collecting.tick()) return;
+        Collector done = s.collecting;
+        CommandSourceStack src = s.asker;
+        UUID who = s.askerId;
+        s.collecting = null;
+        s.asker = null;
+        s.packing = true;
         Path dir = src.getServer().getServerDirectory().resolve(FOLDER);
         String name = "eln-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC).format(Instant.now()) + "-" + token().substring(0, 6) + ".zip";
         background(() -> {
@@ -146,13 +159,13 @@ public final class BugReports {
                 zip = ReportZip.pack(done.files(), ReportZip.MAX_ZIP);
                 file = ReportZip.keep(dir, name, zip);
                 Eln.LOG.info("bug report {} saved: {} bytes, sha256 {}", name, zip.length, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(zip)));
-            } catch (Exception | StackOverflowError e) {
+            } catch (Throwable e) {   // (whatever it is, the next report must be possible)
                 Eln.LOG.warn("bug report: could not save it", e);
             }
             byte[] z = zip;
             Path f = file;
-            src.getServer().execute(() -> {
-                packing = false;
+            back(src, s, () -> {
+                s.packing = false;
                 if (f == null) fail(src, I18N.tr("Bug report failed: could not save the report."));
                 else offer(src, who, z, f);
             });
@@ -169,8 +182,8 @@ public final class BugReports {
             return;
         }
         String token = token();
-        limits.offer(token, who, new Pending(zip, shown), now());
-        tell(src, Component.literal(I18N.tr("Bug report ready (%1$): nearby machines, their coordinates, pipe and power networks, recent solver logs, and the mod list (no computer files, passwords or chat).", Meters.of(zip.length, "B"))));
+        now.limits.offer(token, who, new Pending(zip, shown, to), ms());
+        tell(src, Component.literal(I18N.tr("Bug report ready (%1$): nearby machines with their settings and programs, the whole pipe and power networks they are on, coordinates, recent errors and the mod list (no computer files, passwords or chat).", Meters.of(zip.length, "B"))));
         tell(src, Component.literal(url.equals(DEFAULT_URL)
             ? I18N.tr("Uploads to %1$. Only Baughn and the mod's maintainers (including AI agents) can read it; deleted within 180 days.", to.getHost())
             : I18N.tr("Uploads to %1$ (set by this server).", to.getHost())));
@@ -183,7 +196,7 @@ public final class BugReports {
     }
 
     private static int cancel(CommandSourceStack src, String token) {
-        if (limits.take(token, id(src), now()) == null) return expired(src);
+        if (now.limits.take(token, id(src), ms()) == null) return expired(src);
         tell(src, Component.literal(I18N.tr("Bug report cancelled.")));
         return 1;
     }
@@ -194,24 +207,39 @@ public final class BugReports {
 
     private static int send(CommandSourceStack src, String token) {
         UUID who = id(src);
-        if (!limits.has(token, who, now())) return expired(src);
-        URI to = upload ? Upload.address(url) : null;
-        if (to == null) return expired(src);   // (switched off meanwhile)
-        long wait = limits.upload(who, now());
+        if (!now.limits.has(token, who, ms())) return expired(src);
+        if (!upload) return expired(src);   // (switched off meanwhile)
+        long wait = now.limits.upload(who, ms());
         if (wait > 0) return fail(src, I18N.tr("Too many bug reports were sent recently; please wait %1$ before uploading another.", duration(wait)));
-        Pending p = limits.take(token, who, now());
+        Pending p = now.limits.take(token, who, ms());
         tell(src, Component.literal(I18N.tr("Uploading...")));
+        Session s = now;
         background(() -> {
-            Upload.Result r = Upload.send(to, p.zip, version(), BuildInfo.COMMIT, Duration.ofMinutes(5));
-            Eln.LOG.info("bug report upload: status {}, id {}", r.status(), r.id());
-            src.getServer().execute(() -> {
-                limits.uploaded(who, now(), r.id() != null);
+            Upload.Result got;
+            try {
+                got = Upload.send(p.to, p.zip, version(), BuildInfo.COMMIT, Duration.ofMinutes(5));
+            } catch (Throwable e) {
+                Eln.LOG.warn("bug report upload failed", e);
+                got = new Upload.Result(null, 0, 0);
+            }
+            Upload.Result r = got;
+            Eln.LOG.info("bug report {}: upload status {}, id {}", p.file, r.status(), r.id());
+            back(src, s, () -> {
+                s.limits.uploaded(who, r.id() != null);
                 if (r.id() != null) sent(src, r.id());
-                else fail(src, trusted(src) ? I18N.tr("Upload failed (%1$). Saved to %2$.", why(r, to), p.file)
-                    : I18N.tr("Upload failed (%1$). Saved on the server as %2$; ask a server admin for the file.", why(r, to), p.file));
+                else fail(src, trusted(src) ? I18N.tr("Upload failed (%1$). Saved to %2$.", why(r, p.to), p.file)
+                    : I18N.tr("Upload failed (%1$). Saved on the server as %2$; ask a server admin for the file.", why(r, p.to), p.file));
             });
         });
         return 1;
+    }
+
+    /** Back on the server thread, if that server still runs (a stopped one would run it right here). */
+    private static void back(CommandSourceStack src, Session s, Runnable r) {
+        if (now != s || src.getServer().isStopped()) return;
+        src.getServer().execute(() -> {
+            if (now == s) r.run();
+        });
     }
 
     private static void sent(CommandSourceStack src, String id) {
