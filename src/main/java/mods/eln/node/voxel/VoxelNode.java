@@ -562,6 +562,20 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             if (k.thermal != null) out.put(k.thermal, "cable " + k.name() + " x" + k.parts.size() + " at " + coordonate);
     }
 
+    /** The electrical loads of this block's cables and pipe fittings, by name (NetDump). */
+    public void nameElectricalLoads(java.util.function.BiConsumer<mods.eln.sim.ElectricalLoad, String> out) {
+        for (CableNet.Conductor k : cables.conductors) if (k.load != null) out.accept(k.load, "cable " + k.name());
+        for (VoxelPart p : parts) {
+            if (p instanceof ValvePart v && v.signal != null) out.accept(v.signal, "signal");
+            if (p instanceof PipeSensorPart s && s.out != null) out.accept(s.out, "out");
+        }
+    }
+
+    /** The electrical links between this block's cables (NetDump). */
+    public java.util.List<? extends mods.eln.sim.mna.component.Component> cableLinks() {
+        return cables.internalE;
+    }
+
     /** What this node put into the simulation and the fluid world (GameTests: none of it may stay after the node goes):
      *  its conductors' loads and processes, its pipes' fluid nodes, its node connections. */
     public List<Object> simObjectsForTests() {

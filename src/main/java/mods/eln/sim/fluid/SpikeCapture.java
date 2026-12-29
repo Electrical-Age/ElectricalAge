@@ -31,6 +31,9 @@ import java.util.zip.GZIPOutputStream;
  * slow solve, or optional rare steady sampling), applies per-network exponential backoff plus a global rate limit,
  * formats the start state directly from Pending.m0/u0/h0 via NetworkDump.write (no re-flashing), and offers the text
  * to a bounded queue drained by one daemon thread into rolling gzipped shards under fluidcore-spikes/.
+ * <p>
+ * The server's own recorder (SHARED) also keeps the latest records in memory for bug reports (SpikeRing), with or
+ * without the files.
  */
 public final class SpikeCapture {
     public enum Reason { FAIL, SUBSTEP, SLOW, STEADY }
@@ -54,7 +57,10 @@ public final class SpikeCapture {
         int steadyEvery = Integer.getInteger("eln.fluidSpikeSteadyRate", 0);
         long maxBytes = maxMb > 0 ? maxMb * (1L << 20) : 0L;
         long shardBytes = maxBytes > 0 ? Math.max(64L << 10, Math.min(64L << 20, maxBytes / 8)) : 64L << 10;
-        return new SpikeCapture(dir, maxBytes, shardBytes, slowMs, slowIters, steadyEvery, GLOBAL_BURST, true);
+        SpikeCapture c = new SpikeCapture(dir, maxBytes, shardBytes, slowMs, slowIters, steadyEvery, GLOBAL_BURST, true);
+        long ringMb = Long.getLong("eln.fluidRingMb", 8L);
+        if (ringMb > 0) c.ring = new SpikeRing(ringMb << 20);
+        return c;
     }
 
     /** Per-CoreStep rate limiter (owned by CoreStep, so rebuilt networks never leak into a static map). */
@@ -76,6 +82,9 @@ public final class SpikeCapture {
             return true;
         }
     }
+
+    /** The latest records in memory (null: none kept). */
+    SpikeRing ring;
 
     private final Path dir;
     private final long maxBytes;
@@ -126,6 +135,16 @@ public final class SpikeCapture {
         return maxBytes > 0 && !closed.get();
     }
 
+    /** Is anything kept, in files or in memory? */
+    private boolean recording() {
+        return enabled() || ring != null;
+    }
+
+    /** The latest records in memory, or null if none are kept. */
+    public SpikeRing ring() {
+        return ring;
+    }
+
     public long written() {
         return written.get();
     }
@@ -136,7 +155,7 @@ public final class SpikeCapture {
 
     /** Picks the highest-priority capture trigger for a completed step, or null if this step isn't interesting. */
     Reason classify(boolean failed, long substeps, boolean cut, long iters, long tookPerTickNs, boolean slept) {
-        if (!enabled()) return null;
+        if (!recording()) return null;
         if (failed) return Reason.FAIL;
         if (slept) return null;
         if (substeps > 0 || cut) return Reason.SUBSTEP;
@@ -152,7 +171,15 @@ public final class SpikeCapture {
     void maybeRecord(Limiter limiter, long topoHash, Network net, double dt, double[][] m0, double[] u0, double[] h0,
                      boolean failed, long substeps, boolean cut, long iters, long tookNs, long chordSteps, long chordRejects,
                      boolean background, int span, boolean slept) {
-        if (!enabled()) return;
+        maybeRecord(limiter, topoHash, net, dt, m0, u0, h0, failed, substeps, cut, iters, tookNs, chordSteps, chordRejects,
+            background, span, slept, () -> SpikeRing.Place.NOWHERE);
+    }
+
+    /** The same, with where the network is (asked only for a step that is recorded). */
+    void maybeRecord(Limiter limiter, long topoHash, Network net, double dt, double[][] m0, double[] u0, double[] h0,
+                     boolean failed, long substeps, boolean cut, long iters, long tookNs, long chordSteps, long chordRejects,
+                     boolean background, int span, boolean slept, java.util.function.Supplier<SpikeRing.Place> place) {
+        if (!recording()) return;
         try {
             Reason reason = classify(failed, substeps, cut, iters, tookNs / Math.max(1, span), slept);
             if (reason == null) return;
@@ -173,7 +200,8 @@ public final class SpikeCapture {
                 chordSteps, chordRejects, background, span);
             String body = NetworkDump.write(net, dt, m0, u0, h0);
             String record = header + body + "# end\n";
-            enqueue(record);
+            if (ring != null) ring.add(new SpikeRing.Entry(System.currentTimeMillis(), topoHash, place.get(), record));
+            if (enabled()) enqueue(record);
         } catch (RuntimeException e) {
             dropped.incrementAndGet();
         }

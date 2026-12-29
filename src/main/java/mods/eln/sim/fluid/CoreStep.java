@@ -34,7 +34,9 @@ public final class CoreStep {
     /** Sampled asynchronous spike recorder (off unless -Deln.fluidSpikeMaxMb > 0; tests may swap in a temp-dir instance). */
     static SpikeCapture spikeCapture = SpikeCapture.SHARED;
     private final SpikeCapture.Limiter spikeLimiter = new SpikeCapture.Limiter();
-    private final long topoHash;
+    final long topoHash;
+    /** Where its devices are (FluidWorld.placeOf), found when the first of its steps is recorded. */
+    private SpikeRing.Place place;
 
     static {
         // (a sub-step failing at 1/256 of the tick ends the network's step at its last converged sub-step, the rest of the
@@ -901,7 +903,7 @@ public final class CoreStep {
         spikeCapture.maybeRecord(spikeLimiter, topoHash, net, dt, m0, u0, h0,
             stepFailed, net.stats.substeps - sub0, net.stats.cut > cut0, net.stats.iterations - p.iter0, p.took,
             net.stats.chordSteps - p.chord0, net.stats.chordRejects - p.chordRej0,
-            p.background, p.span, slept);
+            p.background, p.span, slept, () -> place != null ? place : (place = mods.eln.fluid.FluidWorld.placeOf(nodes)));
         // (put back, its wall heat and work, maybe NaN, go to nobody. On this thread its devices' heat is not given back:
         // the time is owed, and the next step, that much longer, takes the next tick's heat over it; given back too, a
         // heater's power went in twice over the two ticks. A background step's time is not owed, so its heat is given

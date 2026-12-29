@@ -25,7 +25,6 @@ import mods.eln.sim.mna.state.CurrentState;
 import mods.eln.sim.mna.state.State;
 
 import java.io.IOException;
-import java.io.Writer;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
@@ -63,25 +62,49 @@ public final class NetDump {
     record Limit(double min, double max, String device) {
     }
 
+    /** A dump as text: the JSON, the readable report and the Falstad circuit. */
+    public record Dump(JsonObject json, String report, String falstad) {
+        public String jsonText() {
+            return new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create().toJson(json);
+        }
+    }
+
     /** Dump everything, or only the sub-systems with a state owned by a node within r of pos (pos null: all). */
     public static Path dump(Path dir, mods.eln.misc.Coordonate pos, int r) throws IOException {
+        Instant now = Instant.now();
+        String stamp = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).format(now)
+            + (pos == null ? "" : "-at-" + pos.x + "_" + pos.y + "_" + pos.z);
+        Dump d = capture(now, pos == null ? null : n -> within(n, pos, r), true);
+        if (pos != null) d.json().addProperty("filter", pos.x + " " + pos.y + " " + pos.z + " r " + r);
+        Files.createDirectories(dir);
+        Path txt = dir.resolve(stamp + ".txt");
+        Files.writeString(txt, d.report());
+        Files.writeString(dir.resolve(stamp + ".json"), d.jsonText());
+        Files.writeString(dir.resolve(stamp + ".falstad.txt"), d.falstad());
+        return txt;
+    }
+
+    static boolean within(NodeBase n, mods.eln.misc.Coordonate pos, int r) {
+        var c = n.coordonate;
+        return c.dimention == pos.dimention && Math.abs(c.x - pos.x) <= r && Math.abs(c.y - pos.y) <= r && Math.abs(c.z - pos.z) <= r;
+    }
+
+    /**
+     * The circuits with a state owned by a node in the area (null: all), each whole: a circuit split into sub-systems is
+     * followed through all of them. With devices, the report ends with the area's devices and their Jade lines.
+     */
+    public static Dump capture(Instant now, java.util.function.Predicate<NodeBase> area, boolean devices) {
         var root = Eln.simulator.mna;
         if (root == null) throw new IllegalStateException("no simulator");
         Map<Object, Owner> owners = owners();
         Map<State, Limit> limits = limits();
-        Instant now = Instant.now();
-        String stamp = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC).format(now)
-            + (pos == null ? "" : "-at-" + pos.x + "_" + pos.y + "_" + pos.z);
-        Files.createDirectories(dir);
         List<SubSystem> all = root.systems();
-        List<SubSystem> subs = new ArrayList<>();
-        for (SubSystem sub : all) if (pos == null || near(sub, owners, pos, r)) subs.add(sub);
+        List<SubSystem> subs = area == null ? all : circuits(all, owners, area);
 
         Report rep = new Report(owners, limits, all);
         JsonObject json = new JsonObject();
         json.addProperty("time", now.toString());
         json.addProperty("format", "eln-netdump 2");
-        if (pos != null) json.addProperty("filter", pos.x + " " + pos.y + " " + pos.z + " r " + r);
         JsonArray js = new JsonArray();
         Falstad f = new Falstad();
         for (SubSystem sub : subs) {
@@ -123,30 +146,29 @@ public final class NetDump {
         }
         json.add("subSystems", js);
         json.addProperty("subSystemCount", all.size());
-        rep.devices(pos, r);
-
-        Path txt = dir.resolve(stamp + ".txt");
-        Files.writeString(txt, rep.text(now, all.size(), subs.size(), pos, r));
-        try (Writer w = Files.newBufferedWriter(dir.resolve(stamp + ".json"))) {
-            new GsonBuilder().setPrettyPrinting().serializeSpecialFloatingPointValues().create().toJson(json, w);
-        }
-        Files.writeString(dir.resolve(stamp + ".falstad.txt"), f.text());
-        return txt;
+        if (devices) rep.devices(area);
+        return new Dump(json, rep.text(now, all.size(), subs.size(), area != null), f.text());
     }
 
     public static Path dump(Path dir) throws IOException {
         return dump(dir, null, 0);
     }
 
-    static boolean near(SubSystem sub, Map<Object, Owner> owners, mods.eln.misc.Coordonate pos, int r) {
-        for (State s : sub.states) {
-            Owner w = owners.get(s);
-            if (w == null) continue;
-            var c = w.node().coordonate;
-            if (c.dimention == pos.dimention && Math.abs(c.x - pos.x) <= r && Math.abs(c.y - pos.y) <= r && Math.abs(c.z - pos.z) <= r)
-                return true;
-        }
-        return false;
+    /** The sub-systems with a state in the area, and those they are linked to, in the order of all. */
+    static List<SubSystem> circuits(List<SubSystem> all, Map<Object, Owner> owners, java.util.function.Predicate<NodeBase> area) {
+        java.util.Set<SubSystem> in = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        java.util.ArrayDeque<SubSystem> next = new java.util.ArrayDeque<>();
+        for (SubSystem sub : all)
+            for (State s : sub.states) {
+                Owner w = owners.get(s);
+                if (w == null || !area.test(w.node())) continue;
+                if (in.add(sub)) next.add(sub);
+                break;
+            }
+        while (!next.isEmpty()) for (SubSystem o : next.remove().interSystemConnectivity) if (in.add(o)) next.add(o);
+        List<SubSystem> out = new ArrayList<>();
+        for (SubSystem sub : all) if (in.contains(sub)) out.add(sub);
+        return out;
     }
 
     static String id(State s) {
@@ -197,6 +219,10 @@ public final class NetDump {
             if (n instanceof SixNode six)
                 for (SixNodeElement e : six.sideElementList) if (e != null) scan(m, n, e, e.getClass().getSimpleName() + "@" + e.side);
             if (n instanceof TransparentNode t && t.element != null) scan(m, n, t.element, t.element.getClass().getSimpleName());
+            if (n instanceof mods.eln.node.voxel.VoxelNode v) {
+                v.nameElectricalLoads((load, name) -> m.putIfAbsent(load, new Owner(n, "VoxelNode", name)));
+                for (Component c : v.cableLinks()) m.putIfAbsent(c, new Owner(n, "VoxelNode", "link"));
+            }
         }
         return m;
     }
@@ -372,12 +398,11 @@ public final class NetDump {
         }
 
         /** Every EA node: in the simulation or not (and why), and what its elements say. */
-        void devices(mods.eln.misc.Coordonate pos, int r) {
+        void devices(java.util.function.Predicate<NodeBase> area) {
             var veto = NodeBase.simulationVeto;
             for (NodeBase n : new ArrayList<>(NodeManager.instance.getNodes())) {
                 var c = n.coordonate;
-                if (pos != null && (c.dimention != pos.dimention || Math.abs(c.x - pos.x) > r || Math.abs(c.y - pos.y) > r || Math.abs(c.z - pos.z) > r))
-                    continue;
+                if (area != null && !area.test(n)) continue;
                 nodes++;
                 String state;
                 if (n.isAdded()) {
@@ -397,9 +422,9 @@ public final class NetDump {
             }
         }
 
-        String text(Instant now, int total, int shown, mods.eln.misc.Coordonate pos, int r) {
+        String text(Instant now, int total, int shown, boolean filtered) {
             StringBuilder sb = new StringBuilder();
-            sb.append("EA netdump ").append(now).append(pos == null ? "" : String.format("  (only near %d,%d,%d r %d)", pos.x, pos.y, pos.z, r)).append('\n');
+            sb.append("EA netdump ").append(now).append(filtered ? "  (only an area's circuits)" : "").append('\n');
             sb.append(String.format("%d of %d sub-networks; EA nodes %d, simulated %d%n", shown, total, nodes, simulated));
             sb.append("Node names: N<sub-network>.<k>; GND = ground; ext: = a state in another sub-network. Owner = device(x,y,z).field.\n\n");
             sb.append("== Checks (").append(checks.size()).append(")\n");

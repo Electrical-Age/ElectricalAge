@@ -272,6 +272,50 @@ public final class FluidWorld implements IProcess {
         return null;
     }
 
+    /** Where the devices on these nodes (a network's) are. */
+    public static mods.eln.sim.fluid.SpikeRing.Place placeOf(List<FluidNode> nodes) {
+        java.util.Set<FluidNode> in = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        in.addAll(nodes);
+        Object level = null;
+        java.util.stream.LongStream.Builder at = java.util.stream.LongStream.builder();
+        for (FluidDevice d : INSTANCE.devices)
+            for (FluidDevice.FluidPort p : d.fluidPorts())
+                if (in.contains(nodeFor(p.node()))) {
+                    level = d.fluidLevel();
+                    at.add(p.pos());
+                }
+        return new mods.eln.sim.fluid.SpikeRing.Place(level, at.build().distinct().toArray());
+    }
+
+    /** The networks with a device's port on one of these blocks of a level, each whole. */
+    public static List<FluidNetwork> networksAt(Object level, java.util.function.LongPredicate in) {
+        INSTANCE.rebuildIfDirty();
+        java.util.Set<FluidNode> touched = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (FluidDevice d : INSTANCE.devices)
+            if (level.equals(d.fluidLevel()))
+                for (FluidDevice.FluidPort p : d.fluidPorts()) if (in.test(p.pos())) touched.add(nodeFor(p.node()));
+        List<FluidNetwork> out = new ArrayList<>();
+        for (FluidNetwork n : INSTANCE.networks)
+            for (FluidNode x : n.nodes)
+                if (touched.contains(x)) {
+                    out.add(n);
+                    break;
+                }
+        return out;
+    }
+
+    /** A network's nodes by name (the devices or pipe pieces each stands for), in the order of its dump. */
+    public static List<String> nodeNames(FluidNetwork net) {
+        FluidNames names = new FluidNames(INSTANCE.devices);
+        List<String> out = new ArrayList<>();
+        for (FluidNode n : net.nodes) {
+            List<String> ms = new ArrayList<>();
+            for (FluidNode m : INSTANCE.lumps.getOrDefault(n, names.named(n) ? List.of(n) : List.of())) ms.add(names.of(m));
+            out.add(ms.isEmpty() ? "air" : sortedJoin(ms));
+        }
+        return out;
+    }
+
     /** When running out of step time was last logged near each place (ms), so a stiff network says so once a minute
      *  (by place: a stiff network is often rebuilt every few seconds). */
     private final Map<String, Long> overBudgetLogged = new HashMap<>();

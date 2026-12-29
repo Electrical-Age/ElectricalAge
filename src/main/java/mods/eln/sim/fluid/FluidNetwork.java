@@ -144,6 +144,11 @@ public final class FluidNetwork {
      */
     public java.util.function.Consumer<String> dumpWanted;
 
+    /** Its topology's hash, as in the recorded steps (SpikeCapture), or 0 before its first step. */
+    public long topoHash() {
+        return core == null ? 0 : core.topoHash;
+    }
+
     /** Is a background step under way (CoreStep)? */
     public boolean pending() {
         return core != null && core.pending();
