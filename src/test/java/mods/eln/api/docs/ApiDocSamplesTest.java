@@ -75,6 +75,10 @@ public class ApiDocSamplesTest {
         int blocks = 0;
         for (int i = 0; i < doc.size(); i++) {
             Matcher f = FENCE.matcher(doc.get(i));
+            if (doc.get(i).equals("```groovy")) {   // a build script: not compiled here
+                do i++; while (i < doc.size() && !doc.get(i).startsWith("```"));
+                continue;
+            }
             if (!f.matches()) {
                 if (doc.get(i).startsWith("```")) problems.add("api.md:" + (i + 1) + ": a code block that isn't a java sample: " + doc.get(i));
                 continue;
