@@ -60,6 +60,7 @@ JDKs: Gradle and the mod use JDK 25, and NeoForge's data and game-test runs also
 - [docs/simulation.md](docs/simulation.md): simulator tick order, element process lists, MNA solver, thermal network, failures, stability invariants and the tests that guard them.
 - [docs/voxel-cables.md](docs/voxel-cables.md): voxel cables and pipes (VoxelNode, CableNet, routers, kits), the CableConverter six-node -> voxel upgrade, the benchmark.
 - [docs/persistence.md](docs/persistence.md): ElnWorldSaves node files, NodeManager tags, save-tag upgrades, kept orphans, NBT keys, eln-ids.json, ghosts.
+- `docs/bug-reports.md`: `/eln bugreport`: what a report holds, its privacy rules, the upload
 - [docs/networking-gui.md](docs/networking-gui.md): ElnNet payloads, publish/sync, GUI packets, menus and MenuSpecs, screens and JSON layouts.
 - [docs/rendering.md](docs/rendering.md): the GL11 facade -> GlFrame -> GlSubmit pipeline, BERs, OBJ models, item rendering, sounds, HUDs.
 - [docs/capabilities.md](docs/capabilities.md): energy, fluid and item capabilities, sides, burnt and client rules, invalidation.
