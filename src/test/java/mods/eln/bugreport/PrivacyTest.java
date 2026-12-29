@@ -110,6 +110,10 @@ class PrivacyTest {
         p.code("#1 fan!");
         assertEquals("Channel: " + p.code("my base") + " (3 bar)", p.scrub("Channel: \u00a7amy base (3 bar)"));
         assertEquals("x " + p.code("my base two") + ", " + p.code("#1 fan!") + ", database, my bases", p.scrub("x my base two, #1 fan!, database, my bases"));
+        p.code("\u00a7cRed one");
+        p.code("!!!");
+        assertEquals("Channel 1: " + p.code("ab") + " = ON", p.scrub("Channel 1: ab = ON"));
+        assertFalse(p.scrub("Holds: \u00a7cRed one, !!!").matches(".*(Red|!!!).*"));
         assertFalse(p.scrub("from 2001:db8::1 and ::1").contains("::1"));
         assertFalse(p.scrub(o).toString().contains("\"ab\""), "a short text on its own goes too");
         assertTrue(p.scrub(o).toString().contains("\"n\":4"));

@@ -225,7 +225,7 @@ public final class BugReports {
             Upload.Result r = got;
             Eln.LOG.info("bug report {}: upload status {}, id {}", p.file, r.status(), r.id());
             back(src, s, () -> {
-                s.limits.uploaded(who, r.id() != null);
+                s.limits.uploaded(who, ms(), r.id() != null);
                 if (r.id() != null) sent(src, r.id());
                 else fail(src, trusted(src) ? I18N.tr("Upload failed (%1$). Saved to %2$.", why(r, p.to), p.file)
                     : I18N.tr("Upload failed (%1$). Saved on the server as %2$; ask a server admin for the file.", why(r, p.to), p.file));

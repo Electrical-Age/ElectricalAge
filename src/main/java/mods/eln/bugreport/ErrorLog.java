@@ -25,7 +25,7 @@ final class ErrorLog extends AbstractAppender {
     }
 
     private final ArrayDeque<Line> kept = new ArrayDeque<>();
-    private String last = "";
+    private String last = "", lastStart = "";
     private int repeats;
 
     private ErrorLog() {
@@ -56,7 +56,8 @@ final class ErrorLog extends AbstractAppender {
             }
             flushRepeats();
             last = text;
-            keep(text.substring(0, Math.min(40, text.length())), Instant.ofEpochMilli(e.getTimeMillis()) + " " + text);
+            lastStart = text.substring(0, Math.min(40, text.length()));
+            keep(lastStart, Instant.ofEpochMilli(e.getTimeMillis()) + " " + text);
         }
     }
 
@@ -71,12 +72,12 @@ final class ErrorLog extends AbstractAppender {
     }
 
     private void flushRepeats() {
-        if (repeats > 0) keep("", "  (the last one " + repeats + " times more)");
+        if (repeats > 0) keep(lastStart, "  (the last one " + repeats + " times more)");
         repeats = 0;
     }
 
     private void keep(String start, String text) {
-        if (!start.isEmpty() && kept.stream().filter(l -> l.start.equals(start)).count() >= MAX_ALIKE)
+        if (kept.stream().filter(l -> l.start.equals(start)).count() >= MAX_ALIKE)
             kept.remove(kept.stream().filter(l -> l.start.equals(start)).findFirst().orElseThrow());
         kept.addLast(new Line(start, text));
         while (kept.size() > MAX_LINES) kept.removeFirst();

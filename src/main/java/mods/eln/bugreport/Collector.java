@@ -87,7 +87,7 @@ final class Collector {
     private final Map<String, String> texts = new TreeMap<>();
     private final Map<String, String> free = new TreeMap<>();
     private final JsonObject report = new JsonObject();
-    private final JsonObject slow = new JsonObject();
+    private final Map<String, Double> slow = new TreeMap<>();
     private final JsonArray notes = new JsonArray();
     private final ListTag nodes = new ListTag();
     private final JsonArray devices = new JsonArray();
@@ -145,7 +145,7 @@ final class Collector {
                 notes.add(j.name + " failed: " + e);
             }
             long took = System.nanoTime() - from;
-            if (took > SLOW_NANOS) slow.addProperty(j.name, Math.round(took / 1e4) / 100.0);
+            if (took > SLOW_NANOS) slow.merge(j.name, took / 1e6, Math::max);
             if (System.nanoTime() > until) return false;
         }
         if (awaited.isEmpty()) return true;
@@ -276,6 +276,10 @@ final class Collector {
     }
 
     private void network(FluidNetwork n, String file) {
+        if (!networks().contains(n)) {   // (its names would be the new one's, and a step may still run on it)
+            notes.add(file + ": rebuilt meanwhile");
+            return;
+        }
         StringBuilder map = new StringBuilder("topo=" + Long.toHexString(n.topoHash()) + " background=" + n.background() + "\n" + n.stats() + "\n");
         List<String> names = FluidWorld.nodeNames(n);
         for (int k = 0; k < names.size(); k++) map.append("node ").append(k).append(": ").append(names.get(k)).append('\n');
@@ -321,6 +325,7 @@ final class Collector {
     }
 
     private void circuits(NetDump.Named named) {
+        for (NodeBase n : NodeManager.instance.getNodes()) if (inArea(n)) named.add(n);   // (what changed here since)
         electrical = NetDump.capture(Instant.now(), this::inArea, false, named);
         texts.put("electrical.txt", electrical.report());
         texts.put("electrical.falstad.txt", electrical.falstad());
@@ -338,7 +343,7 @@ final class Collector {
         JsonArray clean = new JsonArray();
         for (JsonElement n : notes) clean.add(paths(privacy.scrub(n.getAsString())));
         report.add("notes", clean);
-        report.add("slowPartsMs", slow);
+        report.add("slowPartsMs", json.toJsonTree(slow));
         out.put("report.json", bytes(json.toJson(report)));
         for (var e : free.entrySet()) out.put(e.getKey(), bytes(paths(privacy.scrub(e.getValue()))));
         for (var e : texts.entrySet()) out.put(e.getKey(), bytes(e.getValue()));

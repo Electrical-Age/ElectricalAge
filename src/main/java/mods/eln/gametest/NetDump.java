@@ -120,7 +120,7 @@ public final class NetDump {
         for (SubSystem s : all) index.put(s, index.size());
         List<SubSystem> subs = area == null ? all : circuits(all, owners, area);
 
-        Report rep = new Report(owners, limits, all);
+        Report rep = new Report(owners, limits, index);
         JsonObject json = new JsonObject();
         json.addProperty("time", now.toString());
         json.addProperty("format", "eln-netdump 2");
@@ -322,17 +322,17 @@ public final class NetDump {
     static final class Report {
         final Map<Object, Owner> owners;
         final Map<State, Limit> limits;
-        final List<SubSystem> all;
+        final Map<SubSystem, Integer> index;
         final List<String> checks = new ArrayList<>();
         final List<Integer> unpowered = new ArrayList<>(), noGround = new ArrayList<>();
         final StringBuilder body = new StringBuilder();
         final StringBuilder devices = new StringBuilder();
         int nodes, simulated;
 
-        Report(Map<Object, Owner> owners, Map<State, Limit> limits, List<SubSystem> all) {
+        Report(Map<Object, Owner> owners, Map<State, Limit> limits, Map<SubSystem, Integer> index) {
             this.owners = owners;
             this.limits = limits;
-            this.all = all;
+            this.index = index;
         }
 
         String lineCables(Line l) {
@@ -414,7 +414,7 @@ public final class NetDump {
             if (!source) unpowered.add(si);
             if (!ground) noGround.add(si);
             List<Integer> links = new ArrayList<>();
-            for (SubSystem o : sub.interSystemConnectivity) links.add(all.indexOf(o));
+            for (SubSystem o : sub.interSystemConnectivity) links.add(index.getOrDefault(o, -1));
             body.append(String.format("== Sub-network #%d: %d nodes, %d components%s%n", si, name.size(), sub.component.size(),
                 links.isEmpty() ? "" : ", linked to " + links));
             body.append("  nodes:\n").append(ns).append("  components:\n").append(comps).append('\n');

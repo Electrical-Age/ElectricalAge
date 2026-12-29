@@ -13,12 +13,12 @@ import java.util.UUID;
  */
 final class Limits<P> {
     static final long COLLECT_EVERY = 120_000, UPLOAD_EVERY = 600_000, HOUR = 3_600_000, DAY = 24 * HOUR, EXPIRES = 180_000;
-    static final int UPLOADS_AN_HOUR = 5, UPLOADS_A_PLAYER = 2, UPLOADS_A_DAY = 15, UPLOADS_AT_ONCE = 2, MAX_PENDING = 4;
+    static final int UPLOADS_AN_HOUR = 5, UPLOADS_A_PLAYER = 2, UPLOADS_A_DAY = 15, UPLOADS_A_PLAYER_A_DAY = 5, UPLOADS_AT_ONCE = 2, MAX_PENDING = 4;
 
     private record Offer<P>(UUID who, P report, long until) {
     }
 
-    private final Map<UUID, Long> collected = new HashMap<>();
+    private final Map<UUID, Long> collected = new HashMap<>(), sent = new HashMap<>();
     /** The last day's uploads, oldest first. */
     private final ArrayDeque<Sent> day = new ArrayDeque<>();
     private final LinkedHashMap<String, Offer<P>> pending = new LinkedHashMap<>();
@@ -63,7 +63,9 @@ final class Limits<P> {
     long upload(UUID who, long now) {
         while (!day.isEmpty() && now - day.peekFirst().at >= DAY) day.removeFirst();
         long wait = Math.max(Math.max(wait(null, UPLOADS_A_DAY, DAY, now), wait(null, UPLOADS_AN_HOUR, HOUR, now)),
-            Math.max(wait(who, UPLOADS_A_PLAYER, HOUR, now), wait(who, 1, UPLOAD_EVERY, now)));
+            Math.max(wait(who, UPLOADS_A_PLAYER, HOUR, now), wait(who, UPLOADS_A_PLAYER_A_DAY, DAY, now)));
+        Long last = sent.get(who);
+        if (last != null) wait = Math.max(wait, UPLOAD_EVERY - (now - last));
         if (wait > 0) return wait;
         if (uploading >= UPLOADS_AT_ONCE) return 30_000;
         uploading++;
@@ -77,14 +79,11 @@ final class Limits<P> {
         return at.length < max ? 0 : span - (now - at[at.length - max]);
     }
 
-    /** An upload ended. One that failed is forgotten: the service didn't take it, and its player may try again. */
-    void uploaded(UUID who, boolean sent) {
+    /** An upload ended. After a failed one its player may try again sooner, but it counts for the hour and the day all the
+     *  same: the service counts it too. */
+    void uploaded(UUID who, long now, boolean sent) {
         uploading = Math.max(0, uploading - 1);
-        if (sent) return;
-        for (var i = day.descendingIterator(); i.hasNext(); )
-            if (i.next().who.equals(who)) {
-                i.remove();
-                return;
-            }
+        this.sent.values().removeIf(t -> now - t >= UPLOAD_EVERY);
+        if (sent) this.sent.put(who, now);
     }
 }

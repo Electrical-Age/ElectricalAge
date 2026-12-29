@@ -69,7 +69,14 @@ final class Privacy {
     /** Texts replaced so far, and their codes. */
     private final Map<String, String> codes = new HashMap<>();
     /** Those to look for inside other text, by their first word, longest first: a report can hold thousands. */
-    private final Map<String, List<String>> inside = new HashMap<>();
+    private final Map<String, List<Text>> inside = new HashMap<>();
+
+    /** A text as a readout shows it (no colour codes), where its first word starts, and its code. */
+    private record Text(String shown, int word, String code) {
+    }
+
+    /** Those without a word in them ("!!!"). */
+    private final List<Text> signs = new ArrayList<>();
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}_]+");
     private static final Pattern COLOUR = Pattern.compile("\u00a7.");
 
@@ -93,12 +100,14 @@ final class Privacy {
         if (c != null) return c;
         c = "~" + HexFormat.of().formatHex(mac.doFinal(text.getBytes(StandardCharsets.UTF_8)), 0, 5);
         codes.put(text, c);
-        Matcher w = WORD.matcher(text);
-        if (text.length() >= 3 && w.find()) {
-            List<String> l = inside.computeIfAbsent(w.group(), x -> new ArrayList<>());
+        String shown = COLOUR.matcher(text).replaceAll("").strip();
+        codes.putIfAbsent(shown, c);
+        Matcher w = WORD.matcher(shown);
+        if (shown.length() >= 3) {
+            List<Text> l = w.find() ? inside.computeIfAbsent(w.group(), x -> new ArrayList<>()) : signs;
             int i = 0;
-            while (i < l.size() && l.get(i).length() >= text.length()) i++;
-            l.add(i, text);
+            while (i < l.size() && l.get(i).shown.length() >= shown.length()) i++;
+            l.add(i, new Text(shown, l == signs ? 0 : w.start(), c));
         }
         return c;
     }
@@ -118,10 +127,12 @@ final class Privacy {
     CompoundTag clean(CompoundTag tag) {
         if (isItem(tag)) return item(tag);
         CompoundTag out = new CompoundTag();
-        boolean block = registered.test(tag.getStringOr("id", ""));
         for (String key : tag.keySet()) {
-            if (block && key.equals("properties")) {   // (a block state's: the game's own words)
-                out.put(key, tag.get(key).copy());
+            if (key.equals("host") && tag.get(key) instanceof CompoundTag state && registered.test(state.getStringOr("id", ""))) {
+                CompoundTag kept = new CompoundTag();   // (a block state: its properties are the game's own words)
+                kept.putString("id", state.getStringOr("id", ""));
+                kept.put("properties", state.getCompoundOrEmpty("properties").copy());
+                out.put(key, kept);
                 continue;
             }
             if (key.startsWith("rxCoord")) continue;   // (an antenna's other end)
@@ -189,8 +200,13 @@ final class Privacy {
         s = COLOUR.matcher(s).replaceAll("");
         String whole = whole(s);
         if (whole != null) return whole;
-        int label = s.indexOf(": ");   // (a readout: "Channel: ab")
-        if (label > 0 && (whole = whole(s.substring(label + 2))) != null) return s.substring(0, label + 2) + whole;
+        int label = s.indexOf(": ");   // (a readout: "Channel: ab", "Channel 1: ab = ON")
+        if (label > 0) {
+            int end = s.indexOf(" = ", label);
+            if (end < 0) end = s.length();
+            whole = whole(s.substring(label + 2, end));
+            if (whole != null) s = s.substring(0, label + 2) + whole + s.substring(end);
+        }
         s = replaceAll(s, UUID_TEXT);
         s = replaceAll(s, IP);
         s = replaceAll(s, IP6);
@@ -215,21 +231,18 @@ final class Privacy {
         Matcher w = WORD.matcher(s);
         while (w.find()) {
             if (w.start() < done) continue;
-            for (String t : inside.getOrDefault(w.group(), List.of())) {
-                int from = w.start() - firstWord(t), to = from + t.length();
-                if (from < done || !s.startsWith(t, from) || to < s.length() && wordy(s.charAt(to)) && wordy(s.charAt(to - 1))) continue;
+            for (Text t : inside.getOrDefault(w.group(), List.of())) {
+                int from = w.start() - t.word, to = from + t.shown.length();
+                if (from < done || !s.startsWith(t.shown, from) || to < s.length() && wordy(s.charAt(to)) && wordy(s.charAt(to - 1))) continue;
                 if (out == null) out = new StringBuilder();
-                out.append(s, done, from).append(codes.get(t));
+                out.append(s, done, from).append(t.code);
                 done = to;
                 break;
             }
         }
-        return out == null ? s : out.append(s, done, s.length()).toString();
-    }
-
-    private static int firstWord(String t) {
-        Matcher w = WORD.matcher(t);
-        return w.find() ? w.start() : 0;
+        s = out == null ? s : out.append(s, done, s.length()).toString();
+        for (Text t : signs) s = s.replace(t.shown, t.code);
+        return s;
     }
 
     private static boolean wordy(char c) {

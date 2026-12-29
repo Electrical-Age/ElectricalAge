@@ -12,7 +12,7 @@
 | `ErrorLog` | EA's latest warnings and errors, kept in memory |
 | `ReportZip` | the zip, cut to size; the folder's limits (20 reports, 64 MB); `read` opens a stranger's zip safely |
 | `Upload` | one POST to the service (bugcatcher, format v1), answered with the report's ID |
-| `Limits` | per player: a report every 2 min, an upload every 10 min; per server: 5 uploads an hour |
+| `Limits` | per player: a report every 2 min, an upload every 10 min, 2 an hour, 5 a day; per server: 5 uploads an hour, 15 a day, failed ones included |
 
 ## What is in the zip
 
@@ -39,4 +39,8 @@ thrown away, except under the keys in `KEPT` and names of registered items, bloc
 nothing for this. Add a key to `KEPT` only if no player can type its value.** Also dropped: player ids, a teleporter's
 other end, big arrays, and what is written on or held in items. Log lines and readouts then lose the same texts,
 players' names, addresses, ids, and coordinates over 32 blocks away. A computer isn't saved at all: `writeToNBT` would
-stop its machine and write its disks. Coordinates near the player do stay, and the confirmation says so.
+stop its machine and write its disks.
+
+What does stay, and the confirmation says so: coordinates, of the machines nearby and of everything on the fluid and
+electrical networks they are on, however far those reach; and signal processor programs (`expression`), without their
+comments.
