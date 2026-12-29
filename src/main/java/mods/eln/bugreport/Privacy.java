@@ -118,9 +118,9 @@ final class Privacy {
     CompoundTag clean(CompoundTag tag) {
         if (isItem(tag)) return item(tag);
         CompoundTag out = new CompoundTag();
-        boolean block = registered.test(tag.getStringOr("Name", ""));
+        boolean block = registered.test(tag.getStringOr("id", ""));
         for (String key : tag.keySet()) {
-            if (block && key.equals("Properties")) {   // (a block state's: the game's own words)
+            if (block && key.equals("properties")) {   // (a block state's: the game's own words)
                 out.put(key, tag.get(key).copy());
                 continue;
             }

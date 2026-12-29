@@ -44,10 +44,10 @@ class PrivacyTest {
         t.putString("fluid", "minecraft:water");
         t.putString("note", "some:thing");
         t.putInt("n", 4);
-        CompoundTag state = new CompoundTag(), props = new CompoundTag();
+        CompoundTag state = new CompoundTag(), props = new CompoundTag();   // (as NbtUtils.writeBlockState has it)
         props.putString("type", "top");
-        state.putString("Name", "minecraft:water");
-        state.put("Properties", props);
+        state.putString("id", "minecraft:water");
+        state.put("properties", props);
         t.put("host", state);
         CompoundTag c = privacy().clean(t);
         assertTrue(c.getStringOr("aunitName", "").startsWith("~"), "a logger's unit is typed");
