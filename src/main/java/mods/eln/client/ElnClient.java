@@ -156,7 +156,7 @@ public final class ElnClient {
                 && e.getCamera().entity().getVehicle() instanceof mods.eln.bike.ElectricBike b) {
                 float a = (float) e.getPartialTick();
                 e.setRoll(e.getRoll() + ElnClientConfig.BIKE_VIEW_TILT.get().floatValue()
-                    * mods.eln.bike.BikePhysics.viewRoll(net.minecraft.util.Mth.lerp(a, b.leanO, b.lean), e.getYaw() - b.getYRot(a)));
+                    * mods.eln.bike.BikePhysics.viewRoll(net.minecraft.util.Mth.lerp(a, b.leanO, b.lean), e.getYaw() - b.getYRot(a), e.getPitch()));
             }
         });
         // the quadcopter's rider: W/S forward, A/D sideways, jump up, the sprint key down (shift gets off, as on any mount)
