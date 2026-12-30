@@ -209,13 +209,13 @@ public final class Checker {
             for (int i = 0; i < n; i++)
                 for (int j = i + 1; j < n; j++) {
                     Solid a = body.get(i), b = body.get(j);
-                    if (apart(box[i], box[j])) continue;   // (no need for the hull test, which is slow on a coil or a bent tube)
                     double co = coaxJoint(a, b);   // (coaxial pieces the hull test can't see; else the hull test as ever)
                     if (co >= CONNECT_SHARE - 1e-9) {
                         share[i][j] = share[j][i] = co;
                         union(comp, i, j);
                         continue;
                     }
+                    if (apart(box[i], box[j])) continue;   // (the hull test would say so too, slowly on a coil or a bent tube)
                     Geom.Hull ha = hulls.computeIfAbsent(a, k -> new Geom.Hull(faces.computeIfAbsent(k, Solid::faces)));
                     Geom.Hull hb = hulls.computeIfAbsent(b, k -> new Geom.Hull(faces.computeIfAbsent(k, Solid::faces)));
                     double[] sa = Geom.separationAxis(ha, hb);
@@ -288,7 +288,7 @@ public final class Checker {
         c[find(c, i)] = find(c, j);
     }
 
-    /** Are these bounds (lo x y z, hi x y z) more than COAX_TOL apart, so that nothing in them can meet? */
+    /** Are these bounds (lo x y z, hi x y z) more than COAX_TOL (over EPS) apart, so that what is in them is too? */
     static boolean apart(double[] a, double[] b) {
         for (int k = 0; k < 3; k++) if (a[k] - b[k + 3] > COAX_TOL || b[k] - a[k + 3] > COAX_TOL) return true;
         return false;

@@ -141,4 +141,5 @@ Many Jade lines still use the padded `Utils.plot*("", v)` (trailing spaces in th
 Two cylinder builders stay: `Mc.prism`/`tube`/`ring` (cadmodels, `Mesh` polygons, ported corner for corner from
 mcmodel.py, so their output is hash-pinned) and cad's `Frustum`/`Ring`/`Sweep` (`Solid`s with faces). New device
 models use `Mc` for plain prisms and tubes, and `Frustum`/`Sweep` only where a coil, a taper or a sweep needs them;
-don't add a third, and don't merge the two (Baughn, consolidation 2026-12-19 G11).
+don't add a third, and don't merge the two (Baughn, consolidation 2026-12-19 G11). A slanted bar is `Column.rod`; a tube
+bent in one closed piece, a skin over cross-sections, a turned ring or a spring is `LoftKit`.

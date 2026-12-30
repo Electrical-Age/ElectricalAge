@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 
-/** A ridden vehicle turned to its heading; hit, it rocks like a boat. The subclass draws its model, one draw per dye group. */
+/** A ridden vehicle turned to its heading; hit, it rocks like a boat. The subclass draws its model, each part in its dye. */
 abstract class VehicleRenderer<V extends RiddenVehicle, S extends VehicleRenderState> extends EntityRenderer<V, S> {
     VehicleRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);

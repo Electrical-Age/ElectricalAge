@@ -59,10 +59,10 @@ and `owner`: the tank's `tank` and `foul` ([quadcopter.md](quadcopter.md)), `lam
 
 ## Model and picture
 
-It is 2.8 blocks long and 1.9 wide, on one-block wheels: between a go-cart and a car (Baughn 2026-12-30). Its hitbox is
+It is 2.9 blocks long and 1.9 wide, on one-block wheels: between a go-cart and a car (Baughn 2026-12-30). Its hitbox is
 1.8 x 1.4 (Baughn: it is meant for rough terrain, not for tunnels); nose and tail reach half a block past it. The model is an OBJ
 like the machines' (`quadbike`, made and checked by `generateCadModels`; Baughn: "something that really deserves the top-tier
-billing"), about 15,600 triangles as drawn, with all modules. `QuadBikeRenderer` draws it part by part: a part belongs to one dye group,
+billing"), about 15,600 triangles as drawn, with all modules, and two thirds of that from 40 blocks on. `QuadBikeRenderer` draws it part by part: a part belongs to one dye group,
 or to none, or to a module (`QuadBikeShape.group`, `module`). `QuadBikeShapeTest` checks the wheels against the body, steered
 and straight, and the seats, grips and click boxes in `QuadBikeShape` against the model; with `-PcadPreviews=DIR` it draws it.
 Icons: `tools/quadbike/icon.py`. Riders sit in `RiderPose`'s QUAD pose. `QuadBikeHud` shows the

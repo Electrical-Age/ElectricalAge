@@ -9,7 +9,7 @@ import static mods.eln.cad.models.Mc.v;
 
 /**
  * Curved closed solids for bodywork (the quad bike's): a skin over a row of cross-sections (loft), a bent tube in one
- * piece (pipe), a turned ring (lathe), a coil spring. px, any origin; the winding follows from the volume.
+ * piece (pipe), a turned ring (lathe), a coil spring. px, any origin; the winding follows from the volume. Straight ones: Mc.prism, Column.rod.
  */
 public final class LoftKit {
     private LoftKit() {
@@ -81,7 +81,8 @@ public final class LoftKit {
         List<double[]> out = new ArrayList<>();
         int k = pts.length;
         for (int i = 0; i < k; i++) {
-            if (!round && (i == 0 || i == k - 1)) {
+            // (an end, or a point on a straight: nothing to round)
+            if (!round && (i == 0 || i == k - 1) || len(cross(unit(sub(pts[(i + k - 1) % k], pts[i])), unit(sub(pts[(i + 1) % k], pts[i])))) < 1e-6) {
                 out.add(pts[i]);
                 continue;
             }
@@ -97,7 +98,7 @@ public final class LoftKit {
         return out.toArray(new double[0][]);
     }
 
-    /** A ring turned about axis x through (cy, cz): its profile {x, r, x, r, ...} (closed, clear of the axis) round n steps. */
+    /** A ring turned about axis x through (cy, cz): its profile {x, r, x, r, ...} (closed, clear of the axis) round n steps. The checker takes it for a tube between its least and greatest radius. */
     public static Mesh lathe(String mat, double cy, double cz, int n, double... profile) {
         int k = profile.length / 2;
         double[][][] rings = new double[n][k][];
@@ -125,13 +126,6 @@ public final class LoftKit {
             pts[i] = add(add(add(a, sub(b, a), i / (double) k), s, r * Math.cos(ang)), u, r * Math.sin(ang));
         }
         return pipe(mat, wr, n, pts);
-    }
-
-    /** A straight rod from a to b. */
-    public static Mesh rod(String mat, double r, int n, double[] a, double[] b) {
-        Mesh m = pipe(mat, r, n, a, b);
-        m.convex = true;
-        return m;
     }
 
     static double[] sub(double[] a, double[] b) {

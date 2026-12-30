@@ -28,7 +28,7 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
     static final int[] DEFAULT_TINT = {0x3466BC, 0x54585E, 0x3A3430, 0x6C7680};
     private @Nullable Obj3D obj;
 
-    /** Draws another mod's module on the bike: in model space (px / 16, y down, the ground at 24 px, the front toward -z). */
+    /** Draws another mod's module on the bike: in model space (px / 16, y down, the ground at 24 px, the front toward -z, +x to the bike's left). */
     public interface ModuleRenderer {
         void submit(ItemStack module, QuadBikeRenderState bike, PoseStack pose, SubmitNodeCollector out);
     }
@@ -78,22 +78,25 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
     }
 
     /** The parts that turn, drawn on their own. */
-    private static final java.util.Set<String> TURNING = java.util.Set.of("wheel", "bars");
+    private static final java.util.Set<String> TURNING = java.util.Set.of("wheel", "tread", "bars");
+    /** From this far off (blocks) the fine parts (details, the tyres' tread: a third of its triangles) aren't drawn. */
+    static final double FINE = 40;
 
     private static void parts(Obj3D obj, QuadBikeRenderState s) {
         // (the model is centred on a block standing on the ground; x to the right, the front toward -z)
         GL11.glTranslated(0, 0.5, 0);
+        boolean fine = s.distanceToCameraSq < FINE * FINE;
         for (Obj3D.Obj3DPart p : obj.parts()) {
             String name = p.name();
             VehicleModule.Place place = QuadBikeShape.module(name);
-            if (TURNING.contains(name) || place != null && !s.shows(place)) continue;
+            if (TURNING.contains(name) || name.equals("details") && !fine || place != null && !s.shows(place)) continue;
             int group = QuadBikeShape.group(name);
             if (group >= 0) color(tint(group, s.colors));
             if ((name.equals("lamps") || name.equals("taillights")) && s.lamp || name.equals("light_glass") && s.flood) UtilsClient.drawLight(p);
             else p.draw();
             if (group >= 0) UtilsClient.glDefaultColor();
         }
-        Obj3D.Obj3DPart bars = obj.getPart("bars"), wheel = obj.getPart("wheel");
+        Obj3D.Obj3DPart bars = obj.getPart("bars"), wheel = obj.getPart("wheel"), tread = obj.getPart("tread");
         bars.draw(-s.steer, 0, 1, 0);
         float[] hub = wheel.origin();
         for (int end = -1; end <= 1; end += 2)
@@ -105,6 +108,7 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
                 if (side < 0) GL11.glRotatef(180, 0, 1, 0);   // (it is the right one, its hub cap outward)
                 GL11.glTranslatef(-hub[0], -hub[1], -hub[2]);
                 wheel.draw();
+                if (fine) tread.draw();
                 GL11.glPopMatrix();
             }
     }

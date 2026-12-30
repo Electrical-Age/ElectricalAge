@@ -57,15 +57,23 @@ class QuadBikeShapeTest {
         double[] hub = MODEL.origins.get("wheel"), bars = MODEL.origins.get("bars");
         org.junit.jupiter.api.Assertions.assertArrayEquals(new double[]{QuadBikeShape.WHEEL_X + 8, QuadBikeShape.R, 8 - QuadBikeShape.AXLE_Z}, hub, 1e-5, "the wheel's hub");
         org.junit.jupiter.api.Assertions.assertArrayEquals(new double[]{8, QuadBikeShape.BARS_Y, 8 + QuadBikeShape.BARS_Z}, bars, 1e-5, "the handlebars' pivot");
-        double grip = 0;
+        double[] lo = {99, 99, 99}, hi = {-99, -99, -99};
         for (Solid s : MODEL.parts.get("bars").solids)
-            if ("rubber".equals(s.material)) for (Face f : s.faces()) for (int i = 0; i < f.n; i++) if (Math.abs(at(f, i)[0] - QuadBikeShape.GRIP_X) < 1.8) grip++;
-        assertTrue(grip > 0, "a grip where the hand goes");
+            if ("rubber".equals(s.material))
+                for (Face f : s.faces())
+                    for (int i = 0; i < f.n; i++)
+                        for (int k = 0; k < 3; k++)
+                            if (at(f, i)[0] > 0) {
+                                lo[k] = Math.min(lo[k], at(f, i)[k]);
+                                hi[k] = Math.max(hi[k], at(f, i)[k]);
+                            }
+        double[] hand = {QuadBikeShape.GRIP_X, QuadBikeShape.BARS_Y, QuadBikeShape.BARS_Z};
+        for (int k = 0; k < 3; k++) assertEquals(hand[k], (lo[k] + hi[k]) / 2, 0.15, "the right grip's middle is where the hand goes, " + "xyz".charAt(k));
         assertEquals(QuadBikeShape.SADDLE_TOP, top("saddle", -QuadBike.SEAT_Z * 16), 0.15, "the saddle's top is where the driver sits");
         assertEquals(QuadBikeShape.REAR_SEAT_TOP, top("rear_seat", -QuadBike.REAR_SEAT_Z * 16), 0.15);
         assertTrue(QuadBike.REAR_SEAT_Y - QuadBike.SEAT_Y > 0.3, "the passenger's eyes are over the driver's head (its top is 0.26 over their eyes)");
         double lowest = 9, widest = 0;
-        for (Solid s : MODEL.parts.get("wheel").solids)
+        for (Solid s : MODEL.parts.get("tread").solids)
             for (Face f : s.faces())
                 for (int i = 0; i < f.n; i++) {
                     lowest = Math.min(lowest, at(f, i)[1]);
@@ -90,7 +98,7 @@ class QuadBikeShapeTest {
         List<double[]> points = new ArrayList<>();
         List<Solid> of = new ArrayList<>();
         for (var e : MODEL.parts.entrySet()) {
-            if (e.getKey().equals("wheel") || e.getKey().equals("bars")) continue;
+            if (TURNS.contains(e.getKey())) continue;
             for (Solid s : e.getValue().solids)
                 for (Face f : s.faces())
                     for (int k = 1; k + 1 < f.n; k++)
@@ -110,6 +118,43 @@ class QuadBikeShapeTest {
                         + p[0] + ", " + p[1] + ", " + p[2]);
                 }
             }
+    }
+
+    /** The handlebars turn with the wheels and meet nothing on the way but the stem they sit on. */
+    @Test
+    void theHandlebarsTurnClear() {
+        List<double[]> bars = new ArrayList<>();
+        for (Solid s : MODEL.parts.get("bars").solids)
+            for (Face f : s.faces())
+                for (int k = 1; k + 1 < f.n; k++) bars.addAll(samples(at(f, 0), at(f, k), at(f, k + 1), 0.5));
+        List<Solid> fixed = new ArrayList<>();
+        for (var e : MODEL.parts.entrySet()) if (!TURNS.contains(e.getKey())) fixed.addAll(e.getValue().solids);
+        for (double deg = -QuadBikeShape.STEER; deg <= QuadBikeShape.STEER; deg += 5) {
+            double cs = Math.cos(Math.toRadians(deg)), sn = Math.sin(Math.toRadians(deg));
+            for (double[] p : bars) {
+                double dz = p[2] - QuadBikeShape.BARS_Z, x = p[0] * cs + dz * sn, z = QuadBikeShape.BARS_Z - p[0] * sn + dz * cs;
+                if (Math.hypot(x, z - QuadBikeShape.BARS_Z) < 2.6) continue;
+                for (Solid s : fixed) assertTrue(!inBounds(s, x, p[1], z), s + " is in the handlebars' way at " + deg + " degrees: " + x + ", " + p[1] + ", " + z);
+            }
+        }
+    }
+
+    static final java.util.Set<String> TURNS = java.util.Set.of("wheel", "tread", "bars");
+    private static final Map<Solid, double[]> BOUNDS = new IdentityHashMap<>();
+
+    /** Is the point in the solid's box (which is no smaller than the solid)? */
+    static boolean inBounds(Solid s, double x, double y, double z) {
+        double[] b = BOUNDS.computeIfAbsent(s, k -> {
+            double[] r = {99, 99, 99, -99, -99, -99};
+            for (Face f : k.faces())
+                for (int i = 0; i < f.n; i++)
+                    for (int c = 0; c < 3; c++) {
+                        r[c] = Math.min(r[c], at(f, i)[c]);
+                        r[c + 3] = Math.max(r[c + 3], at(f, i)[c]);
+                    }
+            return r;
+        });
+        return x > b[0] && y > b[1] && z > b[2] && x < b[3] && y < b[4] && z < b[5];
     }
 
     @Test
@@ -167,7 +212,7 @@ class QuadBikeShapeTest {
             for (Face f : generated) {
                 String part = String.valueOf(f.solid.material).split("/")[0];
                 if (!modules && QuadBikeShape.module(part) != null) continue;
-                for (int w = 0; w < (part.equals("wheel") ? 4 : 1); w++) {
+                for (int w = 0; w < (part.equals("wheel") || part.equals("tread") ? 4 : 1); w++) {
                     double[] xyz = f.xyz.clone();
                     for (int i = 0; i < f.n && w > 0; i++) {   // (the other wheels: turned about, and on the rear axle)
                         if ((w & 1) != 0) {
