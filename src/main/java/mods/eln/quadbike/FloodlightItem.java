@@ -66,6 +66,7 @@ public class FloodlightItem extends ModuleItem {
     public Component status(QuadBike bike, ItemStack self, CompoundTag data) {
         Component stopped = bike.cantRun();
         if (stopped != null && lit(bike)) return stopped;
-        return Component.translatable(!bike.switchedOn(Place.LIGHT) ? "gui.eln.quad_bike.off" : !bike.parked() ? "gui.eln.quad_bike.light.moving" : "gui.eln.quad_bike.on");
+        return Component.translatable(!bike.switchedOn(Place.LIGHT) ? "gui.eln.quad_bike.off" : !bike.parked() ? "gui.eln.quad_bike.light.moving"
+            : bike.working(Place.LIGHT) ? "gui.eln.quad_bike.on" : "gui.eln.quad_bike.off");
     }
 }

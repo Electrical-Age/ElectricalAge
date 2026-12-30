@@ -8,7 +8,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
-/** A slack rubber lead between two points: a square section swept along a parabola. */
+/** A slack rubber lead between two points: a square section swept along a parabola. (GridRender's catenary is a display list made once
+ *  for two fixed ends; vanilla's leash is a flat brown ribbon.) */
 final class LeadGeometry {
     private static final Identifier RUBBER = Identifier.withDefaultNamespace("textures/block/black_concrete.png");
     static final int PIECES = 14;

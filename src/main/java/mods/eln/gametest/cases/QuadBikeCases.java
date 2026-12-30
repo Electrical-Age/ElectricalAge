@@ -584,7 +584,7 @@ public final class QuadBikeCases {
         }
 
         public int ticks() {
-            return 345;
+            return 375;
         }
 
         void run(TestContext ctx, Player p) {
@@ -616,7 +616,7 @@ public final class QuadBikeCases {
                 load.setR(48 * 48 / 2000.0);
             });
             ctx.after(150, () -> {
-                ctx.check("overloaded it gives its 8.3 A, and the voltage sags", post.machine.amps() < 1.02 * mods.eln.quadbike.PowerPostDescriptor.RATED_WATTS / 48, post.machine.volts() + " V, " + post.machine.amps() + " A");
+                ctx.check("overloaded it gives its 8.3 A, and the voltage sags", post.machine.amps() > 8 && post.machine.amps() < 1.02 * mods.eln.quadbike.PowerPostDescriptor.RATED_WATTS / 48, post.machine.volts() + " V, " + post.machine.amps() + " A");
                 mods.eln.Eln.simulator.removeElectricalComponent(load);
                 load.breakConnection();   // (or its pin keeps it in the circuit)
                 other = spawn(ctx, ctx.at(7, 1, 7));
@@ -631,9 +631,13 @@ public final class QuadBikeCases {
                 ctx.check("a second bike finds it taken", q.pluggedInto().isPresent() && other.pluggedInto().isEmpty(), "");
             });
             ctx.after(285, () -> ctx.check("a leak doesn't start it", !q.engineRunning(), ""));
-            ctx.after(290, () -> q.setPos(q.getX() + 12, q.getY(), q.getZ()));
+            ctx.after(290, () -> q.drain(1e6));
             ctx.after(340, () -> {
-                ctx.check("driven off: unplugged, and the other bike plugs in", q.pluggedInto().isEmpty() && other.pluggedInto().isPresent(), "");
+                ctx.check("out of fuel, it gives way to the other bike", q.pluggedInto().isEmpty() && other.pluggedInto().isPresent(), "");
+                other.setPos(other.getX() + 12, other.getY(), other.getZ());
+            });
+            ctx.after(370, () -> {
+                ctx.check("driven off: unplugged, and the first one is back, empty", other.pluggedInto().isEmpty() && q.pluggedInto().isPresent() && !q.engineRunning(), "");
                 mods.eln.Eln.simulator.removeElectricalComponent(load);
                 load.breakConnection();
                 ctx.check("it stands at its open voltage", Math.abs(post.machine.volts() - 50.4) < 0.1, post.machine.volts() + " V");

@@ -57,10 +57,10 @@ Another mod's module:
 
 A 48 V producer of 400 W (`PowerPostDescriptor`, `PowerPostElement`; Baughn picked it from the options: "park by a small post and it
 powers a lamp, pump or starter rig"). A parked quad bike plugs into the nearest one within 4 blocks that no other vehicle is at
-(`QuadBike.feedPost`), and unplugs when it moves. The bike gives and the post takes, so nothing has to notice an unloaded or stopped
+(one that has run dry gives way; `QuadBike.feedPost`), and unplugs when it moves. The bike gives and the post takes, so nothing has to notice an unloaded or stopped
 bike: the post is free again after half a second without a word. Neither side saves the connection. The post takes energy until its
-buffer (40 J) is full, and then not before it is half empty, or a leak would keep the engine running. Overloaded, it holds 8.3 A and the
-voltage sags. The lead is drawn by the bike's renderer (`LeadGeometry`), from the cargo box's nearer side to the gland on the post.
+buffer (40 J) is full, and then not before it is half empty, or a leak would keep the engine running. (Under 4 W the engine starts now and then; from there on it runs throughout.) Overloaded, it holds 8.3 A and the
+voltage sags. The lead is drawn by the bike's renderer (`LeadGeometry`), from the cargo box or a front fender, whichever is nearer, to the gland on the post.
 
 ## Saved keys
 

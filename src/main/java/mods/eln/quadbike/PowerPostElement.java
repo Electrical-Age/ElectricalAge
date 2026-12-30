@@ -3,11 +3,13 @@ package mods.eln.quadbike;
 import mods.eln.api.element.ElementMachine;
 import mods.eln.api.element.Machines;
 import mods.eln.compat.jade.ProbeLines;
+import mods.eln.fluid.FluidPlacement;
 import mods.eln.i18n.I18N;
 import mods.eln.misc.Coordonate;
 import mods.eln.misc.Direction;
 import mods.eln.misc.LRDU;
 import mods.eln.misc.Utils;
+import mods.eln.node.MachinePowered;
 import mods.eln.node.NodeManager;
 import mods.eln.node.transparent.TransparentNode;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
@@ -26,7 +28,7 @@ import java.util.Map;
  * post (near) and gives to it each tick (give), so when it drives off, is unloaded or its time is stopped, the power ends by
  * itself; the post keeps only who gave last, and nothing of it is saved. One vehicle at a time.
  */
-public class PowerPostElement extends TransparentNodeElement {
+public class PowerPostElement extends TransparentNodeElement implements MachinePowered, FluidPlacement.Turnable {
     /** How far a vehicle's middle may be from the post's (blocks). */
     public static final double REACH = 4;
     /** Ticks without a word from its vehicle after which it is free. */
@@ -67,12 +69,17 @@ public class PowerPostElement extends TransparentNodeElement {
     }
 
     private @Nullable Entity vehicle() {
-        return vehicle != null && !vehicle.isRemoved() && Math.abs(vehicle.level().getGameTime() - heard) <= GONE_AFTER ? vehicle : null;
+        if (vehicle != null && (vehicle.isRemoved() || Math.abs(vehicle.level().getGameTime() - heard) > GONE_AFTER)) vehicle = null;
+        return vehicle;
+    }
+
+    private static boolean canGive(Entity v) {
+        return !(v instanceof QuadBike q) || q.hasUsableFuel();
     }
 
     private boolean freeFor(Entity v) {
         Entity has = vehicle();
-        return has == null || has == v;
+        return has == null || has == v || !canGive(has) && canGive(v);   // (one that ran dry gives way)
     }
 
     /** Can the vehicle go on giving to it: still standing, in reach and not taken? */
@@ -97,6 +104,11 @@ public class PowerPostElement extends TransparentNodeElement {
     }
 
     // ---- the device's
+
+    @Override
+    public ElementMachine elementMachine() {
+        return machine;
+    }
 
     @Override
     public void initialize() {
@@ -138,7 +150,7 @@ public class PowerPostElement extends TransparentNodeElement {
         var info = ProbeLines.of();
         Entity v = vehicle();
         info.headline(I18N.tr("Vehicle"), v == null ? I18N.tr("None parked in reach")
-            : v instanceof QuadBike q && !q.hasUsableFuel() ? I18N.tr("Engine can't run") : v.getName().getString());
+            : v instanceof QuadBike q && q.cantRun() != null ? q.cantRun().getString() : v.getName().getString());
         machine.wailaLines().forEach(info::headline);
         return info;
     }

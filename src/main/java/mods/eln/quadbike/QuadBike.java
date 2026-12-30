@@ -308,6 +308,7 @@ public class QuadBike extends RiddenVehicle {
         running = 0;
         entityData.set(DATA_ENGINE, false);
         entityData.set(DATA_WORKING, (byte) 0);
+        entityData.set(DATA_LAMP, false);
         if (post != null) plug(null);
         if (!ran && (level().getGameTime() + getId()) % 20 != 0) return;
         syncFuel();
