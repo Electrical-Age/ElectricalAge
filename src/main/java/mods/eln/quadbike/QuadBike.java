@@ -283,6 +283,29 @@ public class QuadBike extends RiddenVehicle {
 
     public void setSwitch(VehicleModule.Place place, boolean on) {
         setBit(DATA_OFF, place, !on);
+        sendStatus(place);   // (at once: it may be what stops the bike, with its ticks)
+    }
+
+    /** Server: tell clients what the module at this place says it is doing. */
+    private void sendStatus(VehicleModule.Place place) {
+        if (level().isClientSide()) return;
+        int i = place.ordinal();
+        ItemStack s = trunk.getItem(MODULES + i);
+        entityData.set(DATA_STATUS.get(i), Optional.ofNullable(VehicleModule.of(s) instanceof VehicleModule m ? m.status(this, s, moduleData[i]) : null));
+    }
+
+    /**
+     * Another mod has stopped time for the bike and cancels its ticks (Stasis Delvers): to be called each tick instead
+     * (server). The engine and the modules are off, and once a second clients hear why it won't run and what the modules say.
+     */
+    public void standStill() {
+        boolean ran = running > 0 || engineRunning() || entityData.get(DATA_WORKING) != 0;
+        running = 0;
+        entityData.set(DATA_ENGINE, false);
+        entityData.set(DATA_WORKING, (byte) 0);
+        if (!ran && (level().getGameTime() + getId()) % 20 != 0) return;
+        syncFuel();
+        for (var place : VehicleModule.Place.values()) sendStatus(place);
     }
 
     /** Was the module at this place working in the last tick (either side; its renderer asks)? */
@@ -469,7 +492,7 @@ public class QuadBike extends RiddenVehicle {
             boolean powered = j <= 0 || drawn + j <= left;
             if (powered) drawn += j;
             setWorking(place, m.tick(this, s, moduleData[i], powered));
-            if (tickCount % 20 == 0) entityData.set(DATA_STATUS.get(i), Optional.ofNullable(m.status(this, s, moduleData[i])));
+            if (tickCount % 20 == 0) sendStatus(place);
         }
         return drawn;
     }

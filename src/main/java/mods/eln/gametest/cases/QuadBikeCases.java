@@ -438,6 +438,10 @@ public final class QuadBikeCases {
             ctx.check("moving, it is off", !q.working(Place.LIGHT), "");
             pass(q, 12);
             ctx.check("half a second after it stops, it is on again", q.working(Place.LIGHT), "");
+            q.standStill();
+            ctx.check("another mod stops its time: the engine and the light are off", !q.working(Place.LIGHT) && !q.engineRunning(), "");
+            pass(q, 1);
+            ctx.check("time runs again: both are on", q.working(Place.LIGHT) && q.engineRunning(), "");
             q.setSwitch(Place.LIGHT, false);
             pass(q, 200);
             ctx.check("switched off, the engine stops", !q.engineRunning() && !q.working(Place.LIGHT), "");

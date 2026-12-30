@@ -43,6 +43,8 @@ slot, so modules never compete.
 | Second Seat (SEAT) | A passenger, who looks over the driver's head, and ducks under a ceiling two blocks up. Taken off, the passenger gets off. |
 | FRAME | None in EA. It is there for another mod's module. |
 
+A mod that stops time for the bike, and so its ticks, calls `QuadBike.standStill` each tick instead (Stasis Delvers).
+
 Another mod's module:
 - says each tick what it wants in `watts()`; `tick()` tells it whether it got that, and returns whether it is working,
   which clients see (`QuadBike.working`, `QuadBikeRenderState.working`);
