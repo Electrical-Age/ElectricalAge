@@ -98,7 +98,7 @@ class QuadBikeShapeTest {
         List<double[]> points = new ArrayList<>();
         List<Solid> of = new ArrayList<>();
         for (var e : MODEL.parts.entrySet()) {
-            if (TURNS.contains(e.getKey())) continue;
+            if (QuadBikeShape.TURNING.contains(e.getKey())) continue;
             for (Solid s : e.getValue().solids)
                 for (Face f : s.faces())
                     for (int k = 1; k + 1 < f.n; k++)
@@ -128,7 +128,7 @@ class QuadBikeShapeTest {
             for (Face f : s.faces())
                 for (int k = 1; k + 1 < f.n; k++) bars.addAll(samples(at(f, 0), at(f, k), at(f, k + 1), 0.5));
         List<Solid> fixed = new ArrayList<>();
-        for (var e : MODEL.parts.entrySet()) if (!TURNS.contains(e.getKey())) fixed.addAll(e.getValue().solids);
+        for (var e : MODEL.parts.entrySet()) if (!QuadBikeShape.TURNING.contains(e.getKey())) fixed.addAll(e.getValue().solids);
         for (double deg = -QuadBikeShape.STEER; deg <= QuadBikeShape.STEER; deg += 5) {
             double cs = Math.cos(Math.toRadians(deg)), sn = Math.sin(Math.toRadians(deg));
             for (double[] p : bars) {
@@ -139,7 +139,6 @@ class QuadBikeShapeTest {
         }
     }
 
-    static final java.util.Set<String> TURNS = java.util.Set.of("wheel", "tread", "bars");
     private static final Map<Solid, double[]> BOUNDS = new IdentityHashMap<>();
 
     /** Is the point in the solid's box (which is no smaller than the solid)? */
@@ -168,6 +167,11 @@ class QuadBikeShapeTest {
         double[] tail = {0, 2, 9 / 16.0}, down = {0, -1, 0};
         assertEquals(2, QuadBikeShape.pick(tail, down, p -> true), "the second seat");
         assertEquals(0, QuadBikeShape.pick(tail, down, p -> false), "the tail under it, without that module");
+        // the same in the world: a bike facing east (yaw -90), its nose there and its tail to the west
+        var fall = new net.minecraft.world.phys.Vec3(0, -1, 0);
+        assertEquals(0, QuadBikeShape.pick(new net.minecraft.world.phys.Vec3(11.0 / 16, 2, 0), fall, -90, p -> true), "the nose, east");
+        assertEquals(2, QuadBikeShape.pick(new net.minecraft.world.phys.Vec3(-9.0 / 16, 2, 0), fall, -90, p -> true), "the second seat, west");
+        assertEquals(3, QuadBikeShape.pick(new net.minecraft.world.phys.Vec3(-3, 23 / 16.0, 0), new net.minecraft.world.phys.Vec3(1, 0, 0), -90, p -> true), "the cargo box, from the west");
     }
 
     /** The boxes a click is tested against follow the dyed parts: each part inside its group's, no box where there is none of it. */
@@ -212,7 +216,7 @@ class QuadBikeShapeTest {
             for (Face f : generated) {
                 String part = String.valueOf(f.solid.material).split("/")[0];
                 if (!modules && QuadBikeShape.module(part) != null) continue;
-                for (int w = 0; w < (part.equals("wheel") || part.equals("tread") ? 4 : 1); w++) {
+                for (int w = 0; w < (QuadBikeShape.TURNING.contains(part) && !part.equals("bars") ? 4 : 1); w++) {
                     double[] xyz = f.xyz.clone();
                     for (int i = 0; i < f.n && w > 0; i++) {   // (the other wheels: turned about, and on the rear axle)
                         if ((w & 1) != 0) {

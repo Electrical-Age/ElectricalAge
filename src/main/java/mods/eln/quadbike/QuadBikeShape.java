@@ -18,6 +18,9 @@ public final class QuadBikeShape {
     /** The handlebars' pivot, and a grip's middle to the side of it. */
     public static final float BARS_Y = 20.8f, BARS_Z = -4.2f, GRIP_X = 7;
 
+    /** The parts that turn, drawn on their own. */
+    public static final java.util.Set<String> TURNING = java.util.Set.of("wheel", "tread", "bars");
+
     /** The module place whose installed module a part belongs to, or null: drawn always. */
     public static VehicleModule.Place module(String part) {
         if (part.startsWith("light_")) return VehicleModule.Place.LIGHT;
@@ -65,6 +68,16 @@ public final class QuadBikeShape {
         out.put(null, bike);
         out.put(VehicleModule.Place.SEAT, java.util.List.of(new double[]{2, -4.4, 19.2, 6.1, 4.4, 21.6, 12.7}, new double[]{2, -3.8, 22, 12.2, 3.8, 26.8, 13.5}));
         return out;
+    }
+
+    /** The dye group a look ray meets first: from eye (off the bike's own place) along the unit vector look, both in the world, the bike facing yaw. */
+    public static int pick(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 look, float yaw, java.util.function.Predicate<VehicleModule.Place> installed) {
+        double[] o = mods.eln.vehicle.PaintPick.inFrame(eye, yaw), r = mods.eln.vehicle.PaintPick.inFrame(look, yaw);
+        for (int i = 0; i < 3; i += 2) {   // (from left and forward to right and back)
+            o[i] = -o[i];
+            r[i] = -r[i];
+        }
+        return pick(o, r, installed);
     }
 
     /** The dye group a look ray meets first (o, r: in the bike's frame, blocks, x, y, z as here; r a unit vector), or -1; installed: which modules are on it. */

@@ -77,8 +77,6 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
         GL11.glColor3f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
     }
 
-    /** The parts that turn, drawn on their own. */
-    private static final java.util.Set<String> TURNING = java.util.Set.of("wheel", "tread", "bars");
     /** From this far off (blocks) the fine parts (details, the tyres' tread) aren't drawn. */
     static final double FINE = 32;
 
@@ -89,7 +87,7 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
         for (Obj3D.Obj3DPart p : obj.parts()) {
             String name = p.name();
             VehicleModule.Place place = QuadBikeShape.module(name);
-            if (TURNING.contains(name) || name.equals("details") && !fine || place != null && !s.shows(place)) continue;
+            if (QuadBikeShape.TURNING.contains(name) || name.equals("details") && !fine || place != null && !s.shows(place)) continue;
             int group = QuadBikeShape.group(name);
             if (group >= 0) color(tint(group, s.colors));
             if ((name.equals("lamps") || name.equals("taillights")) && s.lamp || name.equals("light_glass") && s.flood) UtilsClient.drawLight(p);

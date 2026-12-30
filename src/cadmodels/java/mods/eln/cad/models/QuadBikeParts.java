@@ -129,6 +129,8 @@ public final class QuadBikeParts {
         pair(m, loft("plastic", deck(7.1, 9, 0, 4.9, 4.3, 0.6), deck(7.85, 9, 0, 5.0, 4.4, 0.6)));
         for (int i = -2; i <= 2; i++) pair(fine, box(5.4, 7.8, i * 1.4 - 0.22, 12.8, 8.2, i * 1.4 + 0.22, "alloy"));
         pair(m, pipe("frame", 0.55, 6, bent(1.2, 2, false, v(3.5, 6.6, -3.4), v(14.1, 7.2, -3.4), v(14.1, 7.2, 3.4), v(3.5, 6.6, 3.4))));
+        for (int s = -1; s <= 1; s += 2) suspension(m, fine, s * AXLE_Z);
+        engine(m, fine);
         nose(m, fine);
         racks(m, fine);
         // the tail: lamp housings, a bumper, a tow ball
@@ -146,20 +148,18 @@ public final class QuadBikeParts {
         return m;
     }
 
-    /** What is too small or too hidden to miss from afar: the suspension, the engine, the winch, the racks' slats, the cargo box's ironwork. */
+    /** What is too small or too hidden to miss from afar: the suspension's arms and springs, the engine's fins and pipes, the winch, the racks' slats, the cargo box's ironwork. */
     static List<Mesh> details(List<Mesh> fine) {
         List<Mesh> m = new ArrayList<>(fine);
-        for (int s = -1; s <= 1; s += 2) suspension(m, s * AXLE_Z);
-        engine(m);
         fittings(m);
         return m;
     }
 
     /** One axle: its gear case, half shafts with rubber boots, two arms a side, the hub carrier, a shock absorber in its spring. */
-    static void suspension(List<Mesh> m, double z) {
+    static void suspension(List<Mesh> far, List<Mesh> m, double z) {
         int f = z < 0 ? -1 : 1;
-        m.add(prism('z', 0, 8, 2.9, z - 2.1, z + 2.1, "castiron", 10));
-        pair(m, prism('x', 8, z, 0.5, 2, 10.2, "steel", 8));
+        far.add(prism('z', 0, 8, 2.9, z - 2.1, z + 2.1, "castiron", 10));
+        pair(far, prism('x', 8, z, 0.5, 2, 10.2, "steel", 8));
         pair(m, prism('x', 8, z, 1.25, 2.6, 4.6, "rubber", 8, 0.7, Double.NaN));
         for (double y : new double[]{6.6, 9.5}) {
             pair(m, rod(v(3.2, y, z - 2.5), v(9.6, y - 0.1, z - 0.3), 0.42, "frame", 6));
@@ -176,10 +176,10 @@ public final class QuadBikeParts {
     }
 
     /** The V-twin under the saddle, its crank across the bike: finned cylinders fore and aft, the alternator on the left, the exhaust on the right. */
-    static void engine(List<Mesh> m) {
+    static void engine(List<Mesh> far, List<Mesh> m) {
         double cy = 8.9, cz = 0.9;
-        m.add(prism('x', cy, cz, 2.6, -3.9, 3.9, "castiron", 14));
-        m.add(box(-3.2, 6.1, -2.4, 3.2, 8.6, 5.7, "castiron"));
+        far.add(prism('x', cy, cz, 2.6, -3.9, 3.9, "castiron", 14));
+        far.add(box(-3.2, 6.1, -2.4, 3.2, 8.6, 5.7, "castiron"));
         m.add(prism('x', cy, cz, 1.9, 3.8, 4.5, "alloy", 14));
         m.add(prism('x', cy, cz, 0.8, 4.4, 4.8, "darksteel", 8));
         for (int i = 0; i < 6; i++) m.add(prism('x', cy + 1.5 * Math.cos(i * Math.PI / 3), cz + 1.5 * Math.sin(i * Math.PI / 3), 0.22, 4.4, 4.65, "darksteel", 5));
@@ -190,14 +190,14 @@ public final class QuadBikeParts {
         for (int s = -1; s <= 1; s += 2) {
             double a = s * 0.46;
             double[] up = v(0, Math.cos(a), Math.sin(a));
-            m.add(tilted(LoftKit.add(v(0, cy, cz), up, 2.9), a, 2.4, 1.5, 1.25, "castiron"));
+            far.add(tilted(LoftKit.add(v(0, cy, cz), up, 2.9), a, 2.4, 1.5, 1.25, "castiron"));
             for (int i = 0; i < 4; i++) m.add(tilted(LoftKit.add(v(0, cy, cz), up, 2.35 + 0.55 * i), a, 3.4, 0.14, 1.65, "alloy"));
-            m.add(tilted(LoftKit.add(v(0, cy, cz), up, 4.55), a, 3.0, 0.4, 1.5, "alloy"));
+            far.add(tilted(LoftKit.add(v(0, cy, cz), up, 4.55), a, 3.0, 0.4, 1.5, "alloy"));
             m.add(pipe("exhaust", 0.55, 6, bent(1.1, 3, false, v(0.6, 12.8, cz + s * 1.9), v(4.7, 12.3, cz + s * 1.9), v(4.7, 9.6, 3.2 + s * 0.4), v(4.9, 11, 5.8), v(6, 14, 8.6))).free("a bent pipe: its ends are inside the cylinder head and the muffler"));
         }
-        m.add(prism('x', 12, cz, 1.05, -4.3, 4.3, "alloy", 12));   // (the air cleaner, between the cylinders)
+        far.add(prism('x', 12, cz, 1.05, -4.3, 4.3, "alloy", 12));   // (the air cleaner, between the cylinders)
         m.add(prism('x', 12, cz, 0.7, 4.2, 4.6, "darksteel", 10));
-        m.add(prism('z', 6.2, 14.1, 1.2, 8.2, 17.4, "exhaust", 12));
+        far.add(prism('z', 6.2, 14.1, 1.2, 8.2, 17.4, "exhaust", 12));
         for (double z : new double[]{8.0, 12.6, 16.6}) m.add(tube('z', 6.2, 14.1, 1.1, 1.35, z, z + 0.6, "darksteel", 12));
         m.add(pipe("darksteel", 0.5, 6, bent(1, 2, false, v(6.2, 14.1, 17), v(6.2, 14.1, 18.8), v(6.2, 13.4, 20))));
     }
@@ -245,7 +245,7 @@ public final class QuadBikeParts {
         pair(m, box(5.6, 25.3, 22.7, 6.4, 26.4, 23.1, "darksteel"));
         m.add(pipe("alloy", 0.3, 6, bent(0.7, 2, false, v(-1.8, 23.6, 21.6), v(-1.8, 23.6, 23), v(1.8, 23.6, 23), v(1.8, 23.6, 21.6))));
         pair(m, box(8, 20.6, 21.4, 9.6, 21.6, 22.1, "red"));
-        pair(m, box(14.5, 16.9, -14, 15.15, 17.45, -12.4, "lamp").free(ALONG));
+        pair(m, box(14.5, 16.9, -14, 15.15, 17.45, -12.4, "lamp").free("sunk into the fender's curved edge, which the straight joint test can't see"));
     }
 
     // ---- the dyed parts

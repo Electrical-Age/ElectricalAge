@@ -667,13 +667,7 @@ public class QuadBike extends RiddenVehicle {
 
     @Override
     protected int paintGroupAt(Player player) {
-        double[] o = mods.eln.vehicle.PaintPick.inFrame(player.getEyePosition().subtract(position()), getYRot()),
-            r = mods.eln.vehicle.PaintPick.inFrame(player.getViewVector(1), getYRot());
-        for (int i = 0; i < 3; i += 2) {   // (from left and forward to QuadBikeShape's right and back)
-            o[i] = -o[i];
-            r[i] = -r[i];
-        }
-        return QuadBikeShape.pick(o, r, this::has);
+        return QuadBikeShape.pick(player.getEyePosition().subtract(position()), player.getViewVector(1), getYRot(), this::has);
     }
 
     // ---------------------------------------------------------------- picking it up
