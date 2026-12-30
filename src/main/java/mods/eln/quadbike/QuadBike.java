@@ -415,7 +415,7 @@ public class QuadBike extends RiddenVehicle {
         lastX = getX();
         lastZ = getZ();
         boolean usable = canRun();
-        boolean moving = usable && serverSpeed > STOPPED && getControllingPassenger() != null;
+        boolean moving = usable && !parked() && getControllingPassenger() != null;   // (not by the averaged speed, which takes seconds to die away)
         // what the tank could give as electricity (J), less than a second's worth of driving set aside
         double left = usable ? Math.max(0, buckets() - QuadBikePhysics.bucketsPerSecond(serverSpeed)) * QuadBikePhysics.ELECTRIC_J_PER_BUCKET : 0;
         double joules = runModules(left);

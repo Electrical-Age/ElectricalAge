@@ -298,6 +298,11 @@ public final class QuadBikeCases {
             ctx.check("20 s flat out: a sixtieth of a bucket", Math.abs(burnt - want) < 0.03 * want, burnt + " mB, want " + want);
             ctx.check("the fuel left reads right", Math.abs(q.secondsLeft() - q.fuelMb() / 1000 * 1200) < 60, q.secondsLeft() + " s");
             q.setPos(x0, q.getY(), q.getZ());
+            pass(q, 1);
+            pass(q, QuadBike.KEEP_RUNNING - 5);
+            ctx.check("stopped, its rider still on it, the engine runs on", q.engineRunning(), "");
+            pass(q, 20);
+            ctx.check("for five seconds and a half", !q.engineRunning(), "");
             p.stopRiding();
             pass(q, 300);
             ctx.check("left alone, the engine stops", !q.engineRunning(), "");
