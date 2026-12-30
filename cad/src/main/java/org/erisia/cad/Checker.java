@@ -204,9 +204,12 @@ public final class Checker {
             int[] comp = new int[n];
             for (int i = 0; i < n; i++) comp[i] = i;
             double[][] share = new double[n][n];
+            double[][] box = new double[n][];
+            for (int i = 0; i < n; i++) box[i] = bounds(faces.computeIfAbsent(body.get(i), Solid::faces));
             for (int i = 0; i < n; i++)
                 for (int j = i + 1; j < n; j++) {
                     Solid a = body.get(i), b = body.get(j);
+                    if (apart(box[i], box[j])) continue;   // (no need for the hull test, which is slow on a coil or a bent tube)
                     double co = coaxJoint(a, b);   // (coaxial pieces the hull test can't see; else the hull test as ever)
                     if (co >= CONNECT_SHARE - 1e-9) {
                         share[i][j] = share[j][i] = co;
@@ -227,7 +230,7 @@ public final class Checker {
             Map<Integer, Double> bulk = new HashMap<>();
             double[] vol = new double[n];
             for (int i = 0; i < n; i++) {
-                double[] bb = bounds(faces.computeIfAbsent(body.get(i), Solid::faces));
+                double[] bb = box[i];
                 vol[i] = (bb[3] - bb[0] + 0.01) * (bb[4] - bb[1] + 0.01) * (bb[5] - bb[2] + 0.01);
                 bulk.merge(find(comp, i), vol[i], Double::sum);
             }
@@ -283,6 +286,12 @@ public final class Checker {
 
     static void union(int[] c, int i, int j) {
         c[find(c, i)] = find(c, j);
+    }
+
+    /** Are these bounds (lo x y z, hi x y z) more than COAX_TOL apart, so that nothing in them can meet? */
+    static boolean apart(double[] a, double[] b) {
+        for (int k = 0; k < 3; k++) if (a[k] - b[k + 3] > COAX_TOL || b[k] - a[k + 3] > COAX_TOL) return true;
+        return false;
     }
 
     static double[] bounds(List<Face> faces) {
