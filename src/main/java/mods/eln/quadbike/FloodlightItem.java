@@ -20,7 +20,7 @@ public class FloodlightItem extends ModuleItem {
     public static final int LIGHT = 15;
     static final double[] AT = {1, 5, 9};
     /** Where its head is on the bike (blocks forward and up). */
-    static final double FORWARD = 0.6, UP = 1.4;
+    static final double FORWARD = 0.6, UP = 1.2;
 
     public FloodlightItem(Item.Properties p) {
         super(p, Place.LIGHT);
@@ -28,6 +28,12 @@ public class FloodlightItem extends ModuleItem {
 
     static boolean lit(QuadBike bike) {
         return bike.switchedOn(Place.LIGHT) && bike.parked();
+    }
+
+    /** The engine runs for it, by day too: it waits for its switch. */
+    @Override
+    public boolean startsOn() {
+        return false;
     }
 
     @Override

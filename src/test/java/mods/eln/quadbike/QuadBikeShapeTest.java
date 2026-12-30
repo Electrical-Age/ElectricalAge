@@ -51,6 +51,7 @@ class QuadBikeShapeTest {
         EntityLayout.layout(m, QuadBikeShape.GROUND);   // (only unrotated boxes in their parts)
         assertEquals(QuadBikeShape.SADDLE_TOP, ((Box) m.solid("saddle")).hi[1], 1e-6, "the saddle's top is where the driver sits");
         assertEquals(QuadBikeShape.REAR_SEAT_TOP, ((Box) m.solid("rear_seat")).hi[1], 1e-6);
+        assertTrue(QuadBike.REAR_SEAT_Y - QuadBike.SEAT_Y > 0.3, "the passenger's eyes are over the driver's head (its top is 0.26 over their eyes)");
         int[][] tinted = {QuadBikeShape.PAINT, QuadBikeShape.FENDER, QuadBikeShape.SEAT, QuadBikeShape.TRUNK};
         for (Solid s : m.solids) {
             int g = QuadBikeShape.group(s.part.name);

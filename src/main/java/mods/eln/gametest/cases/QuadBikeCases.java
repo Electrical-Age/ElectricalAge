@@ -321,7 +321,8 @@ public final class QuadBikeCases {
             for (Place place : List.of(Place.LIGHT, Place.CRAFTING, Place.SEAT)) install(q, place);
             int[] paint = {0x112233, -1, 0x445566, -1};
             q.setColors(paint);
-            q.setSwitch(Place.LIGHT, false);
+            q.setSwitch(Place.LIGHT, true);
+            q.setSwitch(Place.SEAT, false);
             ItemStack picked = q.getPickResult();
             ctx.check("a middle-click copy leaves its modules on it", q.has(Place.SEAT) && picked.has(ElnRegistry.QUAD_BIKE_LOAD.get()), "");
             q.trunk.setItem(QuadBike.CARGO + 3, new ItemStack(Items.DIAMOND, 7));
@@ -347,7 +348,7 @@ public final class QuadBikeCases {
             ctx.check("placed, it has its fuel, fouling and paint again", Math.abs(r.fuelMb() - 3000) < 1e-6 && Math.abs(r.fouling() - 0.25) < 1e-6
                 && java.util.Arrays.equals(r.colors(), paint), r.fuelMb() + " " + r.fouling());
             ctx.check("and its modules", r.has(Place.LIGHT) && r.has(Place.CRAFTING) && r.has(Place.SEAT) && !r.has(Place.FRAME), "");
-            ctx.check("the one switched off still is", !r.switchedOn(Place.LIGHT) && r.switchedOn(Place.SEAT), "");
+            ctx.check("switched as they were", r.switchedOn(Place.LIGHT) && !r.switchedOn(Place.SEAT), "");
             q = r;
             ItemStack plain = spawnPlainItem(ctx);
             ctx.check("a fresh one's item is plain", !plain.has(ElnRegistry.QUAD_BIKE_LOAD.get()) && ItemStack.isSameItemSameComponents(plain, new ItemStack(ElnRegistry.QUAD_BIKE.get())), "");
@@ -404,6 +405,11 @@ public final class QuadBikeCases {
 
         void run(TestContext ctx, Player p) {
             install(q, Place.LIGHT);
+            gasoline(q, 1);
+            pass(q, 5);
+            ctx.check("a new one waits for its switch", lights(ctx, q) == 0 && !q.engineRunning(), "");
+            q.drain(q.fuelMb());
+            q.setSwitch(Place.LIGHT, true);
             pass(q, 5);
             ctx.check("no fuel: dark", lights(ctx, q) == 0, "");
             gasoline(q, 1);
@@ -412,12 +418,20 @@ public final class QuadBikeCases {
             pass(q, 5);
             ctx.check("lit up to the wall, the engine running", lights(ctx, q) == 2 && q.engineRunning() && q.working(Place.LIGHT), lights(ctx, q) + "");
             ctx.level().setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
+            double x = q.getX();
+            for (int t = 0; t < 40; t++) {   // (moves arriving two ticks' worth at a time)
+                if (t % 2 == 0) q.setPos(x + (t % 4 == 0 ? 0.8 : 0), q.getY(), q.getZ());
+                pass(q, 1);
+            }
+            ctx.check("moving, it is off", !q.working(Place.LIGHT), "");
+            pass(q, 12);
+            ctx.check("half a second after it stops, it is on again", q.working(Place.LIGHT), "");
             q.setSwitch(Place.LIGHT, false);
-            pass(q, QuadBike.KEEP_RUNNING + 5);
+            pass(q, 200);
             ctx.check("switched off, the engine stops", !q.engineRunning() && !q.working(Place.LIGHT), "");
             q.trunk.setItem(QuadBike.MODULES + Place.LIGHT.ordinal(), ItemStack.EMPTY);
             install(q, Place.LIGHT);
-            ctx.check("another module starts switched on", q.switchedOn(Place.LIGHT), "");
+            ctx.check("another one waits for its switch again", !q.switchedOn(Place.LIGHT), "");
         }
     }
 
@@ -524,16 +538,16 @@ public final class QuadBikeCases {
             q.setFoul(0.1);
             install(q, Place.LIGHT);
             install(q, Place.SEAT);
-            q.setSwitch(Place.LIGHT, false);
+            q.setSwitch(Place.SEAT, false);
             q.toggleLamp();
             q.trunk.setItem(QuadBike.CARGO + 26, new ItemStack(Items.APPLE, 9));
             QuadBike r = ElnRegistry.QUAD_BIKE_ENTITY.get().create(ctx.level(), EntitySpawnReason.LOAD);
             ctx.load(r, ctx.saved(q));
             ctx.check("fuel and fouling", Math.abs(r.fuelMb() - 3000) < 1e-6 && Math.abs(r.fouling() - 0.1) < 1e-6 && r.hasUsableFuel(), r.fuelMb() + " " + r.fouling());
             ctx.check("cargo", r.trunk.getItem(QuadBike.CARGO + 26).getCount() == 9, "");
-            ctx.check("modules, switches, lamp", r.has(Place.LIGHT) && r.has(Place.SEAT) && !r.switchedOn(Place.LIGHT) && r.switchedOn(Place.SEAT) && r.lampOn(), "");
+            ctx.check("modules, switches, lamp", r.has(Place.LIGHT) && r.has(Place.SEAT) && !r.switchedOn(Place.SEAT) && r.lampOn(), "");
             r.trunk.setItem(QuadBike.CARGO, new ItemStack(Items.DIRT));
-            ctx.check("a change in the cargo leaves the modules alone", !r.switchedOn(Place.LIGHT), "");
+            ctx.check("a change in the cargo leaves the modules alone", !r.switchedOn(Place.SEAT), "");
             r.discard();
         }
     }

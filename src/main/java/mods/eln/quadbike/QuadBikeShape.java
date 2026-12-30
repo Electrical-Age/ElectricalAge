@@ -33,7 +33,7 @@ public final class QuadBikeShape {
     /** The furthest the front wheels steer (degrees) before their tyres meet the body. */
     public static final float STEER = 25;
     /** The saddle's top, and the second seat's (px): where the riders sit. */
-    public static final float SADDLE_TOP = 14, REAR_SEAT_TOP = 14.9f;
+    public static final float SADDLE_TOP = 14, REAR_SEAT_TOP = 19;
     /** The handlebars' pivot, and a grip's middle to the side of it. */
     public static final float BARS_Y = 19, BARS_Z = -4.2f, GRIP_X = 6;
 
@@ -125,13 +125,14 @@ public final class QuadBikeShape {
 
         // EA's modules. The floodlight: a mast on the front rack, its head turned forward
         Part mast = b.part("light_mast");
-        b.box(mast, METAL, 4, 13.9f, -9.5f, 5, 22, -8.5f);
-        b.box(mast, BLACK, 2.4f, 21, -10, 6.6f, 24.2f, -8);
-        b.box(b.part("light_glass"), LAMP, 2.8f, 21.4f, -10.4f, 6.2f, 23.8f, -9.7f);
+        b.box(mast, METAL, 4, 13.9f, -9.5f, 5, 18.5f, -8.5f);
+        b.box(mast, BLACK, 2.4f, 17.5f, -10, 6.6f, 20.7f, -8);
+        b.box(b.part("light_glass"), LAMP, 2.8f, 17.9f, -10.4f, 6.2f, 20.3f, -9.7f);
         // the crafting table, folded against the cargo box's side
         b.box(b.part("table"), WOOD, 6.8f, 13.9f, 11.2f, 8, 19.6f, 15.8f);
-        // the second seat, on the tail in front of the cargo box
-        b.box(b.part("rear_seat"), SEAT, -2.7f, 12.9f, 5.6f, 2.7f, REAR_SEAT_TOP, 10.4f);
+        // the second seat, on a post on the tail in front of the cargo box: high enough to look over the driver
+        b.box(b.part("rear_seat"), SEAT, -2.7f, 17, 5.6f, 2.7f, REAR_SEAT_TOP, 10.4f);
+        b.box(b.part("rear_seat_post"), METAL, -1.8f, 12.9f, 6.6f, 1.8f, 17.3f, 9.4f);
         return b.m;
     }
 
@@ -139,7 +140,7 @@ public final class QuadBikeShape {
     public static VehicleModule.Place module(String part) {
         if (part.startsWith("light_")) return VehicleModule.Place.LIGHT;
         if (part.equals("table")) return VehicleModule.Place.CRAFTING;
-        if (part.equals("rear_seat")) return VehicleModule.Place.SEAT;
+        if (part.startsWith("rear_seat")) return VehicleModule.Place.SEAT;
         return null;
     }
 

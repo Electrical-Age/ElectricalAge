@@ -42,6 +42,11 @@ public interface VehicleModule {
         return false;
     }
 
+    /** Is it switched on when it is put in? */
+    default boolean startsOn() {
+        return true;
+    }
+
     /** What it is doing, for the bike's screen, or null. */
     default @Nullable Component status(QuadBike bike, ItemStack self, CompoundTag data) {
         return null;

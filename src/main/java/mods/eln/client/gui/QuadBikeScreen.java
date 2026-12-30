@@ -31,7 +31,7 @@ import java.util.function.Supplier;
 public class QuadBikeScreen extends AbstractContainerScreen<QuadBikeMenu> {
     static final int H = 167, RIGHT_W = 9 * 18 + 16, RIGHT_H = QuadBikeMenu.TAB_Y + 3 * 18 + 8, TAB = 18, TABS_X = QuadBikeMenu.RIGHT_X + 8, TABS_Y = 5;
     /** The fuel bar, right of the fuel slot. */
-    static final int BAR_X = QuadBikeMenu.FUEL_X + 21, BAR_W = 60;
+    static final int BAR_X = QuadBikeMenu.FUEL_X + 21, BAR_W = 72;
     static final int TEXT_X = QuadBikeMenu.LEFT_X + 8;
 
     private final GuiScaleFit scale = new GuiScaleFit();

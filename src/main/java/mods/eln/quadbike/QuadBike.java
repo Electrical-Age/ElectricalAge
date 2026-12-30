@@ -101,6 +101,9 @@ public class QuadBike extends RiddenVehicle {
     final BikePhysics physics = new BikePhysics();
     /** Server: each installed module's own state (VehicleModule). */
     final CompoundTag[] moduleData = new CompoundTag[MODULE_SLOTS];
+    /** Server: ticks since it last moved; a bike just placed or loaded is parked. */
+    static final int PARKED_AFTER = 10;
+    int still = PARKED_AFTER;
     /** Server: ticks the engine still runs. */
     int running;
     /** Server: the position last tick (NaN: none yet), and the speed it goes at, averaged (b/t). */
@@ -272,7 +275,7 @@ public class QuadBike extends RiddenVehicle {
         return !module(place).isEmpty();
     }
 
-    /** Is the module at this place switched on (every module is until its switch is used)? */
+    /** Is the module at this place switched on (a new one is as its VehicleModule.startsOn says)? */
     public boolean switchedOn(VehicleModule.Place place) {
         return (entityData.get(DATA_OFF) & 1 << place.ordinal()) == 0;
     }
@@ -318,7 +321,7 @@ public class QuadBike extends RiddenVehicle {
             if (ItemStack.isSameItemSameComponents(now, was)) continue;
             CompoundTag held = moduleData[i];
             moduleData[i] = new CompoundTag();
-            setSwitch(place, true);
+            setSwitch(place, !(VehicleModule.of(now) instanceof VehicleModule m) || m.startsOn());
             entityData.set(DATA_MODULE.get(i), now.copy());
             entityData.set(DATA_STATUS.get(i), Optional.empty());
             setWorking(place, false);
@@ -389,9 +392,12 @@ public class QuadBike extends RiddenVehicle {
         wheelO = wheel;
         steerO = steer;
         float yr = getYRot() * Mth.DEG_TO_RAD;
-        wheel += (float) ((-Mth.sin(yr) * (getX() - xo) + Mth.cos(yr) * (getZ() - zo)) / WHEEL_RADIUS);
-        // the handlebars and front wheels toward where the rider looks
-        float want = getControllingPassenger() instanceof Player p ? Mth.clamp(Mth.wrapDegrees(p.getYRot() - getYRot()), -QuadBikeShape.STEER, QuadBikeShape.STEER) : 0;
+        double rolled = -Mth.sin(yr) * (getX() - xo) + Mth.cos(yr) * (getZ() - zo);
+        wheel += (float) (rolled / WHEEL_RADIUS);
+        // the handlebars and front wheels as the turn it makes needs them; standing, toward where the rider looks
+        float want = Math.abs(rolled) > 0.01 ? QuadBikePhysics.steering(Mth.wrapDegrees(getYRot() - yRotO), rolled, QuadBikeShape.AXLE_Z / 8)
+            : getControllingPassenger() instanceof Player p ? Mth.wrapDegrees(p.getYRot() - getYRot()) : 0;
+        want = Mth.clamp(want, -QuadBikeShape.STEER, QuadBikeShape.STEER);
         steer += (want - steer) * 0.3f;
         clientSound.accept(this);
     }
@@ -405,6 +411,7 @@ public class QuadBike extends RiddenVehicle {
         // (each tick's move capped at a few ticks' worth, so bunched moves average out and a teleport burns nothing)
         double v = Math.min(3 * QuadBikePhysics.VMAX, Math.hypot(getX() - lastX, getZ() - lastZ));
         serverSpeed += SPEED_SMOOTH * (v - serverSpeed);
+        still = v > STOPPED ? 0 : Math.min(PARKED_AFTER, still + 1);
         lastX = getX();
         lastZ = getZ();
         boolean usable = canRun();
@@ -579,9 +586,9 @@ public class QuadBike extends RiddenVehicle {
         return InteractionResult.SUCCESS;
     }
 
-    /** Standing still (server). */
+    /** Standing still, for PARKED_AFTER ticks (server; the rider's moves arrive bunched, with still ticks between them). */
     public boolean parked() {
-        return serverSpeed < STOPPED;
+        return still >= PARKED_AFTER;
     }
 
     /** The driver's seat, and the second seat's if it's installed. */
@@ -601,7 +608,7 @@ public class QuadBike extends RiddenVehicle {
     }
 
     /** Where a rider is attached (blocks: up, forward), with the player's 0.6 vehicle attachment: hips just over the saddle, and the seat behind it (QuadBikeShape). */
-    public static final double SEAT_Y = 0.79, SEAT_Z = -0.15, REAR_SEAT_Y = 0.85, REAR_SEAT_Z = -0.5;
+    public static final double SEAT_Y = 0.79, SEAT_Z = -0.15, REAR_SEAT_Y = 1.11, REAR_SEAT_Z = -0.52;
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {

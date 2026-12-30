@@ -37,6 +37,14 @@ public final class QuadBikePhysics {
         return (IDLE_SHARE + (1 - IDLE_SHARE) * f * f) / (MINUTES_PER_BUCKET * 60);
     }
 
+    /**
+     * How far the front wheels are steered (degrees, right positive) in a tick that turned the bike by turn (degrees) and
+     * rolled it so far (blocks, backwards negative) on this wheelbase (blocks): twice the real angle, so it shows at speed.
+     */
+    public static float steering(double turn, double rolled, double wheelbase) {
+        return (float) (2 * Math.toDegrees(Math.atan(wheelbase * Math.toRadians(turn) / rolled)));
+    }
+
     /** The share of a bucket burnt for this much electricity (J). */
     public static double bucketsFor(double joules) {
         return joules / ELECTRIC_J_PER_BUCKET;
