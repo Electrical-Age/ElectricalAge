@@ -244,9 +244,7 @@ public class BatteryChargerElement extends SixNodeElement implements mods.eln.no
                     Object o = Utils.getItemObject(stack);
                     if (o instanceof IItemEnergyBattery) {
                         IItemEnergyBattery b = (IItemEnergyBattery) o;
-                        double e = Math.min(Math.min(energyCounter, b.getChargePower(stack) * time * boost), b.getEnergyMax(stack) - b.getEnergy(stack));
-                        b.setEnergy(stack, b.getEnergy(stack) + e);
-                        energyCounter -= e;
+                        energyCounter -= b.charge(stack, energyCounter, time, boost);
                     }
                 }
 

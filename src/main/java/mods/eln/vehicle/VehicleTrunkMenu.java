@@ -115,7 +115,7 @@ public class VehicleTrunkMenu extends AbstractContainerMenu {
      * the server, which does, decides).
      */
     static final java.util.List<java.util.function.Predicate<ItemStack>> POWER_ITEMS = java.util.List.of(mods.eln.bike.ElectricBike::acceptsBattery,
-        mods.eln.quad.Quadcopter::acceptsFuel);
+        FuelTank::accepts);
 
     /** Whether the power slot takes s: the vehicle's rule on the server, any vehicle's on the client. */
     boolean acceptsPower(ItemStack s) {

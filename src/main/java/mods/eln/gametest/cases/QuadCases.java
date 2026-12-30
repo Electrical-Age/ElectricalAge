@@ -144,7 +144,7 @@ public final class QuadCases {
                 ctx.check("heavy oil chokes it", !heavy.start(null) && heavy.rating().choked(mods.eln.sim.fluid.FuelQuality.PISTON_CHOKE), "" + heavy.rating());
                 roofed.pour(bucket("eln:gasoline"));
                 ctx.check("a block 2 up: no room for the swing", !roofed.start(null) && roofed.state() == State.OFF, "");
-                ctx.check("water isn't fuel", !Quadcopter.acceptsFuel(new ItemStack(Items.WATER_BUCKET)), "");
+                ctx.check("water isn't fuel", !mods.eln.vehicle.FuelTank.accepts(new ItemStack(Items.WATER_BUCKET)), "");
             } finally {
                 diesel.discard();
                 heavy.discard();

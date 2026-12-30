@@ -74,8 +74,13 @@ public final class BikePhysics {
 
     /** Speed for an input average a: forward a * vmax; held back past zero, it backs up slowly. */
     public static double speedFor(double a, float in, boolean powered) {
-        if (a > 0) return Math.min(1, a) * (powered ? VMAX_POWERED : VMAX_PEDALLING);
-        return in < 0 ? -REVERSE * Math.min(1, -a / 0.2) : 0;
+        return speedFor(a, in, powered ? VMAX_POWERED : VMAX_PEDALLING, REVERSE);
+    }
+
+    /** speedFor with a vehicle's own top speeds, ahead and backwards (b/t). */
+    public static double speedFor(double a, float in, double vmax, double reverse) {
+        if (a > 0) return Math.min(1, a) * vmax;
+        return in < 0 ? -reverse * Math.min(1, -a / 0.2) : 0;
     }
 
     /** Upward speed for a charged jump (scale 0..1 from the jump bar). */

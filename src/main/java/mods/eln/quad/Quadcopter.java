@@ -2,12 +2,10 @@ package mods.eln.quad;
 
 import mods.eln.misc.Utils;
 
-import mods.eln.fluid.FluidSpecies;
 import mods.eln.quad.QuadPhysics.Mode;
 import mods.eln.sim.fluid.FuelQuality;
-import mods.eln.sim.fluid.Species;
-import mods.eln.sim.fluid.SpeciesRegistry;
 import mods.eln.sound.ElnSounds;
+import mods.eln.vehicle.FuelTank;
 import mods.eln.vehicle.PaintPick;
 import mods.eln.vehicle.RiddenVehicle;
 import net.minecraft.network.chat.Component;
@@ -29,7 +27,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -78,8 +75,6 @@ public class Quadcopter extends RiddenVehicle {
     static final EntityDataAccessor<Float> DATA_FOUL = SynchedEntityData.defineId(Quadcopter.class, EntityDataSerializers.FLOAT);
     static final EntityDataAccessor<Float> DATA_POWER = SynchedEntityData.defineId(Quadcopter.class, EntityDataSerializers.FLOAT);
 
-    /** The species the hover draw is set by. */
-    static final String GASOLINE = "eln:gasoline";
     /** The tank, mB (Baughn: it holds 1.5 buckets). */
     public static final double TANK_MB = 1500;
     /** Minutes of Normal hover on a bucket of gasoline (Baughn: 45 is plenty); sets the hover draw. */
@@ -100,9 +95,8 @@ public class Quadcopter extends RiddenVehicle {
     /** Menu actions (VehicleTrunkMenu.FIRST_ACTION on): start, stop. */
     public static final int ACTION_START = 10, ACTION_STOP = 11;
 
-    /** The tank: mB by species key (a key, not an id: ids can move between data reloads). */
-    final java.util.LinkedHashMap<String, Double> tank = new java.util.LinkedHashMap<>();
-    double foul;
+    /** The tank, and the engine's fouling. */
+    final FuelTank tank = new FuelTank(() -> TANK_MB);
     final QuadPhysics physics = new QuadPhysics();
 
     /** Cruise's held velocity (forward, right, up; b/s): on the rider's client, which flies it. */
@@ -216,17 +210,9 @@ public class Quadcopter extends RiddenVehicle {
 
     // ---------------------------------------------------------------- fuel
 
-    /** Heat in one mB of species key's liquid (J; 0 if it isn't a fuel): from the species (LabAgent: no constant here). */
-    static double joulesPerMb(String key) {
-        int id = SpeciesRegistry.get().id(key);
-        if (id < 2) return 0;
-        Species sp = SpeciesRegistry.get().byId(id);
-        return sp.heatingValue > 0 ? FluidSpecies.kgPerMb(id, false) * sp.heatingValue : 0;
-    }
-
     /** The hover draw (W of fuel heat): a bucket of gasoline lasts MINUTES_PER_BUCKET hovering in Normal. */
     public static double hoverWatts() {
-        return 1000 * joulesPerMb(GASOLINE) / (MINUTES_PER_BUCKET * 60);
+        return FuelTank.BUCKET_MB * FuelTank.joulesPerMb(FuelTank.GASOLINE) / (MINUTES_PER_BUCKET * 60);
     }
 
     /** How long the fuel lasts in level flight at this ground speed (s; client or server): the synced hover endurance, scaled by the draw. */
@@ -242,101 +228,54 @@ public class Quadcopter extends RiddenVehicle {
 
     /** Set the fouling (GameTests). */
     public void setFoul(double f) {
-        foul = f;
+        tank.foul = f;
         syncFuel();
     }
 
     /** mB in the tank. */
     public double fuelMb() {
-        double mb = 0;
-        for (double v : tank.values()) mb += v;
-        return mb;
+        return tank.mb();
     }
 
     /** Heat left in the tank (J). */
     public double fuelJoules() {
-        double j = 0;
-        for (var e : tank.entrySet()) j += e.getValue() * joulesPerMb(e.getKey());
-        return j;
+        return tank.joules();
     }
 
-    /** The tank's mix by species id, for FuelQuality. */
-    double[] mix() {
-        double[] m = new double[SpeciesRegistry.get().size()];
-        for (var e : tank.entrySet()) {
-            int id = SpeciesRegistry.get().id(e.getKey());
-            if (id >= 2 && id < m.length) m[id] += e.getValue();
-        }
-        return m;
-    }
-
-    /** The fuel as the Fuel Generator's spark-ignition engine rates it (gasoline and naphtha; heavier derates or chokes). */
+    /** The fuel as its engine rates it (FuelTank.rating). */
     public FuelQuality.Rating rating() {
-        return FuelQuality.rate(mix(), FuelQuality.GENERATOR_LO, FuelQuality.GENERATOR_HI);
-    }
-
-    /** The species key a fluid pours into the tank as, or null if it isn't a liquid fuel. */
-    static String fuelKey(Fluid f) {
-        var ph = FluidSpecies.of(f);
-        if (ph == null || ph.vapour() || ph.id() < 2) return null;
-        String key = SpeciesRegistry.get().byId(ph.id()).key;
-        return joulesPerMb(key) > 0 ? key : null;
+        return tank.rating();
     }
 
     /** Whether the fuel slot takes this: a bucket of a liquid fuel. */
     @Override
     public boolean accepts(ItemStack s) {
-        return acceptsFuel(s);
-    }
-
-    public static boolean acceptsFuel(ItemStack s) {
-        if (!(s.getItem() instanceof net.minecraft.world.item.BucketItem b) || b.getContent() == null) return false;
-        // (a client of a dedicated server has no species data: its trunk guesses any bucket of a fluid but water and
-        // lava, and the server, which knows, has the last word)
-        if (SpeciesRegistry.get().size() <= 2)
-            return b.getContent() != net.minecraft.world.level.material.Fluids.EMPTY && !b.getContent().isSame(net.minecraft.world.level.material.Fluids.WATER)
-                && !b.getContent().isSame(net.minecraft.world.level.material.Fluids.LAVA);
-        return fuelKey(b.getContent()) != null;
+        return FuelTank.accepts(s);
     }
 
     @Override
     public float gauge() {
-        return (float) Math.min(1, fuelMb() / TANK_MB);
+        return tank.fill();
     }
 
     /** Pour a bucket in if it's a fuel and there's room for all of it; true if poured. */
     public boolean pour(ItemStack bucket) {
-        if (!acceptsFuel(bucket) || fuelMb() + 1000 > TANK_MB + 1e-6) return false;
-        String key = fuelKey(((net.minecraft.world.item.BucketItem) bucket.getItem()).getContent());
-        tank.merge(key, 1000.0, Double::sum);
+        if (!tank.pour(bucket)) return false;
         syncFuel();
         playSound(net.minecraft.sounds.SoundEvents.BUCKET_EMPTY, 0.8f, 1.2f);
         return true;
     }
 
-    /** Burn j joules of heat out of the tank, from every fuel in it by its share. */
-    void burn(double j) {
-        double total = fuelJoules();
-        if (total <= 0) return;
-        double k = Math.max(0, 1 - j / total);
-        tank.replaceAll((key, mb) -> mb * k);
-        tank.values().removeIf(mb -> mb < 1e-6);
-    }
-
     /** Take mb out of the tank, from every fuel in it by its share (GameTests). */
     public void drain(double mb) {
-        double total = fuelMb();
-        if (total <= 0) return;
-        double k = Math.max(0, 1 - mb / total);
-        tank.replaceAll((key, v) -> v * k);
-        tank.values().removeIf(v -> v < 1e-6);
+        tank.drain(mb);
         syncFuel();
     }
 
     void syncFuel() {
         entityData.set(DATA_FUEL, gauge());
         entityData.set(DATA_ENDURANCE, (float) endurance());
-        entityData.set(DATA_FOUL, (float) foul);
+        entityData.set(DATA_FOUL, (float) tank.foul);
     }
 
     // ---------------------------------------------------------------- the engine
@@ -348,7 +287,7 @@ public class Quadcopter extends RiddenVehicle {
     public Component cantStart() {
         if (fuelJoules() <= 0) return Component.translatable("message.eln.quadcopter.no_fuel");
         if (rating().choked(FuelQuality.PISTON_CHOKE)) return Component.translatable("message.eln.quadcopter.choked");
-        if (rating().power() * (1 - foul) <= 0.5) return Component.translatable("message.eln.quadcopter.weak");
+        if (rating().power() * (1 - tank.foul) <= 0.5) return Component.translatable("message.eln.quadcopter.weak");
         var tall = EntityDimensions.scalable(WIDTH, TALL).makeBoundingBox(position());
         if (!level().noCollision(this, tall)) return Component.translatable("message.eln.quadcopter.no_room");
         return null;
@@ -386,12 +325,12 @@ public class Quadcopter extends RiddenVehicle {
 
     /** The engine's power now (server): the fuel's rating, its fouling, and a miss now and then once it's fouled. */
     double enginePower() {
-        double p = rating().power() * (1 - foul);
+        double p = rating().power() * (1 - tank.foul);
         if (miss > 0) {
             miss--;
             return p * 0.3;
         }
-        if (foul > SPUTTER_FOUL && random.nextFloat() < foul * 0.05) miss = 4 + random.nextInt(6);
+        if (tank.foul > SPUTTER_FOUL && random.nextFloat() < tank.foul * 0.05) miss = 4 + random.nextInt(6);
         return p;
     }
 
@@ -572,15 +511,15 @@ public class Quadcopter extends RiddenVehicle {
                 double climb = st == State.FLYING ? serverClimb : 0;
                 double ratio = QuadPhysics.fuelWatts(serverSpeed, climb, 1);
                 double load = Math.min(1, 0.5 * ratio);
-                burn(ratio * hoverWatts() * QuadPhysics.DT);
-                foul = FuelQuality.foulEngine(foul, rating().coking(), load, QuadPhysics.DT);
+                tank.burn(ratio * hoverWatts() * QuadPhysics.DT);
+                tank.foul = FuelQuality.foulEngine(tank.foul, rating().coking(), load, QuadPhysics.DT);
                 if (Math.abs(p - power()) > 0.01) entityData.set(DATA_POWER, (float) p);
                 if (fuelJoules() <= 0) stall();
             }
         } else if (power() != 0) {
             entityData.set(DATA_POWER, 0f);
         }
-        if (Math.abs(gauge() - fuelFill()) > 0.001 || Math.abs(foul - fouling()) > 0.001
+        if (Math.abs(gauge() - fuelFill()) > 0.001 || Math.abs(tank.foul - fouling()) > 0.001
             || Math.abs(endurance() - entityData.get(DATA_ENDURANCE)) > 1) syncFuel();
         pourFromSlot();
     }
@@ -605,7 +544,7 @@ public class Quadcopter extends RiddenVehicle {
         InteractionResult dyed = dye(player, hand);
         if (dyed != InteractionResult.PASS) return dyed;
         ItemStack held = player.getItemInHand(hand);
-        if (acceptsFuel(held)) {
+        if (FuelTank.accepts(held)) {
             if (!level().isClientSide() && pour(held) && !player.getAbilities().instabuild)
                 player.setItemInHand(hand, new ItemStack(Items.BUCKET));
             return InteractionResult.SUCCESS;
@@ -614,8 +553,8 @@ public class Quadcopter extends RiddenVehicle {
         // wool on a fouled engine cleans it, and the wool is used; what came off gives carbon black (as the Fuel
         // Generator's); only with the engine stopped
         if (!st.running() && fouling() > 0.01 && held.is(net.minecraft.tags.ItemTags.WOOL)) {
-            if (!level().isClientSide() && FuelQuality.cleanWithWool(player, held, foul)) {
-                foul = 0;
+            if (!level().isClientSide() && FuelQuality.cleanWithWool(player, held, tank.foul)) {
+                tank.foul = 0;
                 syncFuel();
             }
             return InteractionResult.SUCCESS;
@@ -648,7 +587,7 @@ public class Quadcopter extends RiddenVehicle {
     /** The flight panel on the trunk screen: the state (its ordinal + 1), and the fouling in thousandths. */
     @Override
     protected int panel(int i) {
-        return i == 0 ? state().ordinal() + 1 : (int) Math.round(Math.min(1, foul) * 1000);
+        return i == 0 ? state().ordinal() + 1 : (int) Math.round(Math.min(1, tank.foul) * 1000);
     }
 
     @Override
@@ -733,13 +672,7 @@ public class Quadcopter extends RiddenVehicle {
         State st = state();
         out.putInt("state", (st == State.OFF ? State.OFF : st == State.WAITING && grounded() ? State.OFF : State.FALLING).ordinal());
         out.putInt("mode", mode().ordinal());
-        out.putDouble("foul", foul);
-        var list = out.childrenList("tank");
-        for (var e : tank.entrySet()) {
-            var c = list.addChild();
-            c.putString("species", e.getKey());
-            c.putDouble("mb", e.getValue());
-        }
+        tank.save(out);
     }
 
     @Override
@@ -747,12 +680,7 @@ public class Quadcopter extends RiddenVehicle {
         super.readAdditionalSaveData(in);
         setState(State.values()[Math.floorMod(in.getIntOr("state", 0), State.values().length)]);
         setMode(Mode.values()[Math.floorMod(in.getIntOr("mode", 0), Mode.values().length)]);
-        foul = Utils.limit(Utils.finiteOr(in.getDoubleOr("foul", 0), 0), 0, 1);
-        tank.clear();
-        for (var c : in.childrenListOrEmpty("tank")) c.getString("species").ifPresent(k -> {
-            double mb = Utils.finiteOr(c.getDoubleOr("mb", 0), 0);
-            if (mb > 0) tank.merge(k, Math.min(mb, TANK_MB), Double::sum);
-        });
+        tank.load(in);
         syncFuel();
     }
 }

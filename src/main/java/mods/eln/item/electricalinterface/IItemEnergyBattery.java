@@ -18,4 +18,14 @@ public interface IItemEnergyBattery {
     int getPriority(ItemStack stack);
 
     void electricalItemUpdate(ItemStack stack, double time);
+
+    /**
+     * Charge a stack from a supply of this many joules for some seconds: no more than it has room for, nor than its
+     * charge power (times boost) takes in that time. What it took (J). (The Battery Charger's rule.)
+     */
+    default double charge(ItemStack stack, double joules, double seconds, double boost) {
+        double e = Math.min(Math.min(joules, getChargePower(stack) * seconds * boost), getEnergyMax(stack) - getEnergy(stack));
+        setEnergy(stack, getEnergy(stack) + e);
+        return e;
+    }
 }

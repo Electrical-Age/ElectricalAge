@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * paint. Saved under the bike's keys ("Items", "colors", "owner"), so bikes load unchanged.
  */
 public abstract class RiddenVehicle extends VehicleEntity implements HasCustomInventoryScreen {
-    /** Trunk slots: slot 0 the power slot (accepts()), 1-3 anything. */
+    /** The slots of a plain trunk (VehicleTrunkMenu): slot 0 the power slot (accepts()), 1-3 anything. */
     public static final int TRUNK_SLOTS = 4, POWER_SLOT = 0;
     /** Paint groups a vehicle may have (each subclass uses the first few). */
     public static final int PAINT_GROUPS = 4;
@@ -49,12 +49,18 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
         SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT), SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT),
         SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT), SynchedEntityData.defineId(RiddenVehicle.class, EntityDataSerializers.INT)};
 
-    public final SimpleContainer trunk = new SimpleContainer(TRUNK_SLOTS);
+    public final SimpleContainer trunk;
     /** Who placed it (null for vehicles placed before owners were kept): they may pick it up inside anyone's claim. */
     java.util.@Nullable UUID owner;
 
     protected RiddenVehicle(EntityType<? extends RiddenVehicle> type, Level level) {
+        this(type, level, TRUNK_SLOTS);
+    }
+
+    /** A vehicle with a trunk of its own size, and so a menu of its own (openCustomInventoryScreen). */
+    protected RiddenVehicle(EntityType<? extends RiddenVehicle> type, Level level, int trunkSlots) {
         super(type, level);
+        trunk = new SimpleContainer(trunkSlots);
         blocksBuilding = true;
     }
 
