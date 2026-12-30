@@ -16,7 +16,7 @@ deferred or still open. Subsystem detail lives in the other pages; this is the "
 | Rendering | No raw GL: 1.12 draw code runs on a GL11 facade that records into `GlFrame`, submitted through 26.x pipelines; also renders the same under Vulkan (see rendering.md) | `gl/GL11.java`, `gl/GlFrame.java`, `client/render/GlSubmit.java` |
 | GUIs | One menu type (`eln:node`, `gui/ElnNodeMenu` + `gui/MenuSpecs`), vanilla-style screens on a layout engine with JSON layouts in `assets/eln/gui/*.json` (see networking-gui.md) | `gui/layout/Layout.java`, `client/gui/ElnScreen.java` |
 | Data | Recipes, lang (`en_us` only), item tags (1.12 ore dictionary -> `c:` tags, `misc/OreDictTags`), models by datagen into `src/generated/resources` (committed); machine recipes built at runtime, tag-aware; ore and oil worldgen as data | `datagen/ElnDataGen.java`, `registry/ElnMachineRecipes.java` |
-| Config | `ElnConfig` (`eln-synced.toml`, SYNCED): `balancing`, `fire`, `ambient`, `cables`, `failure`, `bike`, `anvil`, `capacitorBank`, `oilLakes`, `probe`, `introspect`. Every other balancing value is still a 1.12 default in `Eln` statics | `ElnConfig.java` |
+| Config | `ElnConfig` (`eln-synced.toml`, SYNCED): `balancing`, `fire`, `ambient`, `cables`, `failure`, `bike`, `quadBike`, `anvil`, `capacitorBank`, `oilLakes`, `probe`, `introspect`. Every other balancing value is still a 1.12 default in `Eln` statics | `ElnConfig.java` |
 | WAILA/TOP | Jade plugin (compile-only dependency); no TheOneProbe | `compat/jade/ElnJadePlugin.java` |
 
 ## Baughn's decisions
@@ -1470,3 +1470,6 @@ on 1.7.10) onto 26.x.
   before, it was gone. Its blast changes too: it counted all of the oil's heat over 0 C, so a cold 3 x 3 x 3 box of gasoline or
   residue went off at TNT's 4.0; now only what flashes to vapour counts, and it bursts at the least strength, 1.0. Hot water,
   gasoline and crude well over their boiling points are as strong as before.
+- New: the quad bike and its modules (Baughn 2026-12-30; quadbike.md), config `quadBike.*`. The bikes' lamp, the trunk's
+  bag panel, the fuel tank and the speedometer moved to `vehicle/` and `client/VehicleHud` for it; the electric bikes and
+  the quadcopter behave as before.

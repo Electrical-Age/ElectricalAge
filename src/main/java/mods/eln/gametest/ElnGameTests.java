@@ -147,6 +147,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.ChargerWearCases.addTo(l);
         mods.eln.gametest.cases.BikeCases.addTo(l);
         mods.eln.gametest.cases.QuadCases.addTo(l);
+        mods.eln.gametest.cases.QuadBikeCases.addTo(l);
         mods.eln.gametest.cases.AnvilCases.addTo(l);
         mods.eln.gametest.cases.WireDrawingCases.addTo(l);
         mods.eln.gametest.cases.PipeBenderCases.addTo(l);

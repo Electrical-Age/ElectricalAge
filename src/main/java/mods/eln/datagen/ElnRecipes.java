@@ -2378,6 +2378,34 @@ public final class ElnRecipes extends ElnRecipesBase {
             'F', findItemStack("48V Fuel Generator"),
             'c', stack(Items.IRON_CHAIN),
             'S', stack(Items.OAK_SLAB));
+        // the quad bike (Baughn 2026-12-30: a little cheaper than it would be with everything on it): a Fuel Generator for its
+        // engine and dynamo, a charger, a chest, a saddle and four tyres; its modules are made apart
+        addRecipe(stack(mods.eln.registry.ElnRegistry.QUAD_BIKE.get()),
+            "RLR",
+            "FCB",
+            "RPR",
+            'R', "itemRubber",
+            'L', stack(Items.LEATHER),
+            'F', findItemStack("48V Fuel Generator"),
+            'C', stack(Items.CHEST),
+            'B', findItemStack("48V Battery Charger"),
+            'P', "plateIron");
+        addRecipe(stack(mods.eln.registry.ElnRegistry.QUAD_BIKE_FLOODLIGHT.get()),
+            "GL",
+            " I",
+            'G', stack(Items.GLASS_PANE),
+            'L', findItemStack("48V Incandescent Light Bulb"),
+            'I', "ingotIron");
+        addRecipe(stack(mods.eln.registry.ElnRegistry.QUAD_BIKE_TABLE.get()),
+            "T",
+            "P",
+            'T', stack(Items.CRAFTING_TABLE),
+            'P', "plateIron");
+        addRecipe(stack(mods.eln.registry.ElnRegistry.QUAD_BIKE_SEAT.get()),
+            "LLL",
+            " P ",
+            'L', stack(Items.LEATHER),
+            'P', "plateIron");
         // the terrain bike (Baughn 2026-10-29: much dearer): an electric bike rebuilt round a 200 V motor in an advanced
         // machine block, alloy plates for its frame, more rubber for its tyres
         addRecipe(stack(mods.eln.registry.ElnRegistry.TERRAIN_BIKE.get()),

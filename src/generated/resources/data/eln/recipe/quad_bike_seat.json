@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "L": "minecraft:leather",
+    "P": "#eln:high_quality_plates/iron"
+  },
+  "pattern": [
+    "LLL",
+    " P "
+  ],
+  "result": {
+    "id": "eln:quad_bike_seat"
+  }
+}

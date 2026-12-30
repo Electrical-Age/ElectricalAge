@@ -21,7 +21,7 @@ public class ElnLang extends LanguageProvider {
         Map.entry("e_coal_helmet", "E-Coal Helmet"), Map.entry("e_coal_chestplate", "E-Coal Chestplate"),
         Map.entry("e_coal_leggings", "E-Coal Leggings"), Map.entry("e_coal_boots", "E-Coal Boots"),
         Map.entry("replicator_spawn_egg", "Replicator Spawn Egg"),
-        Map.entry("pipe_kit_iron", "Iron Pipe Kit"), Map.entry("pipe_kit_alloy", "Alloy Pipe Kit"), Map.entry("pipe_kit_large_alloy", "Large Alloy Pipe Kit"), Map.entry("pipe_valve", "Pipe Valve"), Map.entry("pipe_control_valve", "Pipe Control Valve"), Map.entry("pipe_throttle_valve", "Pipe Throttle Valve"), Map.entry("pipe_adapter", "Pipe Adapter"), Map.entry("pipe_safety_valve", "Pipe Safety Valve"), Map.entry("pipe_purge_valve", "Pipe Purge Valve"), Map.entry("pipe_breather_valve", "Pipe Breather Valve"), Map.entry("pipe_pressure_sensor", "Pipe Pressure Sensor"), Map.entry("pipe_temperature_sensor", "Pipe Temperature Sensor"), Map.entry("pipe_quality_sensor", "Pipe Steam Quality Sensor"), Map.entry("pipe_bus_sensor", "Fluid Bus Sensor"), Map.entry("pipe_pressure_valve", "Pipe Pressure Valve"), Map.entry("battery_belt", "Battery Belt"), Map.entry("toolbag", "Toolbag"), Map.entry("headlamp", "Headlamp"), Map.entry("electric_bike", "Electric Bike"), Map.entry("terrain_bike", "Terrain Bike"), Map.entry("quadcopter", "Quadcopter"),
+        Map.entry("pipe_kit_iron", "Iron Pipe Kit"), Map.entry("pipe_kit_alloy", "Alloy Pipe Kit"), Map.entry("pipe_kit_large_alloy", "Large Alloy Pipe Kit"), Map.entry("pipe_valve", "Pipe Valve"), Map.entry("pipe_control_valve", "Pipe Control Valve"), Map.entry("pipe_throttle_valve", "Pipe Throttle Valve"), Map.entry("pipe_adapter", "Pipe Adapter"), Map.entry("pipe_safety_valve", "Pipe Safety Valve"), Map.entry("pipe_purge_valve", "Pipe Purge Valve"), Map.entry("pipe_breather_valve", "Pipe Breather Valve"), Map.entry("pipe_pressure_sensor", "Pipe Pressure Sensor"), Map.entry("pipe_temperature_sensor", "Pipe Temperature Sensor"), Map.entry("pipe_quality_sensor", "Pipe Steam Quality Sensor"), Map.entry("pipe_bus_sensor", "Fluid Bus Sensor"), Map.entry("pipe_pressure_valve", "Pipe Pressure Valve"), Map.entry("battery_belt", "Battery Belt"), Map.entry("toolbag", "Toolbag"), Map.entry("headlamp", "Headlamp"), Map.entry("electric_bike", "Electric Bike"), Map.entry("terrain_bike", "Terrain Bike"), Map.entry("quadcopter", "Quadcopter"), Map.entry("quad_bike", "Quad Bike"), Map.entry("quad_bike_floodlight", "Quad Bike Floodlight"), Map.entry("quad_bike_table", "Quad Bike Crafting Table"), Map.entry("quad_bike_seat", "Quad Bike Second Seat"),
         Map.entry("cable_kit_signal", "Signal Cable Kit"), Map.entry("cable_kit_lv", "Low Voltage Cable Kit"), Map.entry("cable_kit_mv", "Medium Voltage Cable Kit"),
         Map.entry("cable_kit_hv", "High Voltage Cable Kit"), Map.entry("cable_kit_vhv", "Very High Voltage Cable Kit"), Map.entry("cable_kit_thermal", "Copper Thermal Cable Kit"), Map.entry("cable_kit_bus", "Field Bus Cable Kit"), Map.entry("cable_kit_1kv", "1kV Cable Kit"), Map.entry("field_bus_cable", "Field Bus Cable"), Map.entry("winding", "Winding"), Map.entry("overhead_cable", "Overhead Cable"), Map.entry("pole_transformer", "Pole Transformer"), Map.entry("pole_streetlight", "Pole Streetlight"), Map.entry("pole_stasis_anchor", "Pole Stasis Anchor"), Map.entry("chisel", "Chisel"), Map.entry("handbook", "Electrical Engineer's Ledger"), Map.entry("raw_lead", "Raw Lead"), Map.entry("raw_tungsten", "Raw Tungsten"), Map.entry("capacitor_cell", "Capacitor Cell"), Map.entry("sulfur_dust", "Sulfur Dust"), Map.entry("soul_dust", "Soul Dust"), Map.entry("raw_rubber", "Raw Rubber"), Map.entry("rubber_compound", "Rubber Compound"), Map.entry("carbon_black", "Carbon Black"), Map.entry("carbon_black_rubber_compound", "Carbon Black Rubber Compound"), Map.entry("charcoal_nugget", "Charcoal Nugget"),
         Map.entry("ram_chip", "RAM Chip (1 MB)"), Map.entry("janet_rom_chip", "ROM Chip: Janet"), Map.entry("boot_rom_chip", "ROM Chip: Floppy Boot"), Map.entry("floppy_disk", "Floppy Disk"), Map.entry("applications_disk", "Floppy Disk: Applications"),
@@ -84,6 +84,45 @@ public class ElnLang extends LanguageProvider {
         add("message.eln.quadcopter.choked", "Engine choked: fuel too heavy");
         add("message.eln.quadcopter.no_room", "Not enough room to take off");
         add("message.eln.quadcopter.weak", "Not enough power to lift off: needs gasoline and a clean engine");
+        // the quad bike (Baughn 2026-12-30)
+        add("item.eln.quad_bike.tooltip", "Quite a lot like a motorcycle");
+        add("item.eln.quad_bike.fuel", "Fuel: %s");
+        add("container.eln.quad_bike", "Quad Bike");
+        add("entity.eln.quad_bike", "Quad Bike");
+        add("item.eln.quad_bike_module.tooltip", "Quad Bike module: install it on the bike's screen");
+        add("item.eln.quad_bike_floodlight.tooltip", "Lights the ground ahead while the bike is parked");
+        add("item.eln.quad_bike_table.tooltip", "Adds a crafting tab to the bike's screen");
+        add("item.eln.quad_bike_seat.tooltip", "Room for a passenger behind the driver");
+        add("gui.eln.quad_bike.charger", "Charger");
+        add("gui.eln.quad_bike.modules", "Modules");
+        add("gui.eln.quad_bike.engine.running", "Engine running");
+        add("gui.eln.quad_bike.engine.ready", "Engine off");
+        add("gui.eln.quad_bike.flush", "Dump");
+        add("gui.eln.quad_bike.flush.tooltip", "Dump all the fuel: it is lost. To keep clean fuel, use an empty bucket on the bike.");
+        add("gui.eln.quad_bike.lights.on", "Lights: on");
+        add("gui.eln.quad_bike.lights.off", "Lights: off");
+        add("gui.eln.quad_bike.lights.tooltip", "Headlights. While riding, right-click with an empty hand.");
+        add("gui.eln.quad_bike.on", "On");
+        add("gui.eln.quad_bike.off", "Off");
+        add("gui.eln.quad_bike.switch.tooltip", "Switch this module on or off");
+        add("gui.eln.quad_bike.light.moving", "Off while moving");
+        add("gui.eln.quad_bike.fuel.tooltip", "A bucket or tank of liquid fuel");
+        add("gui.eln.quad_bike.charger.tooltip", "Batteries and electric tools charge here. The engine starts by itself.");
+        add("gui.eln.quad_bike.module.light.tooltip", "Floodlight");
+        add("gui.eln.quad_bike.module.crafting.tooltip", "Crafting table");
+        add("gui.eln.quad_bike.module.seat.tooltip", "Second seat");
+        add("gui.eln.quad_bike.module.frame.tooltip", "Frame module");
+        add("message.eln.quad_bike.no_fuel", "No fuel");
+        add("message.eln.quad_bike.choked", "Fuel too heavy");
+        add("message.eln.quad_bike.drowned", "Water too deep");
+        add("message.eln.quad_bike.full", "The tank is full");
+        add("message.eln.quad_bike.no_room", "No room for a whole bucket");
+        add("message.eln.quad_bike.only_fuel", "Only takes liquid fuel");
+        add("message.eln.quad_bike.no_bucketful", "Less than a bucket left");
+        add("message.eln.quad_bike.mixed", "Can't bucket mixed fuel");
+        add("message.eln.quad_bike.sneak_to_break", "Still loaded: sneak and hit to pick it up");
+        add("subtitles.eln.quad_bike_start", "Quad bike starts");
+        add("subtitles.eln.quad_bike_engine", "Quad bike rumbles");
         add("key.eln.flight_mode", "Quadcopter Flight Mode");
         add("subtitles.eln.quadcopter_start", "Quadcopter starts");
         add("subtitles.eln.quadcopter_stall", "Quadcopter stalls");

@@ -317,6 +317,9 @@ see [bike.md](bike.md).
 The quadcopter (`quad/Quadcopter`, `ElnRegistry.QUADCOPTER_ENTITY`, item `QUADCOPTER`; Baughn 2026-12-20): see
 [quadcopter.md](quadcopter.md).
 
+The quad bike (`quadbike/QuadBike`, `ElnRegistry.QUAD_BIKE_ENTITY`, item `QUAD_BIKE`, modules `QUAD_BIKE_FLOODLIGHT`,
+`QUAD_BIKE_TABLE`, `QUAD_BIKE_SEAT`; Baughn 2026-12-30): see [quadbike.md](quadbike.md).
+
 The electrical anvil (`anvil/ElectricalAnvil*`, transparent node `eln:transparent_node@5440`, `electrical_anvil`; Baughn
 2026-10-28): see [anvil.md](anvil.md). Its companion, the capacitor bank (`transparentnode/capacitorbank`,
 `eln:transparent_node@5444`, `capacitor_bank`) and its Capacitor Cell (`eln:capacitor_cell`), is in the same file.
@@ -412,6 +415,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
 | `src/main/resources/resourcepacks/schematic_icons` | Built-in optional resource pack (schematic 32 px icons), added by `addPackFinders` in `client/ElnClient`. |
 | `tools/icons/` | Icon production, two sets: `vanilla/` (default 16 px) and `schematic/` (the pack). Rules: `tools/icons/CONTRACT.md`; generators `*/build.py`, per-icon scripts in `*/icons/`. |
 | `tools/bike/texture.py` | The bikes' item icons; the entity texture is painted by `BikeTexture` (`docs/bike.md`). |
+| `tools/quadbike/icon.py` | The quad bike's and its modules' item icons (`docs/quadbike.md`). |
 | `src/cadmodels/` | The device models (code-CAD in Java, generated at build time; `docs/cad.md`). The anvil's and capacitor bank's item icons, once drawn by their Python scripts, are committed PNGs. |
 | `script/gen_ids.py` | Wrote `eln-ids.json` (run once). |
 | `script/gen_model_index.py` | Writes `assets/eln/model/index.txt` for `misc/Obj3DFolder`; re-run after adding or removing OBJ models. |
@@ -423,7 +427,7 @@ type `data/eln/damage_type/scald.json` (steam jets) is tagged `bypasses_armor`.
 
 Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` (`config/eln-synced.toml`):
 `balancing.batteryLifeFactor` (25), `balancing.heatFurnaceFuelFactor` (2.5), `balancing.gasTurbineFuelFactor` (2), `balancing.autominerRange` (24), `fire.*` lags and kindle times and `fire.poolFires` (true: poured fuel burns), `ambient.*`, `cables.convertOnLoad` (false), `cables.linksFrozen` (true: voxel cables link by stored joints alone, voxel-cables.md), `cables.cableAirCost` (1.4), `cables.cableRestCost` (1.3: a step resting on a cable or pipe over one on a block, voxel-cables.md), `cables.cableRests` (false: cables rest on cables and pipes, voxel-cables.md), `failure.wrecksRepairable` (false), `failure.spilledBuckets` (-1: a burst spills all it held),
-`probe.details`, `introspect.remote` (false), `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)), `oilLakes.*`. It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
+`probe.details`, `introspect.remote` (false), `bike.*` (the electric bike's tunables, [bike.md](bike.md)), `quadBike.*` ([quadbike.md](quadbike.md)), `anvil.*` and `capacitorBank.*` (the electrical anvil's and the capacitor bank's, [anvil.md](anvil.md)), `oilLakes.*`. It is registered in the `Eln` constructor and copied into statics on load and reload. Every other
 1.12 config value is a plain static with its 1.12 default in `Eln.java` (power factors, lamp lives, ranges,
 `xRayScannerRange` 7.5...).
 

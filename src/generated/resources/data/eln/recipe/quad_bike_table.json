@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "#eln:high_quality_plates/iron",
+    "T": "minecraft:crafting_table"
+  },
+  "pattern": [
+    "T",
+    "P"
+  ],
+  "result": {
+    "id": "eln:quad_bike_table"
+  }
+}

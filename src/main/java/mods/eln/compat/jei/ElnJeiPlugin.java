@@ -97,6 +97,50 @@ public class ElnJeiPlugin implements IModPlugin {
                     return screen.extraAreas();
                 }
             });
+        registration.addGuiContainerHandler(mods.eln.client.gui.QuadBikeScreen.class,
+            new mezz.jei.api.gui.handlers.IGuiContainerHandler<mods.eln.client.gui.QuadBikeScreen>() {
+                @Override
+                public List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(mods.eln.client.gui.QuadBikeScreen screen) {
+                    return screen.extraAreas();
+                }
+            });
+    }
+
+    /** Crafting at the quad bike's folding table: from the cargo and the inventory, which are next to each other in its menu. */
+    @Override
+    public void registerRecipeTransferHandlers(mezz.jei.api.registration.IRecipeTransferRegistration registration) {
+        registration.addRecipeTransferHandler(new mezz.jei.api.recipe.transfer.IRecipeTransferInfo<mods.eln.quadbike.QuadBikeMenu,
+            net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe>>() {
+            @Override
+            public Class<? extends mods.eln.quadbike.QuadBikeMenu> getContainerClass() {
+                return mods.eln.quadbike.QuadBikeMenu.class;
+            }
+
+            @Override
+            public java.util.Optional<net.minecraft.world.inventory.MenuType<mods.eln.quadbike.QuadBikeMenu>> getMenuType() {
+                return java.util.Optional.of(mods.eln.registry.ElnRegistry.QUAD_BIKE_MENU.get());
+            }
+
+            @Override
+            public mezz.jei.api.recipe.types.IRecipeType<net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe>> getRecipeType() {
+                return mezz.jei.api.constants.RecipeTypes.CRAFTING;
+            }
+
+            @Override
+            public boolean canHandle(mods.eln.quadbike.QuadBikeMenu menu, net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe> recipe) {
+                return menu.craftingOpen();
+            }
+
+            @Override
+            public List<net.minecraft.world.inventory.Slot> getRecipeSlots(mods.eln.quadbike.QuadBikeMenu menu, net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe> recipe) {
+                return menu.slots.subList(mods.eln.quadbike.QuadBikeMenu.GRID, mods.eln.quadbike.QuadBikeMenu.GRID_END);
+            }
+
+            @Override
+            public List<net.minecraft.world.inventory.Slot> getInventorySlots(mods.eln.quadbike.QuadBikeMenu menu, net.minecraft.world.item.crafting.RecipeHolder<net.minecraft.world.item.crafting.CraftingRecipe> recipe) {
+                return menu.slots.subList(mods.eln.quadbike.QuadBikeMenu.CARGO, mods.eln.quadbike.QuadBikeMenu.INV_END);
+            }
+        });
     }
 
     @Override

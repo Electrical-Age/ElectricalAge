@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:tag_empty",
+        "tag": "c:ingots/iron"
+      }
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": "minecraft:glass_pane",
+    "I": "#c:ingots/iron",
+    "L": "eln:50v_incandescent_light_bulb"
+  },
+  "pattern": [
+    "GL",
+    " I"
+  ],
+  "result": {
+    "id": "eln:quad_bike_floodlight"
+  }
+}

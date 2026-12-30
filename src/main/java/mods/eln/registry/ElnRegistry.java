@@ -54,12 +54,19 @@ public final class ElnRegistry {
     /** The electric bike's trunk (Baughn 2026-10-28). */
     public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<mods.eln.vehicle.VehicleTrunkMenu>> VEHICLE_TRUNK_MENU =
         MENUS.register("electric_bike", () -> new net.minecraft.world.inventory.MenuType<>(mods.eln.vehicle.VehicleTrunkMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    /** The quad bike's screen: it names its bike, whose entity data the screen shows. */
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.inventory.MenuType<?>, net.minecraft.world.inventory.MenuType<mods.eln.quadbike.QuadBikeMenu>> QUAD_BIKE_MENU =
+        MENUS.register("quad_bike", () -> net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(mods.eln.quadbike.QuadBikeMenu::new));
     public static final DeferredRegister<net.minecraft.core.component.DataComponentType<?>> DATA_COMPONENTS =
         DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, Eln.MODID);
     /** A broken tank's contents (oil/TankContents; Baughn 2026-11-25): saved with the stack and synced to clients. */
     public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.core.component.DataComponentType<?>, net.minecraft.core.component.DataComponentType<mods.eln.oil.TankContents>> TANK_CONTENTS =
         DATA_COMPONENTS.register("tank_contents", () -> net.minecraft.core.component.DataComponentType.<mods.eln.oil.TankContents>builder()
             .persistent(mods.eln.oil.TankContents.CODEC).networkSynchronized(mods.eln.oil.TankContents.STREAM_CODEC).build());
+    /** A picked-up quad bike's fuel, fouling and modules (quadbike/QuadBikeLoad): saved with the stack and synced to clients. */
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.core.component.DataComponentType<?>, net.minecraft.core.component.DataComponentType<mods.eln.quadbike.QuadBikeLoad>> QUAD_BIKE_LOAD =
+        DATA_COMPONENTS.register("quad_bike", () -> net.minecraft.core.component.DataComponentType.<mods.eln.quadbike.QuadBikeLoad>builder()
+            .persistent(mods.eln.quadbike.QuadBikeLoad.CODEC).networkSynchronized(mods.eln.quadbike.QuadBikeLoad.STREAM_CODEC).build());
     public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Eln.MODID);
 
     /** Every EA item, in 1.12 id order (creative tab, tests). */
@@ -277,6 +284,21 @@ public final class ElnRegistry {
             .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "quadcopter"))));
     public static final DeferredItem<mods.eln.vehicle.VehicleItem> QUADCOPTER =
         registerListed("quadcopter", p -> new mods.eln.vehicle.VehicleItem(p, QUADCOPTER_ENTITY, "item.eln.quadcopter.tooltip"), p -> p.stacksTo(1));
+
+    /** The quad bike (Baughn 2026-12-30: "closer to a mobile base"), and EA's modules for it. */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<mods.eln.quadbike.QuadBike>> QUAD_BIKE_ENTITY =
+        ENTITY_TYPES.register("quad_bike", () -> net.minecraft.world.entity.EntityType.Builder
+            .<mods.eln.quadbike.QuadBike>of(mods.eln.quadbike.QuadBike::new, net.minecraft.world.entity.MobCategory.MISC)
+            .noLootTable().sized(mods.eln.quadbike.QuadBike.WIDTH, mods.eln.quadbike.QuadBike.HEIGHT).clientTrackingRange(10)
+            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "quad_bike"))));
+    public static final DeferredItem<mods.eln.quadbike.QuadBikeItem> QUAD_BIKE =
+        registerListed("quad_bike", mods.eln.quadbike.QuadBikeItem::new, p -> p.stacksTo(1));
+    public static final DeferredItem<mods.eln.quadbike.FloodlightItem> QUAD_BIKE_FLOODLIGHT =
+        registerListed("quad_bike_floodlight", mods.eln.quadbike.FloodlightItem::new, p -> p);
+    public static final DeferredItem<mods.eln.quadbike.ModuleItem> QUAD_BIKE_TABLE =
+        registerListed("quad_bike_table", p -> new mods.eln.quadbike.ModuleItem(p, mods.eln.quadbike.VehicleModule.Place.CRAFTING), p -> p);
+    public static final DeferredItem<mods.eln.quadbike.ModuleItem> QUAD_BIKE_SEAT =
+        registerListed("quad_bike_seat", p -> new mods.eln.quadbike.ModuleItem(p, mods.eln.quadbike.VehicleModule.Place.SEAT), p -> p);
 
     /**
      * The Tank Minecarts (Baughn 2026-11-25, todo #611): one entity class (TankCart), a type per tank tier, a minecart's

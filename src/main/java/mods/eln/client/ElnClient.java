@@ -84,6 +84,7 @@ public final class ElnClient {
             e.registerEntityRenderer(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), ctx -> new mods.eln.client.entity.BikeRenderer(ctx, true));
             e.registerEntityRenderer(mods.eln.robotics.Robotics.ROBOT_BOGIE.get(), mods.eln.client.entity.RobotBogieRenderer::new);
             e.registerEntityRenderer(ElnRegistry.QUADCOPTER_ENTITY.get(), mods.eln.client.entity.QuadRenderer::new);
+            e.registerEntityRenderer(ElnRegistry.QUAD_BIKE_ENTITY.get(), mods.eln.client.entity.QuadBikeRenderer::new);
             // the Tank Minecarts: vanilla's minecart, their tank as its display block (TankCartLoadBlock), as a chest minecart's chest
             e.registerEntityRenderer(ElnRegistry.IRON_TANK_MINECART_ENTITY.get(),
                 ctx -> new net.minecraft.client.renderer.entity.MinecartRenderer(ctx, net.minecraft.client.model.geom.ModelLayers.CHEST_MINECART));
@@ -104,6 +105,8 @@ public final class ElnClient {
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
             net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quadcopter_hud"), QuadHud::render));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
+            net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quad_bike_hud"), QuadBikeHud::render));
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
             net.neoforged.neoforge.client.gui.VanillaGuiLayers.OVERLAY_MESSAGE, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "route_note"), RouteNoteHud::render));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent.class, e -> e.registerAbove(
             net.neoforged.neoforge.client.gui.VanillaGuiLayers.OVERLAY_MESSAGE, net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "toolbag_hint"), ToolbagHud::render));
@@ -118,6 +121,7 @@ public final class ElnClient {
                 e.registerLayerDefinition(mods.eln.client.entity.BikeModel.LAYER, mods.eln.client.entity.BikeModel::createLayer);
                 e.registerLayerDefinition(mods.eln.client.entity.BikeModel.LAYER_TERRAIN, mods.eln.client.entity.BikeModel::createLayerTerrain);
                 e.registerLayerDefinition(mods.eln.client.entity.QuadModel.LAYER, mods.eln.client.entity.QuadModel::createLayer);
+                e.registerLayerDefinition(mods.eln.client.entity.QuadBikeModel.LAYER, mods.eln.client.entity.QuadBikeModel::createLayer);
             });
         // a bike rider's legs follow the pedals (RiderPose, HumanoidModelMixin)
         modBus.addListener(net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent.class,
@@ -142,6 +146,7 @@ public final class ElnClient {
         mods.eln.bike.ElectricBike.clientSound = mods.eln.client.entity.BikeSound::tick;
         mods.eln.vehicle.RiddenVehicle.clientCrash = v -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.vehicle.VehicleCrash(v.getId()));
         mods.eln.quad.Quadcopter.clientSound = mods.eln.client.entity.QuadSound::tick;
+        mods.eln.quadbike.QuadBike.clientSound = mods.eln.client.entity.QuadBikeSound::tick;
         // a quadcopter's rider leans with the swing (RiderPose: pushed before the rider is drawn, popped after)
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
             net.neoforged.neoforge.client.event.RenderLivingEvent.Pre.class, mods.eln.client.entity.RiderPose::tiltPre);
@@ -219,6 +224,7 @@ public final class ElnClient {
                 e.register(ElnRegistry.BELT_MENU.get(), mods.eln.client.gui.BeltScreen::new);
                 e.register(ElnRegistry.TOOLBAG_MENU.get(), mods.eln.client.gui.ToolbagScreen::new);
                 e.register(ElnRegistry.VEHICLE_TRUNK_MENU.get(), mods.eln.client.gui.VehicleTrunkScreen::new);
+                e.register(ElnRegistry.QUAD_BIKE_MENU.get(), mods.eln.client.gui.QuadBikeScreen::new);
                 e.register(mods.eln.robotics.Robotics.ROBOT_MENU.get(), mods.eln.client.gui.RobotScreen::new);
             });
         mods.eln.robotics.bogie.StationPayload.ask = p -> net.minecraft.client.Minecraft.getInstance().gui.setScreen(new mods.eln.client.gui.StationScreen(p));

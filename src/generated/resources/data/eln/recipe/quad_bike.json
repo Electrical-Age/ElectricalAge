@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "B": "eln:50v_battery_charger",
+    "C": "minecraft:chest",
+    "F": "eln:50v_fuel_generator",
+    "L": "minecraft:leather",
+    "P": "#eln:high_quality_plates/iron",
+    "R": "#c:rubbers"
+  },
+  "pattern": [
+    "RLR",
+    "FCB",
+    "RPR"
+  ],
+  "result": {
+    "id": "eln:quad_bike"
+  }
+}

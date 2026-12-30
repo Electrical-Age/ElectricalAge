@@ -16,7 +16,7 @@ import net.minecraft.util.context.ContextKey;
  * the hips.
  * <p>
  * On the quadcopter (Baughn 2026-12-20: a swing set, like children would play with) the player sits on the swing's
- * seat holding its chains.
+ * seat holding its chains. On the quad bike the driver sits astride with hands on the handlebars, a passenger behind them.
  */
 public final class RiderPose {
     private RiderPose() {
@@ -27,6 +27,10 @@ public final class RiderPose {
     public static final ContextKey<Boolean> SWING = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quad_swing"));
     /** On a quadcopter's swing: how the rider leans with it, {up x, y, z (world), seat height in the rider's frame}. */
     public static final ContextKey<float[]> SWING_TILT = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quad_swing_tilt"));
+
+    /** On a quad bike: its steering (degrees) for the driver, PASSENGER for whoever sits behind them. */
+    public static final ContextKey<Float> QUAD = new ContextKey<>(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "quad_bike"));
+    static final float PASSENGER = 1000;
 
     /** The bottom bracket below and ahead of the hips; crank length to the pedal; the grips from the shoulders. */
     static final float BB_DOWN = 10.8f, BB_AHEAD = 2.5f, CRANK_LEN = 3.5f, LEG = 12;
@@ -44,6 +48,10 @@ public final class RiderPose {
         } else {
             state.setRenderData(CRANK, null);
         }
+        Float quad = null;
+        if (avatar.getVehicle() instanceof mods.eln.quadbike.QuadBike q)
+            quad = q.getFirstPassenger() != avatar ? PASSENGER : Mth.lerp(net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false), q.steerO, q.steer);
+        state.setRenderData(QUAD, quad);
         state.setRenderData(SWING, avatar.getVehicle() instanceof mods.eln.quad.Quadcopter ? Boolean.TRUE : null);
         float[] tilt = null;
         if (avatar.getVehicle() instanceof mods.eln.quad.Quadcopter q && (q.swing.back != 0 || q.swing.left != 0)) {
@@ -104,7 +112,36 @@ public final class RiderPose {
         m.leftArm.zRot = SWING_OUT;
     }
 
+    /**
+     * Astride the quad bike: the driver's feet on the footwells (forward and out from the hips), a passenger's legs out past
+     * the driver over the fenders.
+     */
+    static final float QUAD_LEGS = -0.72f, QUAD_OUT = 0.8f, REAR_LEGS = -1.35f, REAR_OUT = 0.65f;
+
+    static void quadBike(HumanoidModel<?> m, float steer) {
+        boolean rear = steer == PASSENGER;
+        m.rightLeg.xRot = m.leftLeg.xRot = rear ? REAR_LEGS : QUAD_LEGS;
+        m.rightLeg.yRot = rear ? REAR_OUT : QUAD_OUT;
+        m.leftLeg.yRot = -m.rightLeg.yRot;
+        m.rightLeg.zRot = m.leftLeg.zRot = 0;
+        if (rear) return;
+        // each hand to its grip, from the shoulder (10 px over the hips, 5 out), as the handlebars turn; a player's model is drawn at 15/16
+        double hipY = (mods.eln.quadbike.QuadBike.SEAT_Y - 0.6) * 16 + 12 * 0.9375, hipZ = -mods.eln.quadbike.QuadBike.SEAT_Z * 16;
+        double down = hipY / 0.9375 + 10 - mods.eln.quadbike.QuadBikeShape.BARS_Y / 0.9375, ahead = (hipZ - mods.eln.quadbike.QuadBikeShape.BARS_Z) / 0.9375;
+        double turn = mods.eln.quadbike.QuadBikeShape.GRIP_X / 0.9375 * Mth.sin(steer * Mth.DEG_TO_RAD);
+        m.rightArm.xRot = (float) -Math.atan2(ahead - turn, down);
+        m.leftArm.xRot = (float) -Math.atan2(ahead + turn, down);
+        m.rightArm.yRot = m.leftArm.yRot = 0;
+        m.rightArm.zRot = 0.12f;
+        m.leftArm.zRot = -0.12f;
+    }
+
     public static void apply(HumanoidModel<?> m, HumanoidRenderState state) {
+        Float quad = state.getRenderData(QUAD);
+        if (quad != null) {
+            quadBike(m, quad);
+            return;
+        }
         if (state.getRenderData(SWING) != null) {
             swing(m);
             return;

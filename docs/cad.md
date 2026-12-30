@@ -80,7 +80,7 @@ towergen) for geometry that is checked by tests.
   as a game library of its own: `elncadmodels` in build.gradle, never in the game's runs or the jar).
 
 Users: `VoxelGeometry` (pipes, fittings, valves, cables; `VoxelGeometryCadTest` checks every tier x fitting x mode x
-orientation x route shape), `BikeShape`/`BikeModel`/`BikeTexture` (both bikes; `BikeModelCadTest`).
+orientation x route shape), `BikeShape`/`BikeModel`/`BikeTexture` (both bikes; `BikeModelCadTest`), `QuadBikeShape` (`QuadBikeShapeTest`).
 
 ## Device models (src/cadmodels)
 

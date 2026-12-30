@@ -1,0 +1,65 @@
+# The quad bike
+
+Baughn's brief (2026-12-30): "closer to a mobile base. Not the fastest option, but one with a fair bit of storage", a
+crafting table, an EA charger running off the gasoline engine and an 8-bucket tank. The floodlight, the crafting table and
+the second seat are modules, each in its own slot, so the base recipe is cheaper.
+
+Code:
+- `src/main/java/mods/eln/quadbike/`: `QuadBike`, the entity; `QuadBikePhysics`, the numbers; `VehicleModule`, what a
+  module is; `QuadBikeMenu`; `QuadBikeLoad`, what its item carries; `QuadBikeShape`, the cad model; `QuadBikeTexture`.
+- Client: `client/entity/QuadBike*`, `client/QuadBikeHud`, `client/gui/QuadBikeScreen`.
+
+The owner, trunk, paint, lamp, bag panel, fuel tank and item are shared with the other vehicles, in `vehicle/` (see
+[bike.md](bike.md)).
+
+## Rules
+
+| Rule | Value |
+|---|---|
+| Driving | The bikes' rule (`BikePhysics`), 8 b/s ahead, 2 b/s back. It climbs a full block. A wall stops it; it never falls over or throws its rider. It turns only as it rolls. The rider's client moves it. |
+| Water | It fords 1.1 blocks at half speed. Deeper, the engine is off and the rider walks it out at 2 b/s, without being put off. |
+| Engine | It has no switch. It runs while the bike moves or something draws power, and stops 5 s after the last need. |
+| Fuel | 8 buckets of what the Fuel Generator's engine burns (`FuelQuality`), from a bucket or a carried tank, in hand or through the fuel slot. A tank with water or anything that isn't fuel in it gives nothing. An empty bucket takes a bucket out if at least 99 % of the tank is one fuel; the screen's Dump button loses it all. |
+| Burn | A bucket of gasoline lasts 20 min at full speed. A fifth of that is idling, the rest grows with the square of speed. Worse fuel and a fouled engine burn more. Wool cleans the stopped engine. |
+| Electricity | 180 kJ a bucket, as the 48V Fuel Generator, on top of the idling burn. |
+| Charger | Four slots, 400 W together, plus 100 W for each rider's worn gear (armour, headlamp, battery belt). The engine starts for an item in a slot 2 % from full, or worn gear 20 % from full; worn gear less than 2 % down doesn't keep it running. |
+| Headlights | 20 W; a right-click with an empty hand while riding, or the screen. |
+| Storage | 27 slots. The first eight bags or shulker boxes in them get a tab in the right-hand panel (`BagPanel`). |
+| Breaking it | With anything in the cargo, charger or fuel slot only a sneaking player's hit breaks it. The item keeps the fuel, fouling, modules with their switches, and paint; the rest drops. |
+
+These numbers can be changed in `[quadBike]` of `config/eln-synced.toml`: `speed`, `stepHeight`, `tankBuckets`,
+`minutesPerBucket`, `joulesPerBucket`, `chargerWatts`, `wornGearWatts`, `floodlightWatts`.
+
+## Modules
+
+A module is an item implementing `VehicleModule`. Its `place()` is LIGHT, CRAFTING, SEAT or FRAME, and each place has one
+slot, so modules never compete.
+
+| Module | What |
+|---|---|
+| Floodlight (LIGHT) | 50 W. Parked, it puts light blocks 1, 5 and 9 blocks ahead, as far as nothing is in the way. Off while moving: light blocks would lag behind. |
+| Crafting Table (CRAFTING) | A tab in the right-hand panel; JEI's transfer works. |
+| Second Seat (SEAT) | A passenger. Taken off, the passenger gets off. |
+| FRAME | None in EA. It is there for another mod's module. |
+
+Another mod's module:
+- says each tick what it wants in `watts()`; `tick()` tells it whether it got that, and returns whether it is working,
+  which clients see (`QuadBike.working`, `QuadBikeRenderState.working`);
+- keeps its state in the `data` tag, which is saved with the bike and cleared when the module is taken out;
+- lets go of what it holds in the world in `removed()`, which also runs when the bike unloads: by then the bike is saved, so it
+  changes neither `data` nor the trunk;
+- draws itself with `QuadBikeRenderer.register(item, renderer)`; EA's own part for that place isn't shown then.
+
+## Saved keys
+
+These are in addition to `vehicle/`'s `Items` (slot 0 fuel, 1-27 cargo, 28-31 charger, 32-35 modules by place), `colors`
+and `owner`: the tank's `tank` and `foul` ([quadcopter.md](quadcopter.md)), `lamp`, `modulesOff` (a bit per place) and
+`module0` to `module3` (each module's `data`). The item's component is `eln:quad_bike`.
+
+## Model and picture
+
+`QuadBikeShape` is in px and passes the checker (`QuadBikeShapeTest`: every module fitted and bare, steered wheels). Texture:
+`./gradlew quadBikeTexture`. Icons: `tools/quadbike/icon.py`. Riders sit in `RiderPose`'s QUAD pose. `QuadBikeHud` shows the
+bikes' speedometer, the fuel, and how long it lasts; or why the engine won't run (`QuadBike.cantRun`, as on the screen).
+
+Tests: `QuadBikePhysicsTest`, `QuadBikeShapeTest`, GameTests `quadbike_*` (`gametest/cases/QuadBikeCases`).

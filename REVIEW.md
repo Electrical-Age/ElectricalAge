@@ -90,6 +90,8 @@ here.
 | Something on a robot (a module, its place, mass, clicks) | `robotics/module/RobotModules` (pure), `RobotPart`; through `RobotBogie.attach`/`takeOff` | a second list of modules or cells |
 | A screen for something that is no node | a slotless menu whose buttons are `clickMenuButton` ids and whose state is one payload sent on change (`RobotMenu`, `RobotScreen` with `ElnLayouts.named`) | a payload per button |
 | A ridden vehicle | `vehicle/RiddenVehicle`, `PaintPick`, `VehicleCrash`; on the client `client/entity/VehicleRenderer`, `VehicleRenderState`, `VehicleMesh`, `VehicleSound`, `client/VehicleHud` | the bike's classes copied, or shared code named after one vehicle |
+| A vehicle's fuel tank; its front lamp; bags opened in a vehicle's screen; the speedometer | `vehicle/FuelTank` (buckets, carried tanks, mixing, burning, saving); `RiddenVehicle.hasLamp`/`toggleLamp`/`lightTheWay`; `vehicle/BagPanel`; `client/VehicleHud.speedometer` | a second tank, lamp key, bag panel or dial |
+| Something installed on the quad bike | an item that is a `quadbike/VehicleModule`, drawn by `QuadBikeRenderer.register` (docs/quadbike.md) | a flag or a special case in `QuadBike` |
 | A GameTest's table of rows (what, got, wanted) | `gametest/cases/Rows` (`add`, `check`; one "..." stands for any text) | `List<String[]>` with its own check loop and match rule |
 | A furnace on fuel, a room for a spill, a hitbox's text in a GameTest | `CombustionCases.furnace(ctx, p, front, fuel, mB, on)`, `PourCases.Room` / `at`, `PipeAimCases.Aim.text(boxes)` | a second fixture |
 | Fluid core tests with the game's solver settings; a dump from resources | `try (var _ = new GameSettings())`, `ReplayTest.resource(name)` | `Network.MAX_DEPTH = 8` set and put back by hand |
