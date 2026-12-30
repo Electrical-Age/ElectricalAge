@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * The electric bike: BikeModel turned to its heading. Parked, it leans a little onto its kickstand (to the left); fallen,
+ * The electric bike: BikeModel turned to its heading. Ridden, it leans into its turns; parked, a little onto its kickstand (to the left); fallen,
  * it lies on its side; hit, it rocks like a boat.
  */
 public class BikeRenderer extends VehicleRenderer<ElectricBike, BikeRenderState> {
@@ -39,6 +39,7 @@ public class BikeRenderer extends VehicleRenderer<ElectricBike, BikeRenderState>
         s.wheel = Mth.lerp(a, bike.wheelO, bike.wheel);
         s.stand = Mth.lerp(a, bike.standO, bike.stand);
         s.crank = Mth.lerp(a, bike.crankO, bike.crank);
+        s.lean = Mth.lerp(a, bike.leanO, bike.lean);
         s.mode = bike.mode();
         s.type = bike.bikeType();
         s.lamp = bike.lampOn();
@@ -46,9 +47,9 @@ public class BikeRenderer extends VehicleRenderer<ElectricBike, BikeRenderState>
 
     @Override
     void lean(BikeRenderState s, PoseStack pose) {
-        // lean about the line where the tyres touch the ground: onto the stand when parked, flat when fallen
+        // lean about the line where the tyres touch the ground: into the turn, onto the stand when parked, flat when fallen
         // (the stand is on the model's -x, which the flip below puts on +x here; leaning that way is negative about z)
-        float lean = s.mode == ElectricBike.Mode.FALLEN ? -90 : -8 * (1 - s.stand);
+        float lean = s.mode == ElectricBike.Mode.FALLEN ? -90 : s.lean - 8 * (1 - s.stand);
         if (s.mode == ElectricBike.Mode.FALLEN) pose.translate(0, 0.42f, 0);   // (on its side it rests on a grip)
         pose.rotateDegrees(Axis.ZP, lean);
     }

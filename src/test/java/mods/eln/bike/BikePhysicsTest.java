@@ -106,4 +106,22 @@ public class BikePhysicsTest {
         assertEquals(BikePhysics.MOTOR_WATTS, BikePhysics.motorWatts(BikePhysics.VMAX_POWERED), 1e-9);
         assertEquals(BikePhysics.MOTOR_WATTS / 4, BikePhysics.motorWatts(BikePhysics.VMAX_POWERED / 2), 1e-9);
     }
+
+    /** It leans to the side it turns to, by the turn's pull, not past MAX_LEAN, and stands up again. */
+    @Test
+    void leansIntoTurns() {
+        float gentle = 0, hard = 0, left = 0, slow = 0;
+        for (int i = 0; i < 60; i++) {
+            gentle = BikePhysics.lean(gentle, 0.5, 1);
+            hard = BikePhysics.lean(hard, 0.6, 9);
+            left = BikePhysics.lean(left, 0.5, -1);
+            slow = BikePhysics.lean(slow, 0, 9);
+        }
+        assertEquals(Math.toDegrees(Math.atan(10 * Math.toRadians(20) / 9.81)), gentle, 0.01);
+        assertEquals(BikePhysics.MAX_LEAN, hard, 0.01);
+        assertEquals(-gentle, left, 1e-4);
+        assertEquals(0, slow);
+        for (int i = 0; i < 60; i++) gentle = BikePhysics.lean(gentle, 0.5, 0);
+        assertEquals(0, gentle);
+    }
 }

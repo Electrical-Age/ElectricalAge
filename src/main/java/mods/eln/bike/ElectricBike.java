@@ -72,6 +72,8 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
     public float wheel, wheelO, stand, standO;
     /** Client: the cranks' turn (radians) now and last tick, for the pedals and the rider's legs (RiderPose). */
     public float crank, crankO;
+    /** Client: how far it leans into a turn (degrees, right positive) now and last tick (BikePhysics.lean). */
+    public float lean, leanO;
     float lastAlong;
     /** Wheel turns per crank turn (a cadence of ~130 rpm at full speed on battery, ~90 pedalling). */
     public static final float GEAR = 2.0f;
@@ -192,6 +194,8 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
         crankO = crank;
         if (mode() == Mode.RIDDEN && along > 0.001 && along >= lastAlong - 0.002) crank += (float) (along / WHEEL_RADIUS / GEAR);
         lastAlong = (float) along;
+        leanO = lean;
+        lean = mode() == Mode.RIDDEN ? BikePhysics.lean(lean, along, Mth.wrapDegrees(getYRot() - yRotO)) : 0;
         standO = stand;
         stand = Mth.approach(stand, mode() == Mode.RIDDEN ? 1 : 0, 0.25f);
         clientSound.accept(this);

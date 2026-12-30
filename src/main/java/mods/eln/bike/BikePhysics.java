@@ -115,6 +115,21 @@ public final class BikePhysics {
         return (lo + hi) / 2;
     }
 
+    /** How far a bike leans at most (degrees), and how fast it gets there (a share a tick). */
+    static final float MAX_LEAN = 28, LEAN_RATE = 0.2f;
+
+    /**
+     * The lean into a turn (degrees, right positive) a tick on from was: toward where the weight and the turn's pull meet along
+     * the wheels, going this fast ahead (b/t) and turning this much to the right (degrees a tick). Only drawn: Baughn
+     * 2026-12-30.
+     */
+    public static float lean(float was, double along, double turned) {
+        double pull = along * 20 * Math.toRadians(turned) * 20 / 9.81;
+        float want = (float) Math.clamp(Math.toDegrees(Math.atan(pull)), -MAX_LEAN, MAX_LEAN);
+        float now = was + LEAN_RATE * (want - was);
+        return want == 0 && Math.abs(now) < 0.05f ? 0 : now;
+    }
+
     /** The heading after a tick of turning toward target (degrees), at a standstill's rate. */
     public static float turn(float yaw, float target) {
         return turn(yaw, target, 0);

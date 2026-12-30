@@ -152,7 +152,8 @@ GameTest `bike_recipe` crafts it.
   draws the item icons): diamond frame in EA blue, battery on the down tube, hub
   motor in the back wheel, octagon-rim wheels with four spokes across that turn with the distance rolled
   (`ElectricBike.wheel`), saddle, bars with grips, a lamp, a rack with the trunk, a kickstand that folds up when ridden.
-- `BikeRenderer`: parked it leans 8° onto the kickstand; fallen it lies on its side; hit, it rocks like a boat.
+- `BikeRenderer`: ridden it leans into its turns, up to 28° (`BikePhysics.lean`, from each client's own view of its motion; the rider leans
+  with it, `RiderPose.TILT`; the camera doesn't); parked it leans 8° onto the kickstand; fallen it lies on its side; hit, it rocks like a boat.
 - **The rider pedals** (Baughn 2026-10-28: the legs should sit on the pedals): `ElectricBike.crank` turns with the wheel
   (`GEAR` 2 wheel turns per crank turn) while the bike is driven (rolling forward and not slowing); coasting it
   freewheels, so the legs rest. Computed from motion on every client, so other players' riders pedal too. The bike's
