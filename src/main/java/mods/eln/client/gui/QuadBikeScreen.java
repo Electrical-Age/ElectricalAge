@@ -83,6 +83,14 @@ public class QuadBikeScreen extends AbstractContainerScreen<QuadBikeMenu> {
                 QuadBike.ACTION_SWITCH + i, () -> true);
             b.setHeight(12);
             refresh.add(() -> b.visible = VehicleModule.of(bike.module(place)) instanceof VehicleModule m && m.switchable());
+            Component[] said = {null};
+            refresh.add(() -> {   // (its tooltip also says what the module is doing, as the module's own does)
+                Component now = bike.status(place).orElse(null);
+                if (java.util.Objects.equals(now, said[0])) return;
+                said[0] = now;
+                var tip = Component.translatable("gui.eln.quad_bike.switch.tooltip");
+                b.setTooltip(Tooltip.create(now == null ? tip : tip.append("\n").append(now)));
+            });
         }
         refresh.forEach(Runnable::run);
     }
