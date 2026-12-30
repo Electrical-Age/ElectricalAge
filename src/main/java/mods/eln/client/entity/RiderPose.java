@@ -116,7 +116,7 @@ public final class RiderPose {
      * Astride the quad bike: the driver's feet on the footwells (forward and out from the hips), a passenger's legs out past
      * the driver over the fenders.
      */
-    static final float QUAD_LEGS = -0.72f, QUAD_OUT = 0.8f, REAR_LEGS = -1.35f, REAR_OUT = 0.65f;
+    static final float QUAD_LEGS = -0.72f, QUAD_OUT = 0.8f, REAR_LEGS = -1.35f, REAR_OUT = 0.85f, REAR_ARMS = 0.33f;
 
     static void quadBike(HumanoidModel<?> m, float steer) {
         boolean rear = steer == PASSENGER;
@@ -124,7 +124,11 @@ public final class RiderPose {
         m.rightLeg.yRot = rear ? REAR_OUT : QUAD_OUT;
         m.leftLeg.yRot = -m.rightLeg.yRot;
         m.rightLeg.zRot = m.leftLeg.zRot = 0;
-        if (rear) return;
+        if (rear) {   // (their arms back, clear of the driver)
+            m.rightArm.xRot += REAR_ARMS;
+            m.leftArm.xRot += REAR_ARMS;
+            return;
+        }
         // each hand to its grip, from the shoulder (10 px over the hips, 5 out), as the handlebars turn; a player's model is drawn at 15/16
         double hipY = (mods.eln.quadbike.QuadBike.SEAT_Y - 0.6) * 16 + 12 * 0.9375, hipZ = -mods.eln.quadbike.QuadBike.SEAT_Z * 16;
         double down = hipY / 0.9375 + 10 - mods.eln.quadbike.QuadBikeShape.BARS_Y / 0.9375, ahead = (hipZ - mods.eln.quadbike.QuadBikeShape.BARS_Z) / 0.9375;
