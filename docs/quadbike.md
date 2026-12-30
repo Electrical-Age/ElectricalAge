@@ -58,7 +58,8 @@ and `owner`: the tank's `tank` and `foul` ([quadcopter.md](quadcopter.md)), `lam
 
 ## Model and picture
 
-`QuadBikeShape` is in px and passes the checker (`QuadBikeShapeTest`: every module fitted and bare, steered wheels). Texture:
+It is 2.8 blocks long and 1.9 wide, on one-block wheels: between a go-cart and a car (Baughn 2026-12-30). Its hitbox is
+1.9 x 1.4, so nose and tail reach 0.4 past it. `QuadBikeShape` is in px and passes the checker (`QuadBikeShapeTest`: every module fitted and bare, steered wheels). Texture:
 `./gradlew quadBikeTexture`. Icons: `tools/quadbike/icon.py`. Riders sit in `RiderPose`'s QUAD pose. `QuadBikeHud` shows the
 bikes' speedometer, the fuel, and how long it lasts; or why the engine won't run (`QuadBike.cantRun`, as on the screen).
 

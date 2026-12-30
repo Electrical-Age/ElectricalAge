@@ -33,7 +33,7 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
     public QuadBikeRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
         model = new QuadBikeModel(ctx.bakeLayer(QuadBikeModel.LAYER));
-        shadowRadius = 0.9f;
+        shadowRadius = 1.3f;
     }
 
     @Override

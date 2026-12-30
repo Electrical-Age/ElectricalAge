@@ -21,21 +21,21 @@ public final class QuadBikeShape {
     public static final float GROUND = 24;
 
     /** Texture regions (u, v) and sizes; PAINT, FENDER, SEAT and TRUNK are neutral, tinted per dye group. */
-    public static final int[] PAINT = {0, 0}, FENDER = {34, 0}, SEAT = {70, 0}, LAMP = {98, 0}, TIRE = {98, 5}, TRUNK = {0, 15}, METAL = {42, 15},
-        ENGINE = {86, 15}, BLACK = {0, 28}, WOOD = {34, 28};
+    public static final int[] PAINT = {0, 0}, FENDER = {48, 0}, TRUNK = {0, 21}, BLACK = {66, 21}, METAL = {0, 43}, ENGINE = {70, 43}, LAMP = {114, 43},
+        SEAT = {0, 60}, WOOD = {36, 60}, TIRE = {60, 60};
     public static final int[][] REGIONS = {PAINT, FENDER, SEAT, LAMP, TIRE, TRUNK, METAL, ENGINE, BLACK, WOOD};
-    public static final int[][] REGION_SIZE = {{34, 15}, {36, 12}, {28, 10}, {12, 4}, {20, 8}, {42, 13}, {44, 13}, {32, 13}, {34, 14}, {14, 12}};
+    public static final int[][] REGION_SIZE = {{47, 21}, {58, 19}, {35, 12}, {12, 5}, {28, 12}, {65, 19}, {69, 17}, {43, 17}, {56, 22}, {22, 16}};
     public static final String[] REGION_NAME = {"paint", "fender", "seat", "lamp", "tire", "trunk", "metal", "engine", "black", "wood"};
-    public static final int TEX_W = 128, TEX_H = 64;
+    public static final int TEX_W = 128, TEX_H = 80;
 
     /** The wheels: their radius (with the knobs: QuadBike.WHEEL_RADIUS), the hubs' distance from the middle, fore and aft and to the side. */
-    public static final float R = QuadBike.WHEEL_RADIUS * 16, AXLE_Z = 9.5f, WHEEL_X = 8;
+    public static final float R = QuadBike.WHEEL_RADIUS * 16, AXLE_Z = 13.2f, WHEEL_X = 11.5f;
     /** The furthest the front wheels steer (degrees) before their tyres meet the body. */
     public static final float STEER = 25;
     /** The saddle's top, and the second seat's (px): where the riders sit. */
-    public static final float SADDLE_TOP = 14, REAR_SEAT_TOP = 19;
+    public static final float SADDLE_TOP = 15.8f, REAR_SEAT_TOP = 21.1f;
     /** The handlebars' pivot, and a grip's middle to the side of it. */
-    public static final float BARS_Y = 19, BARS_Z = -4.2f, GRIP_X = 6;
+    public static final float BARS_Y = 20.8f, BARS_Z = -4.2f, GRIP_X = 7;
 
     static final UvMap UV = EntityLayout.uv(TEX_W, TEX_H);
 
@@ -66,18 +66,18 @@ public final class QuadBikeShape {
         /** A fat off-road wheel: an octagon of tyre with knobs on its tread, a hub and spokes; it turns about its hub. */
         void wheel(String name, float x, float z) {
             Part w = part(name, null, x, R, z, 0, 0, 0).moving();
-            float r = R - 0.4f, seg = 2 * r * (float) Math.tan(Math.PI / 8) + 0.2f, half = 2;
+            float r = R - 0.4f, seg = 2 * r * (float) Math.tan(Math.PI / 8) + 0.2f, half = 3;
             for (int i = 0; i < 8; i++) {
                 float in = i % 2 == 0 ? 0 : 0.2f;   // (every other segment narrower: their sides would lie in one plane at the joints)
-                box(part(name + "_rim" + i, w, 0, 0, 0, (float) (i * Math.PI / 4), 0, 0), TIRE, -half + in, -r, -seg / 2, half - in, -r + 2.4f, seg / 2);
+                box(part(name + "_rim" + i, w, 0, 0, 0, (float) (i * Math.PI / 4), 0, 0), TIRE, -half + in, -r, -seg / 2, half - in, -r + 3.2f, seg / 2);
             }
             for (int i = 0; i < 16; i++) {
                 float a = i % 2 == 0 ? -half + 0.1f : 0.2f;
-                box(part(name + "_knob" + i, w, 0, 0, 0, (float) (i * Math.PI / 8), 0, 0), TIRE, a, -r - 0.4f, -0.6f, a + 1.7f, -r + 0.3f, 0.6f);
+                box(part(name + "_knob" + i, w, 0, 0, 0, (float) (i * Math.PI / 8), 0, 0), TIRE, a, -r - 0.4f, -0.6f, a + 2.7f, -r + 0.3f, 0.6f);
             }
             for (int i = 0; i < 4; i++)
-                box(part(name + "_spoke" + i, w, 0, 0, 0, (float) (i * Math.PI / 4), 0, 0), METAL, -0.6f + i * 0.1f, -r + 1, -0.5f, 0.6f - i * 0.1f, r - 1, 0.5f);
-            box(part(name + "_hub", w, 0, 0, 0, 0, 0, 0), METAL, -1.3f, -1.2f, -1.2f, 1.3f, 1.2f, 1.2f);
+                box(part(name + "_spoke" + i, w, 0, 0, 0, (float) (i * Math.PI / 4), 0, 0), METAL, -0.9f + i * 0.1f, -r + 1, -0.7f, 0.9f - i * 0.1f, r - 1, 0.7f);
+            box(part(name + "_hub", w, 0, 0, 0, 0, 0, 0), METAL, -1.8f, -1.7f, -1.7f, 1.8f, 1.7f, 1.7f);
         }
     }
 
@@ -88,51 +88,52 @@ public final class QuadBikeShape {
 
         // unpainted: the chassis with its footwells and axles, the engine under the saddle, exhaust, bumper, racks, headlights
         Part body = b.part("chassis");
-        b.box(body, BLACK, -3, 5, -10.5f, 3, 8.2f, 0.2f);
-        b.box(body, BLACK, -2.9f, 5.1f, -0.2f, 2.9f, 8.1f, 10.5f);
-        b.pair(body, BLACK, 2, 5.4f, -3.3f, 9, 6.2f, 3.4f);
-        for (float z : new float[]{-AXLE_Z, AXLE_Z}) b.box(body, METAL, -7, R - 0.6f, z - 0.6f, 7, R + 0.6f, z + 0.6f);
-        b.box(body, ENGINE, -4, 6.5f, -3, 4, 11, 4);
-        b.box(body, METAL, 3.1f, 8.4f, 2.5f, 4.5f, 9.8f, 13.4f);
-        b.box(body, BLACK, -3.5f, 6, -14.4f, 3.5f, 7.2f, -13.4f);
-        b.pair(body, BLACK, 1.6f, 6.1f, -13.6f, 2.6f, 7.1f, -10);
-        b.box(body, METAL, -6, 13.8f, -13, 6, 14.4f, -7);
-        for (float z : new float[]{-11.5f, -8.5f}) b.box(body, METAL, -2.5f, 12.5f, z, 2.5f, 14.1f, z + 1);
-        b.box(body, METAL, -7.4f, 13.4f, 10.4f, 7.4f, 14.1f, 16.4f);
-        for (float z : new float[]{10.8f, 12}) b.box(body, METAL, -2.4f, 12.6f, z, 2.4f, 13.8f, z + 0.8f);
-        b.box(body, METAL, -2, 13, -5.2f, 2, 13.9f, -3.2f);
-        b.box(b.part("stem", null, 0, 13.4f, BARS_Z, 0, 0, 0), METAL, -0.8f, 0, -0.8f, 0.8f, BARS_Y - 13.4f + 0.3f, 0.8f);
+        b.box(body, BLACK, -4.5f, 6.5f, -15.5f, 4.5f, 11, 0.2f);
+        b.box(body, BLACK, -4.4f, 6.6f, -0.2f, 4.4f, 10.9f, 15.5f);
+        b.pair(body, BLACK, 3.5f, 7, -4.4f, 14, 8.2f, 4.8f);
+        for (float z : new float[]{-AXLE_Z, AXLE_Z}) b.box(body, METAL, -10, R - 0.9f, z - 0.9f, 10, R + 0.9f, z + 0.9f);
+        b.box(body, ENGINE, -5.4f, 9, -3.6f, 5.4f, 13.9f, 5.7f);
+        b.box(body, METAL, 4.6f, 11.6f, 5, 6.2f, 13.2f, 19.2f);
+        b.box(body, BLACK, -5, 8, -20.8f, 5, 9.8f, -19.4f);
+        b.pair(body, BLACK, 2.4f, 8.1f, -19.6f, 3.8f, 9.7f, -14);
+        b.box(body, BLACK, -4, 10.9f, -18.8f, 4, 13, -18);
+        b.box(body, METAL, -9, 19.3f, -19.2f, 9, 20, -9.5f);
+        for (float z : new float[]{-17.2f, -12}) b.box(body, METAL, -3.5f, 17.3f, z, 3.5f, 19.6f, z + 1.2f);
+        b.box(body, METAL, -11, 18.6f, 12.9f, 11, 19.5f, 22.4f);
+        for (float z : new float[]{13.4f, 16.4f}) b.box(body, METAL, -3.4f, 17.2f, z, 3.4f, 19, z + 1.2f);
+        b.box(body, METAL, -2.6f, 18, -5.6f, 2.6f, 18.9f, -2.8f);
+        b.box(b.part("stem", null, 0, 18.4f, BARS_Z, 0, 0, 0), METAL, -1, 0, -1, 1, BARS_Y - 18.4f + 0.3f, 1);
         // body panels (dyed: group 0): the nose, the tank in front of the saddle, the tail
         Part panels = b.part("panels");
-        b.box(panels, PAINT, -3.5f, 8, -12, 3.5f, 13.2f, -5);
-        b.box(panels, PAINT, -3.2f, 8.1f, -5.4f, 3.2f, 13.6f, -1.2f);
-        b.box(panels, PAINT, -3.4f, 8, 4, 3.4f, 13.1f, 13);
+        b.box(panels, PAINT, -5, 10.4f, -18.4f, 5, 17.9f, -6);
+        b.box(panels, PAINT, -4.6f, 10.5f, -6.4f, 4.6f, 18.6f, -1.5f);
+        b.box(panels, PAINT, -5, 10.4f, 5.5f, 5, 17.6f, 18.4f);
         // the four fenders, their inner ends in the panels (group 1)
         Part fenders = b.part("fenders");
-        b.pair(fenders, FENDER, 3, 11.6f, -14, 10.3f, 12.6f, -4.6f);
-        b.pair(fenders, FENDER, 3, 11.7f, 4.6f, 10.3f, 12.7f, 14);
+        b.pair(fenders, FENDER, 4.4f, 16.3f, -21.6f, 15, 17.7f, -4.9f);
+        b.pair(fenders, FENDER, 4.4f, 16.2f, 5, 15, 17.4f, 21.6f);
         // the saddle (group 2), and the cargo box with its lid (group 3)
-        b.box(b.part("saddle"), SEAT, -2.8f, 11, -1.6f, 2.8f, SADDLE_TOP, 5.4f);
+        b.box(b.part("saddle"), SEAT, -4, 13.5f, -1.8f, 4, SADDLE_TOP, 6.4f);
         Part trunk = b.part("trunk");
-        b.box(trunk, TRUNK, -7, 13.9f, 10.8f, 7, 19, 16.2f);
-        b.box(trunk, TRUNK, -7.2f, 18.6f, 10.6f, 7.2f, 20, 16.4f);
+        b.box(trunk, TRUNK, -10.4f, 19.2f, 13.6f, 10.4f, 27, 21.9f);
+        b.box(trunk, TRUNK, -10.7f, 26.5f, 13.3f, 10.7f, 28.4f, 22.2f);
         // the headlights in the nose (their own part: they light up), and the handlebars, which steer with the front wheels
-        b.pair(b.part("lamps"), LAMP, 1, 9.6f, -12.5f, 3, 11.4f, -11.6f);
+        b.pair(b.part("lamps"), LAMP, 1.6f, 13.8f, -19.1f, 4.4f, 16.6f, -18);
         Part bars = b.part("bars", null, 0, BARS_Y, BARS_Z, 0, 0, 0).moving();
-        b.box(bars, METAL, -5, -0.5f, -0.5f, 5, 0.5f, 0.5f);
-        b.pair(bars, BLACK, GRIP_X - 1.4f, -0.7f, -0.7f, GRIP_X + 1.4f, 0.7f, 0.7f);
-        b.box(bars, BLACK, -1.2f, -0.3f, -1.6f, 1.2f, 1.1f, 0.9f);
+        b.box(bars, METAL, -6, -0.5f, -0.5f, 6, 0.5f, 0.5f);
+        b.pair(bars, BLACK, GRIP_X - 1.6f, -0.7f, -0.7f, GRIP_X + 1.6f, 0.7f, 0.7f);
+        b.box(bars, BLACK, -1.6f, -0.3f, -1.8f, 1.6f, 1.2f, 1.1f);
 
         // EA's modules. The floodlight: a mast on the front rack, its head turned forward
         Part mast = b.part("light_mast");
-        b.box(mast, METAL, 4, 13.9f, -9.5f, 5, 18.5f, -8.5f);
-        b.box(mast, BLACK, 2.4f, 17.5f, -10, 6.6f, 20.7f, -8);
-        b.box(b.part("light_glass"), LAMP, 2.8f, 17.9f, -10.4f, 6.2f, 20.3f, -9.7f);
+        b.box(mast, METAL, 6.4f, 19.8f, -14.4f, 7.6f, 23.4f, -13.2f);
+        b.box(mast, BLACK, 4.4f, 22.2f, -15.2f, 9.8f, 26.2f, -12.6f);
+        b.box(b.part("light_glass"), LAMP, 5, 22.8f, -15.7f, 9.2f, 25.6f, -14.9f);
         // the crafting table, folded against the cargo box's side
-        b.box(b.part("table"), WOOD, 6.8f, 13.9f, 11.2f, 8, 19.6f, 15.8f);
+        b.box(b.part("table"), WOOD, 10.2f, 19.3f, 14.2f, 11.9f, 26.2f, 21.2f);
         // the second seat, on a post on the tail in front of the cargo box: high enough to look over the driver
-        b.box(b.part("rear_seat"), SEAT, -2.7f, 17, 5.6f, 2.7f, REAR_SEAT_TOP, 10.4f);
-        b.box(b.part("rear_seat_post"), METAL, -1.8f, 12.9f, 6.6f, 1.8f, 17.3f, 9.4f);
+        b.box(b.part("rear_seat"), SEAT, -4, 18.9f, 6.2f, 4, REAR_SEAT_TOP, 12.7f);
+        b.box(b.part("rear_seat_post"), METAL, -2.6f, 17.2f, 7.4f, 2.6f, 19.3f, 11.6f);
         return b.m;
     }
 

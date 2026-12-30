@@ -62,7 +62,7 @@ class QuadBikeShapeTest {
     /** The front tyres clear the body and the footwells however they steer: each solid's corners against the wheel's box, turned. */
     @Test
     void theFrontWheelsSteerClear() {
-        double r = QuadBikeShape.R + 0.05, half = 2;
+        double r = QuadBikeShape.R + 0.05, half = 3;
         for (double deg = -QuadBikeShape.STEER; deg <= QuadBikeShape.STEER; deg += 5)
             for (Solid s : QuadBikeShape.model().solids) {
                 if (s.part.movingAncestor() != null || s.part.name.equals("chassis") && s.material == QuadBikeShape.METAL) continue;   // (the axles run into the hubs)
@@ -81,11 +81,11 @@ class QuadBikeShapeTest {
     @Test
     void aClickPaintsThePartItLooksAt() {
         // from the right, 2 blocks out, level with the part
-        assertEquals(0, QuadBikeShape.pick(new double[]{2, 10 / 16.0, -10.0 / 16}, new double[]{-1, 0, 0}, p -> true), "the nose");
-        assertEquals(1, QuadBikeShape.pick(new double[]{2, 12.1 / 16, 10.0 / 16}, new double[]{-1, 0, 0}, p -> true), "a rear fender");
+        assertEquals(0, QuadBikeShape.pick(new double[]{2, 13 / 16.0, -16.0 / 16}, new double[]{-1, 0, 0}, p -> true), "the nose");
+        assertEquals(1, QuadBikeShape.pick(new double[]{2, 16.8 / 16, 10.0 / 16}, new double[]{-1, 0, 0}, p -> true), "a rear fender");
         assertEquals(2, QuadBikeShape.pick(new double[]{0, 2, 2.0 / 16}, new double[]{0, -1, 0}, p -> true), "the saddle from above");
-        assertEquals(3, QuadBikeShape.pick(new double[]{0, 17 / 16.0, 3}, new double[]{0, 0, -1}, p -> true), "the cargo box from behind");
-        double[] tail = {0, 2, 8 / 16.0}, down = {0, -1, 0};
+        assertEquals(3, QuadBikeShape.pick(new double[]{0, 23 / 16.0, 3}, new double[]{0, 0, -1}, p -> true), "the cargo box from behind");
+        double[] tail = {0, 2, 9 / 16.0}, down = {0, -1, 0};
         assertEquals(2, QuadBikeShape.pick(tail, down, p -> true), "the second seat");
         assertEquals(0, QuadBikeShape.pick(tail, down, p -> false), "the tail under it, without that module");
     }
@@ -107,14 +107,27 @@ class QuadBikeShapeTest {
         for (boolean modules : new boolean[]{false, true}) {
             List<org.erisia.cad.Face> faces = new ArrayList<>();
             for (Solid s : QuadBikeShape.model().solids) if (modules || QuadBikeShape.module(s.part.name) == null) faces.addAll(s.faces());
+            if (modules) {   // (two riders, and a player beside it, for scale)
+                double h = 15.0 / 16;
+                double[][] at = {{0, (QuadBike.SEAT_Y - 0.6) * 16 + 12 * h, -QuadBike.SEAT_Z * 16, 1}, {0, (QuadBike.REAR_SEAT_Y - 0.6) * 16 + 12 * h, -QuadBike.REAR_SEAT_Z * 16, 1}, {26, 12 * h, 0, 0}};
+                var figures = new org.erisia.cad.Model();
+                for (int i = 0; i < at.length; i++) {
+                    double x = at[i][0], y = at[i][1], z = at[i][2];
+                    var part = figures.part("figure" + i, null, 0, 0, 0, 0, 0, 0);
+                    double[][] boxes = {{-4, 0, -2, 4, 12, 2}, {-3.75, 12.1, -4, 3.75, 20, 4}, at[i][3] == 0 ? new double[]{-4, -12, -2, 4, -0.1, 2} : new double[]{-6, -7, -7, -3, 0, -2}, at[i][3] == 0 ? null : new double[]{3, -7, -7, 6, 0, -2}};
+                    for (double[] b : boxes) if (b != null) faces.addAll(figures.add(new Box((float) (x + b[0] * h), (float) (y + b[1] * h), (float) (z + b[2] * h), (float) (x + b[3] * h), (float) (y + b[4] * h), (float) (z + b[5] * h)))
+                        .in(part).tex(0, 0).material(QuadBikeShape.SEAT).named(part.name).uv(QuadBikeShape.UV).faces());
+                }
+            }
             List<org.erisia.cad.preview.Raster> pics = new ArrayList<>();
             for (double[] view : new double[][]{{35, -25}, {-145, -25}, {90, -5}, {0, -5}}) {
                 var r = new org.erisia.cad.preview.Raster(480, 0xFFB8C4D0);
                 r.draw(faces, (f, u, v) -> {
+                    if (f.solid.part.name.startsWith("figure")) return new int[]{0xFFC05038, 0xFF58A0A0, 0xFFB8A070}[f.solid.part.name.charAt(6) - '0'];
                     int c = tex.get(Math.min(tex.w - 1, (int) (u * tex.w)), Math.min(tex.h - 1, (int) (v * tex.h)));
                     int g = QuadBikeShape.group(f.solid.part.name);
                     return g < 0 ? c : org.erisia.cad.preview.Raster.tint(c, 0xFF000000 | tint[g]);
-                }, view[0], view[1], new double[]{-13, 0, -17, 13, 24, 17});
+                }, view[0], view[1], modules ? new double[]{-24, 0, -24, 24, 42, 24} : new double[]{-18, 0, -23, 18, 30, 23});
                 pics.add(r);
             }
             org.erisia.cad.preview.Raster.writeRow(java.nio.file.Path.of(dir, "quadbike" + (modules ? "-modules" : "") + ".png"), pics);

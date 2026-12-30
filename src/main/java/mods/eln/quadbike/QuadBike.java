@@ -56,9 +56,9 @@ public class QuadBike extends RiddenVehicle {
     public static final int CARGO = 1, CARGO_SLOTS = 27, CHARGER = CARGO + CARGO_SLOTS, CHARGER_SLOTS = 4, MODULES = CHARGER + CHARGER_SLOTS,
         MODULE_SLOTS = VehicleModule.Place.values().length, SLOTS = MODULES + MODULE_SLOTS;
 
-    public static final float WIDTH = 1.4f, HEIGHT = 1.2f;
+    public static final float WIDTH = 1.9f, HEIGHT = 1.4f;
     /** The wheels' radius in blocks, for turning them with the distance rolled. */
-    public static final float WHEEL_RADIUS = 5.5f / 16;
+    public static final float WHEEL_RADIUS = 8f / 16;
     /** Slower than this (b/t) counts as stopped: 0.05 b/s. */
     static final double STOPPED = 0.0025;
     /** How long the engine runs on after the last need of it (ticks). */
@@ -75,7 +75,7 @@ public class QuadBike extends RiddenVehicle {
     /** How fast the speed the burn goes by follows the bike's (over about a second: the rider's moves arrive bunched). */
     static final double SPEED_SMOOTH = 0.05;
     /** Where the lamps sit on the bike (forward, up; blocks). */
-    static final double LAMP_FORWARD = 0.8, LAMP_UP = 0.8;
+    static final double LAMP_FORWARD = 1.2, LAMP_UP = 0.95;
 
     static final EntityDataAccessor<Boolean> DATA_ENGINE = SynchedEntityData.defineId(QuadBike.class, EntityDataSerializers.BOOLEAN);
     /** Can the engine run: fuel it burns, and not under water (the server decides; the rider's client drives by it). */
@@ -608,14 +608,14 @@ public class QuadBike extends RiddenVehicle {
     }
 
     /** Where a rider is attached (blocks: up, forward), with the player's 0.6 vehicle attachment: hips just over the saddle, and the seat behind it (QuadBikeShape). */
-    public static final double SEAT_Y = 0.79, SEAT_Z = -0.15, REAR_SEAT_Y = 1.11, REAR_SEAT_Z = -0.52;
+    public static final double SEAT_Y = 0.9, SEAT_Z = -0.15, REAR_SEAT_Y = 1.24, REAR_SEAT_Z = -0.58;
     /** Where the passenger is with a ceiling two blocks up: their eyes under it (the driver's always are), or they would suffocate. */
-    public static final double REAR_SEAT_DUCKED_Y = 0.85;
+    public static final double REAR_SEAT_DUCKED_Y = 0.93;
 
     /** Is there anything in the room the passenger's head needs over two blocks up? */
     private boolean lowCeiling() {
         Vec3 seat = position().add(new Vec3(0, 0, REAR_SEAT_Z).yRot(-getYRot() * Mth.DEG_TO_RAD));
-        return !level().noBlockCollision(this, new net.minecraft.world.phys.AABB(seat.x - 0.3, seat.y + 1.95, seat.z - 0.3, seat.x + 0.3, seat.y + 2.35, seat.z + 0.3));
+        return !level().noBlockCollision(this, new net.minecraft.world.phys.AABB(seat.x - 0.3, seat.y + 1.95, seat.z - 0.3, seat.x + 0.3, seat.y + 2.4, seat.z + 0.3));
     }
 
     @Override

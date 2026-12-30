@@ -20,7 +20,7 @@ public class FloodlightItem extends ModuleItem {
     public static final int LIGHT = 15;
     static final double[] AT = {1, 5, 9};
     /** Where its head is on the bike (blocks forward and up). */
-    static final double FORWARD = 0.6, UP = 1.2;
+    static final double FORWARD = 0.9, UP = 1.5;
 
     public FloodlightItem(Item.Properties p) {
         super(p, Place.LIGHT);
