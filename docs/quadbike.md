@@ -39,7 +39,7 @@ slot, so modules never compete.
 |---|---|
 | Floodlight (LIGHT) | 50 W. Switched off until its button on the screen is used (the engine runs for it). Half a second after the bike stops, it puts light blocks 1, 5 and 9 blocks ahead, as far as nothing is in the way. Off while moving: light blocks would lag behind. |
 | Crafting Table (CRAFTING) | A tab in the right-hand panel; JEI's transfer works. |
-| Second Seat (SEAT) | A passenger. Taken off, the passenger gets off. |
+| Second Seat (SEAT) | A passenger, who looks over the driver's head, and ducks under a ceiling two blocks up. Taken off, the passenger gets off. |
 | FRAME | None in EA. It is there for another mod's module. |
 
 Another mod's module:

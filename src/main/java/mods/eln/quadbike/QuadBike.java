@@ -609,11 +609,19 @@ public class QuadBike extends RiddenVehicle {
 
     /** Where a rider is attached (blocks: up, forward), with the player's 0.6 vehicle attachment: hips just over the saddle, and the seat behind it (QuadBikeShape). */
     public static final double SEAT_Y = 0.79, SEAT_Z = -0.15, REAR_SEAT_Y = 1.11, REAR_SEAT_Z = -0.52;
+    /** Where the passenger is with a ceiling two blocks up: their eyes under it (the driver's always are), or they would suffocate. */
+    public static final double REAR_SEAT_DUCKED_Y = 0.85;
+
+    /** Is there anything in the room the passenger's head needs over two blocks up? */
+    private boolean lowCeiling() {
+        Vec3 seat = position().add(new Vec3(0, 0, REAR_SEAT_Z).yRot(-getYRot() * Mth.DEG_TO_RAD));
+        return !level().noBlockCollision(this, new net.minecraft.world.phys.AABB(seat.x - 0.3, seat.y + 1.95, seat.z - 0.3, seat.x + 0.3, seat.y + 2.35, seat.z + 0.3));
+    }
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
         boolean rear = getPassengers().indexOf(passenger) > 0;
-        return new Vec3(0, rear ? REAR_SEAT_Y : SEAT_Y, rear ? REAR_SEAT_Z : SEAT_Z).yRot(-getYRot() * Mth.DEG_TO_RAD);
+        return new Vec3(0, rear ? lowCeiling() ? REAR_SEAT_DUCKED_Y : REAR_SEAT_Y : SEAT_Y, rear ? REAR_SEAT_Z : SEAT_Z).yRot(-getYRot() * Mth.DEG_TO_RAD);
     }
 
     @Override
@@ -708,7 +716,7 @@ public class QuadBike extends RiddenVehicle {
         NonNullList<ItemStack> m = NonNullList.withSize(MODULE_SLOTS, ItemStack.EMPTY);
         load.modules().copyInto(m);
         for (int i = 0; i < MODULE_SLOTS; i++) trunk.setItem(MODULES + i, m.get(i).copyWithCount(1));
-        entityData.set(DATA_OFF, (byte) load.off());   // (after the modules: a new one starts switched on)
+        entityData.set(DATA_OFF, (byte) load.off());   // (after the modules: putting one in sets its switch)
         syncFuel();
     }
 

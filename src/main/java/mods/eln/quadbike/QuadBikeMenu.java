@@ -37,7 +37,7 @@ public class QuadBikeMenu extends AbstractContainerMenu {
         INV_END = CARGO_END + 36, FUEL = INV_END, CHARGER = FUEL + 1, MODULES = CHARGER + QuadBike.CHARGER_SLOTS, BAG = MODULES + QuadBike.MODULE_SLOTS;
     /** Where the slots are, from the middle panel's corner. */
     public static final int LEFT_W = 112, GAP = 4, LEFT_X = -LEFT_W - GAP, RIGHT_X = 176 + GAP, CARGO_Y = 18, INV_Y = 85,
-        FUEL_X = LEFT_X + 9, FUEL_Y = 31, UNITS_X = LEFT_X + 15, CHARGER_Y = 85, MODULES_Y = 121, GRID_X = RIGHT_X + 30, TAB_Y = 26;
+        FUEL_X = LEFT_X + 9, FUEL_Y = 31, UNITS_X = LEFT_X + 20, CHARGER_Y = 85, MODULES_Y = 121, GRID_X = RIGHT_X + 30, TAB_Y = 26;
     /** Menu buttons of its own: the crafting tab, and from BUTTON_BAG a bag in that cargo slot (the bike's own from VehicleTrunkMenu.FIRST_ACTION). */
     public static final int BUTTON_CRAFTING = 1, BUTTON_BAG = 100;
     /** How many bags get a tab (with the crafting table's, the panel's width). */

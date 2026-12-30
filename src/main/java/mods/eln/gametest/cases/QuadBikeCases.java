@@ -380,6 +380,13 @@ public final class QuadBikeCases {
                 q.positionRider(p);
                 q.positionRider(p2);
                 ctx.check("behind the driver", p2.getZ() < p.getZ() - 0.2, p2.getZ() + " " + p.getZ());
+                ctx.check("looking over the driver's head", p2.getEyeY() > p.getEyeY() + 0.28, p2.getEyeY() - p.getEyeY() + "");
+                BlockPos roof = q.blockPosition().above(2);
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) ctx.level().setBlockAndUpdate(roof.offset(dx, 0, dz), Blocks.STONE.defaultBlockState());
+                q.positionRider(p);
+                q.positionRider(p2);
+                ctx.check("under a two-high ceiling nobody's head is in it", !p.isInWall() && !p2.isInWall(), p.getEyeY() - q.getY() + " " + (p2.getEyeY() - q.getY()));
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) ctx.level().setBlockAndUpdate(roof.offset(dx, 0, dz), Blocks.AIR.defaultBlockState());
                 q.trunk.setItem(QuadBike.MODULES + Place.SEAT.ordinal(), ItemStack.EMPTY);
                 ctx.check("taken off, its passenger is put down", p2.getVehicle() == null && p.getVehicle() == q, "" + q.getPassengers());
                 ctx.check("a slot takes only its own module, and one", !QuadBike.fits(QuadBike.MODULES + Place.LIGHT.ordinal(), module(Place.SEAT))
