@@ -109,7 +109,7 @@ final class XRayCase implements TestCase {
             int with = vertices(d, s);
             XRayScannerDescriptor.pictures = q -> null;
             int without = vertices(d, s);
-            ctx.check("xray: a running scanner with a picture draws it", without > 0 && with >= without + 4 * XRayScannerDescriptor.RES_W * XRayScannerDescriptor.RES_H,
+            ctx.check("xray: a running scanner with a picture draws it", without > 0 && with > without + 4 * XRayScannerDescriptor.RES_W * (XRayScannerDescriptor.RES_H - 1),   // (without one it draws a line of text there)
                 with + " vertices, " + without + " without");
         } finally {
             XRayScannerDescriptor.pictures = old;
