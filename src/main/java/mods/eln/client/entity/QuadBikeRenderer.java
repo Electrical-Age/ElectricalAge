@@ -79,8 +79,8 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
 
     /** The parts that turn, drawn on their own. */
     private static final java.util.Set<String> TURNING = java.util.Set.of("wheel", "tread", "bars");
-    /** From this far off (blocks) the fine parts (details, the tyres' tread: a third of its triangles) aren't drawn. */
-    static final double FINE = 40;
+    /** From this far off (blocks) the fine parts (details, the tyres' tread) aren't drawn. */
+    static final double FINE = 32;
 
     private static void parts(Obj3D obj, QuadBikeRenderState s) {
         // (the model is centred on a block standing on the ground; x to the right, the front toward -z)

@@ -44,8 +44,10 @@ public final class LoftKit {
         return m;
     }
 
+    /** Is d within 0.02 px of the plane of a, b and c (well under the checker's EPS)? Then one face does, and is drawn as one quad. */
     static boolean flat(double[] a, double[] b, double[] c, double[] d) {
-        return Math.abs(dot(cross(sub(b, a), sub(c, a)), sub(d, a))) < 1e-7;
+        double[] n = cross(sub(b, a), sub(c, a));
+        return Math.abs(dot(n, sub(d, a))) <= 0.02 * len(n);
     }
 
     /** A tube along these points, bent in one piece (a ring of n corners at each, square to the way through it). */

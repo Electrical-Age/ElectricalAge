@@ -114,41 +114,41 @@ public final class QuadBikeParts {
         return OilKit.obox(v(x, r * rad[1], r * rad[2]), ax2, rad2, tan1, hx, out, along, "tread");
     }
 
-    // ---- the fixed, unpainted parts
+    // ---- the fixed, unpainted parts; fine: what goes with the details
 
-    static List<Mesh> chassis() {
+    static List<Mesh> chassis(List<Mesh> fine) {
         List<Mesh> m = new ArrayList<>();
         // the frame: two rails swept up at both ends, joined across; a skid plate; the gear cases in the middle
         pair(m, pipe("frame", 0.65, 6, bent(2.5, 3, false, v(3, 12.5, -19.2), v(3.4, 6.8, -16.6), v(3.6, 6.6, -4), v(3.6, 6.6, 15.5), v(3, 12.8, 19))));
-        for (double z : new double[]{-16.2, -5.2, 5.4, 15.4}) m.add(rod(v(-3.5, 6.75, z), v(3.5, 6.75, z), 0.5, "frame", 6));
+        for (double z : new double[]{-16.2, -5.2, 5.4, 15.4}) fine.add(rod(v(-3.5, 6.75, z), v(3.5, 6.75, z), 0.5, "frame", 6));
         m.add(box(-3.4, 5.7, -15.8, 3.4, 6.2, 15, "alloy"));
         m.add(tilted(v(0, 7.05, -17.4), -0.62, 3.4, 0.25, 2.1, "alloy"));
         m.add(box(-2.4, 6.45, -16.4, 2.4, 11.5, -5, "plastic"));
         m.add(box(-2.4, 6.45, 5.8, 2.4, 12, 17, "plastic"));
         // the footwells: a tread plate with grips, an outer bar, outriggers under it
         pair(m, loft("plastic", deck(7.1, 9, 0, 4.9, 4.3, 0.6), deck(7.85, 9, 0, 5.0, 4.4, 0.6)));
-        for (int i = -2; i <= 2; i++) pair(m, box(5.4, 7.8, i * 1.4 - 0.22, 12.8, 8.2, i * 1.4 + 0.22, "alloy"));
+        for (int i = -2; i <= 2; i++) pair(fine, box(5.4, 7.8, i * 1.4 - 0.22, 12.8, 8.2, i * 1.4 + 0.22, "alloy"));
         pair(m, pipe("frame", 0.55, 6, bent(1.2, 2, false, v(3.5, 6.6, -3.4), v(14.1, 7.2, -3.4), v(14.1, 7.2, 3.4), v(3.5, 6.6, 3.4))));
-        nose(m);
-        racks(m);
+        nose(m, fine);
+        racks(m, fine);
         // the tail: lamp housings, a bumper, a tow ball
         pair(m, box(1.7, 14.5, 19, 3.9, 16.6, 20.6, "plastic"));
         m.add(pipe("frame", 0.55, 6, bent(1.6, 3, false, v(-3.1, 9, 16.6), v(-4.6, 9.4, 21.4), v(4.6, 9.4, 21.4), v(3.1, 9, 16.6))));
         m.add(box(-1.1, 8.9, 16.6, 1.1, 9.8, 23, "darksteel"));
-        m.add(prism('y', 0, 22.3, 0.35, 9.7, 10.6, "alloy", 8));
-        m.add(prism('y', 0, 22.3, 0.7, 10.5, 11.5, "alloy", 8));
+        fine.add(prism('y', 0, 22.3, 0.35, 9.7, 10.6, "alloy", 8));
+        fine.add(prism('y', 0, 22.3, 0.7, 10.5, 11.5, "alloy", 8));
         // the socket panel of the charger (left), copper contacts on a cream insulator
         m.add(box(-5.5, 13, 7.4, -4.4, 16, 10.8, "plastic"));
         for (double z : new double[]{8.3, 9.9}) {
-            m.add(prism('x', 14.5, z, 0.6, -5.8, -5.4, "ceramic", 8));
-            m.add(prism('x', 14.5, z, 0.32, -6.1, -5.7, "copper", 6));
+            fine.add(prism('x', 14.5, z, 0.6, -5.8, -5.4, "ceramic", 8));
+            fine.add(prism('x', 14.5, z, 0.32, -6.1, -5.7, "copper", 6));
         }
         return m;
     }
 
-    /** What is too small or too hidden to miss from afar: the suspension, the engine, the cargo box's ironwork. */
-    static List<Mesh> details() {
-        List<Mesh> m = new ArrayList<>();
+    /** What is too small or too hidden to miss from afar: the suspension, the engine, the winch, the racks' slats, the cargo box's ironwork. */
+    static List<Mesh> details(List<Mesh> fine) {
+        List<Mesh> m = new ArrayList<>(fine);
         for (int s = -1; s <= 1; s += 2) suspension(m, s * AXLE_Z);
         engine(m);
         fittings(m);
@@ -203,7 +203,7 @@ public final class QuadBikeParts {
     }
 
     /** What is on the nose: the grille, the headlight pods, the brush guard with the winch, the dash's stem. */
-    static void nose(List<Mesh> m) {
+    static void nose(List<Mesh> m, List<Mesh> fine) {
         m.add(box(-2.5, 12.2, -20.7, 2.5, 14.9, -19.5, "plastic"));
         for (int i = 0; i < 4; i++) m.add(box(-2.1, 12.5 + i * 0.6, -20.9, 2.1, 12.8 + i * 0.6, -20.5, "alloy"));
         pair(m, prism('z', 5.1, 15.3, 1.5, -20.6, -16.5, "plastic", 14, 1.9, Double.NaN).mapped(p -> p[2] = -37.1 - p[2], true));
@@ -213,11 +213,11 @@ public final class QuadBikeParts {
         for (double x : new double[]{-1.2, 1.2}) m.add(rod(v(x, 11.5, -22.2), v(x, 17.6, -22.2), 0.32, "frame", 6));
         pair(m, rod(v(3.3, 16.6, -22.1), v(3.3, 16.9, -17.6), 0.4, "frame", 6));
         // the winch: a drum of cable between two cases, on a plate; its hook at the front
-        m.add(box(-3.5, 7.6, -21.6, 3.5, 8.2, -16.6, "darksteel"));
-        pair(m, box(1.9, 8.1, -21, 3.2, 10.4, -18.6, "plastic"));
-        m.add(prism('x', 9.3, -19.8, 0.95, -2, 2, "cable", 10));
-        m.add(box(-1.3, 8.1, -22, 1.3, 9.9, -21.5, "alloy"));
-        m.add(hoop("red", 0.28, 6, bent(0.5, 2, true, v(0, 9.4, -22), v(0, 9.4, -23.4), v(0, 7.9, -23.4), v(0, 7.9, -22))));
+        fine.add(box(-3.5, 7.6, -21.6, 3.5, 8.2, -16.6, "darksteel"));
+        pair(fine, box(1.9, 8.1, -21, 3.2, 10.4, -18.6, "plastic"));
+        fine.add(prism('x', 9.3, -19.8, 0.95, -2, 2, "cable", 10));
+        fine.add(box(-1.3, 8.1, -22, 1.3, 9.9, -21.5, "alloy"));
+        fine.add(hoop("red", 0.28, 6, bent(0.5, 2, true, v(0, 9.4, -22), v(0, 9.4, -23.4), v(0, 7.9, -23.4), v(0, 7.9, -22))));
         // the steering column's cowl
         m.add(loft("plastic", sec(-7.6, 1.5, 1.9, 1.3, 17.4, 17.9, 18.7, 19.2), sec(-5.4, 1.8, 2.3, 1.6, 17.4, 18, 19.4, 19.8), sec(-3.4, 1.6, 2.0, 1.4, 17, 17.6, 18.9, 19.4)));
         m.add(rod(v(0, 18.6, BARS_Z), v(0, BARS_Y, BARS_Z), 0.6, "alloy", 10));
@@ -226,16 +226,16 @@ public final class QuadBikeParts {
     }
 
     /** The tube racks: the front one with a raised rail, the rear one under the cargo box. */
-    static void racks(List<Mesh> m) {
+    static void racks(List<Mesh> m, List<Mesh> fine) {
         m.add(hoop("frame", 0.45, 6, bent(1.6, 3, true, v(-9.4, 19.9, -19.6), v(9.4, 19.9, -19.6), v(9.4, 19.9, -9.9), v(-9.4, 19.9, -9.9))));
-        for (double x : new double[]{2.2, 5.6}) pair(m, rod(v(x, 19.9, -19.6), v(x, 19.9, -9.9), 0.32, "frame", 6));
+        for (double x : new double[]{2.2, 5.6}) pair(fine, rod(v(x, 19.9, -19.6), v(x, 19.9, -9.9), 0.32, "frame", 6));
         m.add(pipe("frame", 0.38, 6, bent(1.3, 3, false, v(-9.4, 19.9, -12.6), v(-9.4, 21.9, -14.6), v(-9.4, 21.9, -19.6), v(9.4, 21.9, -19.6), v(9.4, 21.9, -14.6), v(9.4, 19.9, -12.6))));
-        for (double x : new double[]{2.2, 7}) pair(m, rod(v(x, 19.9, -19.6), v(x, 21.9, -19.6), 0.32, "frame", 6));
-        for (double z : new double[]{-17, -10.4}) pair(m, rod(v(5.6, 16.6, z), v(5.6, 19.9, z), 0.42, "frame", 6));
+        for (double x : new double[]{2.2, 7}) pair(fine, rod(v(x, 19.9, -19.6), v(x, 21.9, -19.6), 0.32, "frame", 6));
+        for (double z : new double[]{-17, -10.4}) pair(fine, rod(v(5.6, 16.6, z), v(5.6, 19.9, z), 0.42, "frame", 6));
         m.add(hoop("frame", 0.45, 6, bent(1.6, 3, true, v(-11, 18.9, 12.9), v(11, 18.9, 12.9), v(11, 18.9, 22.5), v(-11, 18.9, 22.5))));
-        for (double x : new double[]{3, 7.4}) pair(m, rod(v(x, 18.9, 12.9), v(x, 18.9, 22.5), 0.35, "frame", 6));
-        for (double z : new double[]{13.6, 18}) pair(m, rod(v(7.4, 16.6, z), v(7.4, 18.9, z), 0.42, "frame", 6));
-        pair(m, rod(v(3, 16.4, 16), v(3, 18.9, 16), 0.42, "frame", 6));
+        for (double x : new double[]{3, 7.4}) pair(fine, rod(v(x, 18.9, 12.9), v(x, 18.9, 22.5), 0.35, "frame", 6));
+        for (double z : new double[]{13.6, 18}) pair(fine, rod(v(7.4, 16.6, z), v(7.4, 18.9, z), 0.42, "frame", 6));
+        pair(fine, rod(v(3, 16.4, 16), v(3, 18.9, 16), 0.42, "frame", 6));
     }
 
     /** The cargo box's ironwork: two bands over it, latches behind, hinges in front, a handle, reflectors. */
@@ -402,6 +402,10 @@ public final class QuadBikeParts {
         for (double z : new double[]{7.8, 11.4}) pair(m, rod(v(2.6, 18, z), v(2.6, 19.8, z), 0.5, "frame", 8));
         m.add(box(-3.4, 19, 6.8, 3.4, 19.5, 12.5, "darksteel"));
         pair(m, pipe("alloy", 0.32, 6, bent(1, 3, false, v(3, 19.3, 8.4), v(5.2, 19.6, 8.6), v(5.2, 21.6, 10), v(5.2, 21.6, 12.2), v(3, 19.3, 12))));   // (grab rails)
+        // footrests, out from the rear fenders
+        pair(m, box(8.4, 16.2, 0.8, 12.4, 16.8, 5.4, "darksteel"));
+        pair(m, box(9, 13.2, 3.9, 11.8, 16.5, 6.6, "darksteel"));
+        for (double z : new double[]{1.4, 2.6, 3.8}) pair(m, box(8.7, 16.7, z, 12.1, 17.05, z + 0.4, "alloy"));
         for (double x : new double[]{-2, 2}) m.add(rod(v(x, 19.2, 12.2), v(x, 25, 12.9), 0.4, "alloy", 6));
         return m;
     }
@@ -459,7 +463,7 @@ public final class QuadBikeParts {
 
     static List<NodeModel> models() {
         NodeModel n = new NodeModel("quadbike", "dye");
-        List<Mesh> chassis = chassis();
+        List<Mesh> fine = new ArrayList<>(), chassis = chassis(fine);
         chassis.addAll(flares());
         n.part("chassis", placed(chassis, "bike"));
         n.part("panels", placed(panels(), "bike"));
@@ -468,7 +472,7 @@ public final class QuadBikeParts {
         n.part("trunk", placed(trunk(), "bike"));
         n.part("lamps", placed(lamps(), "bike"));
         n.part("taillights", placed(taillights(), "bike"));
-        n.part("details", placed(details(), "bike"));
+        n.part("details", placed(details(fine), "bike"));
         n.part("wheel", placed(onHub(wheel()), "wheel"));
         n.part("tread", placed(onHub(tread()), "wheel"));
         for (String p : new String[]{"wheel", "tread"}) n.origin(p, WHEEL_X + 8, R, 8 - AXLE_Z);
