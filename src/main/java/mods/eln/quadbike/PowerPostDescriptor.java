@@ -55,7 +55,7 @@ public class PowerPostDescriptor extends TransparentNodeDescriptor implements Fr
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void addInformation(ItemStack stack, Player player, List list, boolean par4) {
         super.addInformation(stack, player, list, par4);
-        list.add(tr("Park a Quad Bike within %1$ blocks and its engine powers what is connected here.", (int) PowerPostElement.REACH));
+        list.add(tr("Park a Quad Bike within %1$ blocks to power cables wired to the back.", (int) PowerPostElement.REACH));
         ItemTooltips.detail(list, tr("Up to %1$. The engine starts and stops by itself.", mods.eln.api.Meters.watts(RATED_WATTS)));
     }
 }

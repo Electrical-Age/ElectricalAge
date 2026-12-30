@@ -149,7 +149,7 @@ public class PowerPostElement extends TransparentNodeElement implements MachineP
     public Map<String, String> getWaila() {
         var info = ProbeLines.of();
         Entity v = vehicle();
-        info.headline(I18N.tr("Vehicle"), v == null ? I18N.tr("None parked in reach")
+        info.headline(I18N.tr("Vehicle"), v == null ? I18N.tr("None in range")
             : v instanceof QuadBike q && q.cantRun() != null ? q.cantRun().getString() : v.getName().getString());
         machine.wailaLines().forEach(info::headline);
         return info;

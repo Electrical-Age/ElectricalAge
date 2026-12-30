@@ -14,7 +14,7 @@ final class LeadGeometry {
     private static final Identifier RUBBER = Identifier.withDefaultNamespace("textures/block/black_concrete.png");
     static final int PIECES = 14;
     /** Half its thickness, and how far its middle hangs (blocks; a share of its length more). */
-    static final double HALF = 0.032, SAG = 0.12, SAG_SHARE = 0.12;
+    static final double HALF = 0.032, SAG = 0.08, SAG_SHARE = 0.08;
 
     private LeadGeometry() {
     }
