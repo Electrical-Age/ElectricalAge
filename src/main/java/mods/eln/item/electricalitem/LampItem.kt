@@ -42,8 +42,8 @@ abstract class LampItem(name: String) : GenericItemUsingDamageDescriptor(name) {
                 if (head.item is mods.eln.item.headlamp.HeadlampItem) best = maxOf(best, (head.item as mods.eln.item.headlamp.HeadlampItem).light(head))
             }
             val bike = entity.vehicle
-            if (bike is mods.eln.bike.ElectricBike && bike.lampOn() && bike.controllingPassenger === entity)
-                best = maxOf(best, mods.eln.bike.ElectricBike.LAMP_LIGHT)
+            if (bike is mods.eln.vehicle.RiddenVehicle && bike.lampOn() && bike.controllingPassenger === entity)
+                best = maxOf(best, mods.eln.vehicle.RiddenVehicle.LAMP_LIGHT)
             return best
         }
 

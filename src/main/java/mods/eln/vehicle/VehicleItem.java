@@ -42,7 +42,7 @@ public class VehicleItem extends Item {
         v.snapTo(at.getX() + 0.5, y, at.getZ() + 0.5, yaw, 0);
         if (!level.noCollision(v, v.getBoundingBox())) return InteractionResult.FAIL;
         v.setCustomName(ctx.getItemInHand().get(net.minecraft.core.component.DataComponents.CUSTOM_NAME));
-        v.setColors(RiddenVehicle.paintOf(ctx.getItemInHand()));   // (its paint, from when it was picked up)
+        v.readItem(ctx.getItemInHand());   // (its paint, from when it was picked up)
         if (ctx.getPlayer() != null) v.setOwner(ctx.getPlayer().getUUID());
         level.addFreshEntity(v);
         level.gameEvent(ctx.getPlayer(), net.minecraft.world.level.gameevent.GameEvent.ENTITY_PLACE, at);

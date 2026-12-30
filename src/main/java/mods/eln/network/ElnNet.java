@@ -53,7 +53,7 @@ public final class ElnNet {
             .playToServer(mods.eln.vehicle.VehicleCrash.TYPE, mods.eln.vehicle.VehicleCrash.CODEC,
                 (mods.eln.vehicle.VehicleCrash c, IPayloadContext ctx) -> mods.eln.vehicle.RiddenVehicle.onCrash((ServerPlayer) ctx.player(), c.entityId()))
             .playToServer(mods.eln.bike.BikeLamp.TYPE, mods.eln.bike.BikeLamp.CODEC,
-                (mods.eln.bike.BikeLamp l, IPayloadContext ctx) -> mods.eln.bike.ElectricBike.onLampToggle((ServerPlayer) ctx.player())));
+                (mods.eln.bike.BikeLamp l, IPayloadContext ctx) -> mods.eln.vehicle.RiddenVehicle.onLampToggle((ServerPlayer) ctx.player())));
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))
             .playToClient(mods.eln.robotics.bogie.RobotMotionPayload.TYPE, mods.eln.robotics.bogie.RobotMotionPayload.CODEC,
                 (mods.eln.robotics.bogie.RobotMotionPayload p, IPayloadContext ctx) -> mods.eln.robotics.bogie.RobotMotionPayload.handle(p, ctx.player().level()))

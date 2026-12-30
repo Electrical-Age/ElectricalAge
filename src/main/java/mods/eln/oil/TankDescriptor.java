@@ -88,10 +88,20 @@ public class TankDescriptor extends TransparentNodeDescriptor {
     public ItemStack dropStack(mods.eln.sim.fluid.FluidNode n) {
         ItemStack stack = newItemStack();
         TankContents c = kept(n, burstPa);
-        if (c == null) return stack;
-        stack.set(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get(), c);
-        stack.set(net.minecraft.core.component.DataComponents.MAX_STACK_SIZE, 1);   // (filled tanks don't stack)
+        if (c != null) putContents(stack, c);
         return stack;
+    }
+
+    /** Give a tank item these contents, or null: make it a plain one again. (Filled tanks don't stack.) */
+    public static void putContents(ItemStack stack, @org.jspecify.annotations.Nullable TankContents c) {
+        var size = net.minecraft.core.component.DataComponents.MAX_STACK_SIZE;
+        if (c == null) {
+            stack.remove(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get());
+            stack.set(size, stack.getPrototype().get(size));   // (removed, it would count as 1)
+        } else {
+            stack.set(mods.eln.registry.ElnRegistry.TANK_CONTENTS.get(), c);
+            stack.set(size, 1);
+        }
     }
 
     /**

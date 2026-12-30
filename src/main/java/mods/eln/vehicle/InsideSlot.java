@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 /**
- * Server: one slot of the open container item's insides in the trunk menu (VehicleTrunkMenu). Every access finds the item's
+ * Server: one slot of the open container item's insides in a trunk's screen (BagPanel). Every access finds the item's
  * handler again through the trunk slot, so nothing is cached that could outlive the item: taken out (or swapped) while
  * the panel is open, the slot reads empty and refuses everything. Changes go through the handler's insert and extract
  * in a transaction, so its own rules hold (a bundle's weight; and vanilla's: no shulker box inside another item); what it won't take goes
@@ -20,25 +20,25 @@ import java.util.Optional;
  * the trunk still holds the same stack object it was read from: another player's change in between makes them void.
  */
 public class InsideSlot extends Slot {
-    final VehicleTrunkMenu menu;
+    final BagPanel panel;
     final int index;
     /** The copy getItem last handed out, and the trunk's stack it was read from (for setChanged). */
     @Nullable ItemStack lastReturned;
     @Nullable ItemStack lastSource;
 
-    InsideSlot(VehicleTrunkMenu menu, int index, int x, int y) {
+    InsideSlot(BagPanel panel, int index, int x, int y) {
         super(new SimpleContainer(0), index, x, y);
-        this.menu = menu;
+        this.panel = panel;
         this.index = index;
     }
 
     @Nullable ResourceHandler<ItemResource> handler() {
-        var h = menu.handler();
+        var h = panel.handler();
         return h != null && index < h.size() ? h : null;
     }
 
     ItemStack source() {
-        return menu.open >= 1 && menu.open < menu.trunk.getContainerSize() ? menu.trunk.getItem(menu.open) : ItemStack.EMPTY;
+        return panel.open >= 0 && panel.open < panel.trunk.getContainerSize() ? panel.trunk.getItem(panel.open) : ItemStack.EMPTY;
     }
 
     @Override
@@ -168,7 +168,7 @@ public class InsideSlot extends Slot {
         lastReturned = null;
         var h = handler();
         if (h == null || !want.isEmpty() && !fits(want)) {
-            menu.giveBack(want.copy());
+            panel.giveBack(want.copy());
             return;
         }
         ItemResource cur = h.getResource(index), r = ItemResource.of(want);
@@ -191,7 +191,7 @@ public class InsideSlot extends Slot {
             }
             tx.commit();
         }
-        menu.giveBack(left);
+        panel.giveBack(left);
     }
 
     /** Write back an in-place edit of the last getItem copy, only if the trunk still holds the stack it came from. */

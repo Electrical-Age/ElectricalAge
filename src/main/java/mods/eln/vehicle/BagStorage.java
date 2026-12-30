@@ -25,7 +25,7 @@ final class BagStorage {
     static void prepare(Container trunk, int k) {
         ItemStack s = trunk.getItem(k);
         if (unavailable || s.getCount() != 1 || !BuiltInRegistries.ITEM.getKey(s.getItem()).getNamespace().equals(BACKPACKS)) return;
-        if (VehicleTrunkMenu.opens(s)) return;   // (it has slots already)
+        if (BagPanel.opens(s)) return;   // (it has slots already)
         try {
             if (fromStack == null) {
                 Class<?> c = Class.forName("net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper");

@@ -128,11 +128,12 @@ public final class ElnClient {
                     mods.eln.client.entity.RiderPose.extract(avatar, state);
                 }
             }));
-        // riding a bike, a right-click with an empty hand switches its front lamp (on foot it mounts, as before)
+        // riding a vehicle with a front lamp (a bike), a right-click with an empty hand switches its front lamp (on foot it mounts, as before)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered.class, e -> {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (e.isUseItem() && e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND && mc.player != null
-                && mc.player.getVehicle() instanceof mods.eln.bike.ElectricBike && mc.player.getMainHandItem().isEmpty()) {
+                && mc.player.getVehicle() instanceof mods.eln.vehicle.RiddenVehicle v && v.hasLamp()
+                && v.getControllingPassenger() == mc.player && mc.player.getMainHandItem().isEmpty()) {
                 net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(mods.eln.bike.BikeLamp.INSTANCE);
                 e.setSwingHand(false);
                 e.setCanceled(true);

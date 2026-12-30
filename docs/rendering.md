@@ -54,7 +54,7 @@ GlSubmit.submit(frame, pose, collector, light)      per batch: collector.submitC
 - Display poses: `src/main/resources/assets/eln/models/item/device_six.json`, `device_transparent.json`, `device_obj.json` (X-ray scanner via `itemDrawParent()`), as the base of per-item `<name>_3d` models.
 - `client/render/ElnItemRenderer.java` (`SpecialModelRenderer`, registered as `eln:device`): opens a GlFrame and calls `GenericItemBlockUsingDamageDescriptor.drawItem(entity)` or `GenericItemUsingDamageDescriptor.drawItem(stack, entity)` when `hasItemDraw()`.
 - `client/render/LitProperty.java`: condition `eln:lit` (flashlight on/off icon).
-- `client/LampBeam.java`: lamp beams (lit flashlights in either hand, the worn headlamp, the bike's front lamp:
+- `client/LampBeam.java`: lamp beams (lit flashlights in either hand, the worn headlamp, the front lamp of a bike or quad bike:
   `LampItem.beamLight`) drawn per pixel by a post effect (`post_effect/lamp_beam.json`, `shaders/post/lamp_beam.fsh`),
   for up to 5 players within 64 blocks, off under an Iris shaderpack. It goes first among the active post effects. The
   beam data is a 128x1 float texture (`eln:textures/effect/beamdata.png`); the level's projection with the view bob

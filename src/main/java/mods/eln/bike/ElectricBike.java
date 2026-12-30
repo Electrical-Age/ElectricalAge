@@ -4,12 +4,10 @@ import mods.eln.item.belt.BatteryBeltItem;
 import mods.eln.item.electricalinterface.IItemEnergyBattery;
 import mods.eln.registry.ElnRegistry;
 import mods.eln.sound.ElnSounds;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -22,7 +20,6 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.DismountHelper;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -226,46 +223,31 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
             stillTicks = 0;
         }
         drawPower();
-        if (lampOn()) lightTheWay();
+        if (lampOn()) lightTheWay(LAMP_FORWARD, LAMP_UP);
     }
 
     // ---------------------------------------------------------------- the front lamp
 
+    @Override
+    public boolean hasLamp() {
+        return true;
+    }
+
+    @Override
     public boolean lampOn() {
         return entityData.get(DATA_LAMP);
     }
 
     /** The rider's toggle (BikeLamp, from a right-click with an empty hand while riding): on only with charge. */
+    @Override
     public void toggleLamp() {
         boolean on = !lampOn() && syncedCharge() > 0;
         entityData.set(DATA_LAMP, on);
         playSound(ElnSounds.event("eln:bike_lamp"), 0.4f, on ? 1.4f : 1.1f);
     }
 
-    /** BikeLamp from a client: only its rider can switch it. */
-    public static void onLampToggle(ServerPlayer player) {
-        if (player.getVehicle() instanceof ElectricBike b && b.getControllingPassenger() == player) b.toggleLamp();
-    }
-
-    /** Where the lamp sits on the bike (forward, up), and its light (the beam's length: client/LampBeam). */
+    /** Where the lamp sits on the bike (forward, up). */
     static final double LAMP_FORWARD = 0.55, LAMP_UP = 0.85;
-    public static final int LAMP_LIGHT = 14;
-
-    /**
-     * Server, each tick the lamp is on: the rider casts the beam as a flashlight or headlamp does (LampItem.light: one
-     * light block at the eyes; LampItem.beamLight counts the lamp for its rider, and clients draw it). Baughn 2026-11-06: no more trail of light blocks of its own,
-     * which lagged. Parked with it on, one light block at the lamp.
-     */
-    void lightTheWay() {
-        if (getControllingPassenger() instanceof Player p) {
-            mods.eln.item.electricalitem.LampItem.light(level(), p, LAMP_LIGHT);
-            return;
-        }
-        float yr = getYRot() * Mth.DEG_TO_RAD;
-        BlockPos at = BlockPos.containing(position().add(-Mth.sin(yr) * LAMP_FORWARD, LAMP_UP, Mth.cos(yr) * LAMP_FORWARD));
-        if (mods.eln.compat.WorldCompat.isAir(level(), at.getX(), at.getY(), at.getZ()))
-            mods.eln.sixnode.lampsocket.LightBlockEntity.addLight(level(), at.getX(), at.getY(), at.getZ(), LAMP_LIGHT, 5);
-    }
 
     /** The motor's draw from the trunk's battery (server), by the speed it went this tick; POWERED for both sides. */
     void drawPower() {
@@ -380,22 +362,7 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        // to the side the rider looks, as a boat; else on top
-        for (float side : new float[]{90, -90, 180}) {
-            Vec3 dir = getCollisionHorizontalEscapeVector(getBbWidth() * Mth.SQRT_OF_TWO, passenger.getBbWidth(), getYRot() + side);
-            BlockPos at = BlockPos.containing(getX() + dir.x, getBoundingBox().maxY, getZ() + dir.z);
-            for (BlockPos p : new BlockPos[]{at, at.below()}) {
-                double floor = level().getBlockFloorHeight(p);
-                if (!DismountHelper.isBlockFloorValid(floor)) continue;
-                Vec3 target = new Vec3(getX() + dir.x, p.getY() + floor, getZ() + dir.z);
-                for (Pose pose : passenger.getDismountPoses())
-                    if (DismountHelper.canDismountTo(level(), target, passenger, pose)) {
-                        passenger.setPose(pose);
-                        return target;
-                    }
-            }
-        }
-        return super.getDismountLocationForPassenger(passenger);
+        return dismountBeside(passenger);
     }
 
     // ---------------------------------------------------------------- jumping (the horse's charge bar)

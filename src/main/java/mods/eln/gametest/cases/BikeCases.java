@@ -195,8 +195,8 @@ public final class BikeCases {
                 var m = new mods.eln.vehicle.VehicleTrunkMenu(1, p.getInventory(), bike);
                 int P = mods.eln.vehicle.VehicleTrunkMenu.PANEL_START;
                 bike.trunk.setItem(1, new ItemStack(Items.SHULKER_BOX));
-                ctx.check("a shulker box opens; dirt doesn't", mods.eln.vehicle.VehicleTrunkMenu.opens(bike.trunk.getItem(1))
-                    && !mods.eln.vehicle.VehicleTrunkMenu.opens(new ItemStack(Items.DIRT)), "");
+                ctx.check("a shulker box opens; dirt doesn't", mods.eln.vehicle.BagPanel.opens(bike.trunk.getItem(1))
+                    && !mods.eln.vehicle.BagPanel.opens(new ItemStack(Items.DIRT)), "");
                 bike.trunk.setItem(3, new ItemStack(Items.DIRT));
                 ctx.check("the server marks a tab for the box's slot, none for dirt or an empty slot (the client draws tabs from that)",
                     m.hasTab(1) && !m.hasTab(2) && !m.hasTab(3), "");

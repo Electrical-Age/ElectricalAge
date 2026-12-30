@@ -60,7 +60,13 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
     /** A vehicle with a trunk of its own size, and so a menu of its own (openCustomInventoryScreen). */
     protected RiddenVehicle(EntityType<? extends RiddenVehicle> type, Level level, int trunkSlots) {
         super(type, level);
-        trunk = new SimpleContainer(trunkSlots);
+        trunk = new SimpleContainer(trunkSlots) {
+            @Override
+            public void setChanged() {
+                super.setChanged();
+                trunkChanged();
+            }
+        };
         blocksBuilding = true;
     }
 
@@ -83,6 +89,10 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
 
     /** The trunk screen's title. */
     protected abstract Component trunkTitle();
+
+    /** Something in the trunk changed (either side; not while it loads). */
+    protected void trunkChanged() {
+    }
 
     // ---------------------------------------------------------------- owner
 
@@ -139,6 +149,11 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
         s.set(DataComponents.CUSTOM_DATA, CustomData.of(t));
     }
 
+    /** Take over what an item of it carries (VehicleItem, placing it): its paint. */
+    public void readItem(ItemStack s) {
+        setColors(paintOf(s));
+    }
+
     /** The vehicle as an item: its paint goes with it. */
     public ItemStack asItem() {
         ItemStack s = new ItemStack(getDropItem());
@@ -151,12 +166,17 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
         return asItem();
     }
 
+    /** Broken up into its item: empty what went into the item (asItem), before the trunk spills. */
+    protected void packed() {
+    }
+
     /** Broken up: drop the item with its paint (VehicleEntity drops a plain one). */
     @Override
     public void destroy(ServerLevel level, Item dropItem) {
+        ItemStack s = asItem();
+        packed();
         kill(level);
         if (level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.ENTITY_DROPS)) {
-            ItemStack s = asItem();
             s.set(DataComponents.CUSTOM_NAME, getCustomName());
             spawnAtLocation(level, s);
         }
@@ -251,6 +271,67 @@ public abstract class RiddenVehicle extends VehicleEntity implements HasCustomIn
     @Override
     protected Entity.MovementEmission getMovementEmission() {
         return Entity.MovementEmission.EVENTS;
+    }
+
+    // ---------------------------------------------------------------- the front lamp
+
+    /** Does it have a front lamp for its rider to switch (BikeLamp)? */
+    public boolean hasLamp() {
+        return false;
+    }
+
+    public boolean lampOn() {
+        return false;
+    }
+
+    /** The rider switches the lamp (server). */
+    public void toggleLamp() {
+    }
+
+    /** A vehicle's front lamp: its light (the beam's length: client/LampBeam). */
+    public static final int LAMP_LIGHT = 14;
+
+    /** BikeLamp from a client: only its rider can switch it. */
+    public static void onLampToggle(ServerPlayer player) {
+        if (player.getVehicle() instanceof RiddenVehicle v && v.hasLamp() && v.getControllingPassenger() == player) v.toggleLamp();
+    }
+
+    /**
+     * Server, each tick the lamp is on: the rider casts the beam as a flashlight or headlamp does (LampItem.light: one
+     * light block at the eyes; LampItem.beamLight counts the lamp for its rider, and clients draw it). Baughn 2026-11-06:
+     * no more trail of light blocks of its own, which lagged. Parked with it on, one light block at the lamp (forward and
+     * up from the vehicle, blocks).
+     */
+    protected void lightTheWay(double forward, double up) {
+        if (getControllingPassenger() instanceof Player p) {
+            mods.eln.item.electricalitem.LampItem.light(level(), p, LAMP_LIGHT);
+            return;
+        }
+        float yr = getYRot() * net.minecraft.util.Mth.DEG_TO_RAD;
+        var at = net.minecraft.core.BlockPos.containing(position().add(-net.minecraft.util.Mth.sin(yr) * forward, up, net.minecraft.util.Mth.cos(yr) * forward));
+        if (mods.eln.compat.WorldCompat.isAir(level(), at.getX(), at.getY(), at.getZ()))
+            mods.eln.sixnode.lampsocket.LightBlockEntity.addLight(level(), at.getX(), at.getY(), at.getZ(), LAMP_LIGHT, 5);
+    }
+
+    // ---------------------------------------------------------------- getting off
+
+    /** Beside it, to the side the rider looks, as off a boat; else on top. */
+    protected net.minecraft.world.phys.Vec3 dismountBeside(LivingEntity passenger) {
+        for (float side : new float[]{90, -90, 180}) {
+            var dir = getCollisionHorizontalEscapeVector(getBbWidth() * net.minecraft.util.Mth.SQRT_OF_TWO, passenger.getBbWidth(), getYRot() + side);
+            var at = net.minecraft.core.BlockPos.containing(getX() + dir.x, getBoundingBox().maxY, getZ() + dir.z);
+            for (var p : new net.minecraft.core.BlockPos[]{at, at.below()}) {
+                double floor = level().getBlockFloorHeight(p);
+                if (!net.minecraft.world.entity.vehicle.DismountHelper.isBlockFloorValid(floor)) continue;
+                var target = new net.minecraft.world.phys.Vec3(getX() + dir.x, p.getY() + floor, getZ() + dir.z);
+                for (var pose : passenger.getDismountPoses())
+                    if (net.minecraft.world.entity.vehicle.DismountHelper.canDismountTo(level(), target, passenger, pose)) {
+                        passenger.setPose(pose);
+                        return target;
+                    }
+            }
+        }
+        return super.getDismountLocationForPassenger(passenger);
     }
 
     // ---------------------------------------------------------------- the trunk

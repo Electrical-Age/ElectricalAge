@@ -3,8 +3,8 @@
 Baughn's brief (2026-10-28): a ridden electric bike, "Not a motorcycle" (its tooltip). Code in
 `src/main/java/mods/eln/bike/`, client in `client/entity/Bike*` and `client/gui/VehicleTrunkScreen`. What every ridden
 vehicle shares (owner pickup in claims, the trunk and its menu, paint per group, the item with its paint, the saved keys
-`Items`, `colors`, `owner`) is in `vehicle/`: `RiddenVehicle`, `PaintPick`, `VehicleTrunkMenu`, `InsideSlot`,
-`BagStorage`; on the client `client/entity/Vehicle*` (renderer, render state, mesh, motor sound) and `client/VehicleHud`.
+`Items`, `colors`, `owner`) is in `vehicle/`: `RiddenVehicle`, `PaintPick`, `VehicleTrunkMenu`, `BagPanel`,
+`InsideSlot`, `BagStorage`, `FuelTank`; on the client `client/entity/Vehicle*` (renderer, render state, mesh, motor sound) and `client/VehicleHud`.
 
 ## Rules (`bike/BikePhysics`, unit-tested in `BikePhysicsTest`)
 
@@ -74,7 +74,7 @@ GameTest `bike_recipe` crafts it.
 - **Container items in the trunk** (Baughn 2026-10-28, Discord 1565048425525944382): an item in slots 1-3 with NeoForge's
   item capability (`Capabilities.Item.ITEM`: shulker boxes, bundles, other mods' bags that register it), one item, not a
   stack, gets a tab under its slot; clicked (menu button 1-3), its insides open in a panel right of the trunk, clicked
-  again it closes. `VehicleTrunkMenu` has a fixed panel of 27 slots (`PANEL`; a bigger handler shows its first 27; menu data:
+  again it closes. The panel (`BagPanel`) has a fixed 27 slots (a bigger handler shows its first 27; menu data:
   charge, open tab, the handler's size, so the client hides the rest). On the server each panel slot is an `InsideSlot`:
   - every access finds the handler again: `ItemAccess.forHandlerIndexStrict(VanillaContainerWrapper.of(trunk), tab)`, so
     edits replace the trunk slot's stack and nothing outlives the item: taken out or swapped, the panel reads empty and

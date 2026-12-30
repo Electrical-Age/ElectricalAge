@@ -1,7 +1,11 @@
 package mods.eln.vehicle;
 
+import mods.eln.fluid.FluidSaves;
 import mods.eln.fluid.FluidSpecies;
 import mods.eln.misc.Utils;
+import mods.eln.oil.TankContents;
+import mods.eln.registry.ElnRegistry;
+import mods.eln.sim.fluid.FluidNode;
 import mods.eln.sim.fluid.FuelQuality;
 import mods.eln.sim.fluid.Species;
 import mods.eln.sim.fluid.SpeciesRegistry;
@@ -11,6 +15,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
 import java.util.function.DoubleSupplier;
@@ -110,6 +115,103 @@ public final class FuelTank {
         if (key == null) return false;
         mb.merge(key, BUCKET_MB, Double::sum);
         return true;
+    }
+
+    /**
+     * Pour what fits of a carried EA tank's liquid in (an item with TankContents, one of it); what stays in the tank is
+     * written back, a tank left empty is a plain one again. Nothing if any of its liquid is no fuel: water in it isn't
+     * filtered out for free. Its gas stays in it. How much went in, mB.
+     */
+    public double pourTank(ItemStack tank) {
+        FluidNode n = node(tank);
+        if (n == null || tank.getCount() != 1) return 0;
+        SpeciesRegistry reg = SpeciesRegistry.get();
+        java.util.Map<Integer, Double> liquid = pourable(n);
+        double total = 0;
+        for (double v : liquid.values()) total += v;
+        double in = Math.min(total, capacity.getAsDouble() - mb());
+        if (in < 0.5) return 0;
+        double kelvin = n.T();
+        for (var e : liquid.entrySet()) {
+            double v = e.getValue() * in / total;
+            mb.merge(reg.byId(e.getKey()).key, v, Double::sum);
+            n.addMass(e.getKey(), -v * FluidSpecies.kgPerMb(e.getKey(), false));
+        }
+        n.energy = n.energyAt(kelvin);
+        n.update();
+        mods.eln.oil.TankDescriptor.putContents(tank, TankContents.empty(n) ? null : TankContents.of(n));
+        return in;
+    }
+
+    /** A carried tank's contents as a node, or null if the item has none. */
+    private static @Nullable FluidNode node(ItemStack tank) {
+        TankContents c = tank.get(ElnRegistry.TANK_CONTENTS.get());
+        if (c == null) return null;
+        FluidNode n = new FluidNode(c.volume(), 0, 1, false);
+        FluidSaves.restore(n, c.saved());
+        n.update();
+        return n;
+    }
+
+    /** The liquid pourTank would find in a carried tank, mB by species id: none if some of it is no fuel. */
+    public static java.util.Map<Integer, Double> pourable(ItemStack tank) {
+        FluidNode n = node(tank);
+        return n == null ? java.util.Map.of() : pourable(n);
+    }
+
+    private static java.util.Map<Integer, Double> pourable(FluidNode n) {
+        SpeciesRegistry reg = SpeciesRegistry.get();
+        LinkedHashMap<Integer, Double> liquid = new LinkedHashMap<>();
+        for (int id = 0; id < reg.size(); id++) {
+            if (id == 1) continue;   // (air)
+            double v = n.liquid(id) / FluidSpecies.kgPerMb(id, false);
+            if (v < 0.5) continue;
+            if (id < 2 || joulesPerMb(reg.byId(id).key) <= 0) return java.util.Map.of();
+            liquid.put(id, v);
+        }
+        return liquid;
+    }
+
+    /** At least this share of one fuel counts as that fuel, to be taken out by the bucket. */
+    static final double PURE = 0.99;
+
+    /**
+     * A bucket of what it holds, taken out; EMPTY if it holds less than one, or a mix (a bucket of the most of it would
+     * part the mix for free).
+     */
+    public ItemStack scoop() {
+        double total = mb();
+        if (total < BUCKET_MB) return ItemStack.EMPTY;
+        for (var e : mb.entrySet()) {
+            if (e.getValue() < PURE * total) continue;
+            int id = SpeciesRegistry.get().id(e.getKey());   // (-1: a fuel a data pack no longer has)
+            Fluid f = id < 0 ? null : FluidSpecies.fluid(id, false);
+            if (f == null || !(f.getBucket() instanceof BucketItem)) return ItemStack.EMPTY;
+            drain(BUCKET_MB);
+            return new ItemStack(f.getBucket());
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Pour it all away. */
+    public void flush() {
+        mb.clear();
+    }
+
+    /** What it holds, for its vehicle's item (mB by species key). */
+    public java.util.Map<String, Double> contents() {
+        return java.util.Map.copyOf(mb);
+    }
+
+    /** Fill it with contents (held to its capacity), and this fouling. */
+    public void set(java.util.Map<String, Double> contents, double fouling) {
+        foul = Utils.limit(Utils.finiteOr(fouling, 0), 0, 1);
+        mb.clear();
+        contents.forEach((k, v) -> {
+            if (Utils.finiteOr(v, 0) > 0) mb.put(k, v);
+        });
+        double total = mb(), most = capacity.getAsDouble();
+        if (total > most) keep(most / total);
     }
 
     /** Burn j joules of heat, from every fuel in it by its share. */

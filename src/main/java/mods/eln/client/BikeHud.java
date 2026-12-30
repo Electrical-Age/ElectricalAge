@@ -5,7 +5,6 @@ import mods.eln.bike.ElectricBike;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.util.Mth;
 
 /**
  * The electric bike's speedometer (Baughn 2026-10-28: tell players it needs a battery): while you ride one, a round dial
@@ -18,8 +17,6 @@ public final class BikeHud {
     }
 
     static final int R = VehicleHud.R;
-    /** The needle sweeps 270 degrees, from bottom-left (0) clockwise to bottom-right (top speed). */
-    static final float START = 225, SWEEP = 270;
     static float shownSpeed;
 
     static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
@@ -34,34 +31,9 @@ public final class BikeHud {
         double top = BikePhysics.VMAX_POWERED * 20 * 3.6;   // km/h
         double kmh = shownSpeed * 3.6;
         int cx = VehicleHud.dialX(g), cy = VehicleHud.dialY(g);
-        // face: a dark disc with a light rim
-        VehicleHud.disc(g, cx, cy, R + 1, mods.eln.client.gui.EaGauge.RIM);
-        VehicleHud.disc(g, cx, cy, R, 0xFF15181C);
-        // ticks every tenth, longer every half
-        for (int i = 0; i <= 10; i++) {
-            float a = angle(i / 10f);
-            int len = i % 5 == 0 ? 4 : 2;
-            for (int k = 0; k < len; k++) dot(g, cx + Mth.cos(a) * (R - 1 - k), cy - Mth.sin(a) * (R - 1 - k), i == 10 ? 0xFFE05050 : 0xFFD8DCE0);
-        }
-        // needle
-        float a = angle((float) Math.min(1.05, kmh / top));
-        for (float r = 0; r < R - 3; r += 0.5f) dot(g, cx + Mth.cos(a) * r, cy - Mth.sin(a) * r, 0xFFFF7030);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFB0B8C0);
-        // readout, in the open bottom of the dial
-        String s = String.valueOf(Math.round(kmh));
-        g.text(mc.font, s, cx - mc.font.width(s) / 2, cy + 5, 0xFFFFFFFF, false);
+        VehicleHud.speedometer(g, mc.font, kmh, top);
         // the battery, left of the dial
         battery(g, cx - R - 12, cy - 9, bike.syncedCharge(), mc.player.tickCount);
-    }
-
-    /** Dial angle (radians, maths convention) for a share of top speed. */
-    static float angle(float share) {
-        return (float) Math.toRadians(START - SWEEP * share);
-    }
-
-    static void dot(GuiGraphicsExtractor g, float x, float y, int color) {
-        int ix = Math.round(x), iy = Math.round(y);
-        g.fill(ix, iy, ix + 1, iy + 1, color);
     }
 
     /** An upright battery 8 x 18 at (x, y): a charge bar (EaGauge.chargeBar) with a terminal; with none or flat, a red outline with a slash. */
@@ -74,7 +46,7 @@ public final class BikeHud {
             g.fill(x + 2, y - 2, x + bw - 2, y, red);
             g.fill(x, y, x + bw, y + bh, red);
             g.fill(x + 1, y + 1, x + bw - 1, y + bh - 1, 0xFF15181C);
-            for (int i = 0; i < bh - 2; i++) dot(g, x + 1 + (bw - 3) * (1 - i / (float) (bh - 3)), y + 1 + i, red);
+            for (int i = 0; i < bh - 2; i++) VehicleHud.dot(g, x + 1 + (bw - 3) * (1 - i / (float) (bh - 3)), y + 1 + i, red);
             return;
         }
         g.fill(x + 2, y - 2, x + bw - 2, y, mods.eln.client.gui.EaGauge.RIM);
