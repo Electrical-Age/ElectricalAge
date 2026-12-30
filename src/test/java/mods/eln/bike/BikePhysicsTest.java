@@ -112,16 +112,16 @@ public class BikePhysicsTest {
     void leansIntoTurns() {
         float gentle = 0, hard = 0, left = 0, slow = 0;
         for (int i = 0; i < 60; i++) {
-            gentle = BikePhysics.lean(gentle, 0.5, 1);
-            hard = BikePhysics.lean(hard, 0.6, 9);
-            left = BikePhysics.lean(left, 0.5, -1);
-            slow = BikePhysics.lean(slow, 0, 9);
+            gentle = BikePhysics.lean(gentle, 0.5, 1, true);
+            hard = BikePhysics.lean(hard, 0.6, 9, true);
+            left = BikePhysics.lean(left, 0.5, -1, true);
+            slow = BikePhysics.lean(slow, 0, 9, true);
         }
         assertEquals(Math.toDegrees(Math.atan(10 * Math.toRadians(20) / 9.81)), gentle, 0.01);
         assertEquals(BikePhysics.MAX_LEAN, hard, 0.01);
         assertEquals(-gentle, left, 1e-4);
         assertEquals(0, slow);
-        for (int i = 0; i < 60; i++) gentle = BikePhysics.lean(gentle, 0.5, 0);
+        for (int i = 0; i < 60; i++) gentle = BikePhysics.lean(gentle, 0.5, 0, true);
         assertEquals(0, gentle);
     }
 }

@@ -195,7 +195,7 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
         if (mode() == Mode.RIDDEN && along > 0.001 && along >= lastAlong - 0.002) crank += (float) (along / WHEEL_RADIUS / GEAR);
         lastAlong = (float) along;
         leanO = lean;
-        lean = mode() == Mode.RIDDEN ? BikePhysics.lean(lean, along, Mth.wrapDegrees(getYRot() - yRotO)) : 0;
+        lean = mode() == Mode.RIDDEN ? BikePhysics.lean(lean, along, Mth.wrapDegrees(getYRot() - yRotO), isLocalInstanceAuthoritative()) : 0;
         standO = stand;
         stand = Mth.approach(stand, mode() == Mode.RIDDEN ? 1 : 0, 0.25f);
         clientSound.accept(this);

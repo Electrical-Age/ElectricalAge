@@ -48,8 +48,8 @@ public class BikeRenderer extends VehicleRenderer<ElectricBike, BikeRenderState>
     @Override
     void lean(BikeRenderState s, PoseStack pose) {
         // lean about the line where the tyres touch the ground: into the turn, onto the stand when parked, flat when fallen
-        // (the stand is on the model's -x, which the flip below puts on +x here; leaning that way is negative about z)
-        float lean = s.mode == ElectricBike.Mode.FALLEN ? -90 : s.lean - 8 * (1 - s.stand);
+        // (the stand is on the model's -x, which the flip below puts on +x here; leaning that way is negative about z, and so is leaning right)
+        float lean = s.mode == ElectricBike.Mode.FALLEN ? -90 : -s.lean - 8 * (1 - s.stand);
         if (s.mode == ElectricBike.Mode.FALLEN) pose.translate(0, 0.42f, 0);   // (on its side it rests on a grip)
         pose.rotateDegrees(Axis.ZP, lean);
     }
