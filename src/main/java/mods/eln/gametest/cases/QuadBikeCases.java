@@ -377,7 +377,21 @@ public final class QuadBikeCases {
         void run(TestContext ctx, Player p) {
             Player p2 = ctx.mockPlayer("quadbike", "p2", q, -2);
             try {
+                var adv = ctx.level().getServer().getAdvancements().get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "guide/quad_bike"));
+                ctx.check("quad bike advancement loads", adv != null, "");
+                var rideCond = adv != null && adv.value().criteria().get("ride") != null
+                    && adv.value().criteria().get("ride").triggerInstance() instanceof net.minecraft.advancements.triggers.StartRidingTrigger.TriggerInstance ti
+                    ? ti.player().map(net.minecraft.core.Holder::value).orElse(null) : null;
+                java.util.function.Predicate<Player> matchesRide = pl -> rideCond != null && rideCond.test(
+                    new net.minecraft.world.level.storage.loot.LootContext.Builder(
+                        new net.minecraft.world.level.storage.loot.LootParams.Builder(ctx.level())
+                            .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.THIS_ENTITY, pl)
+                            .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, pl.position())
+                            .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ADVANCEMENT_ENTITY))
+                        .create(java.util.Optional.empty()));
+                ctx.check("not riding: advancement doesn't match", !matchesRide.test(p), "");
                 use(q, p, ItemStack.EMPTY);
+                ctx.check("riding the quad bike: advancement matches", matchesRide.test(p), "");
                 use(q, p2, ItemStack.EMPTY);
                 ctx.check("one seat", p.getVehicle() == q && p2.getVehicle() == null, "");
                 install(q, Place.SEAT);

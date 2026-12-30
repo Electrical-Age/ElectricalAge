@@ -681,7 +681,7 @@ public final class PipeCases {
             var adv = ctx.level().getServer().getAdvancements();
             String[] keys = {"root", "copper_cable", "heat_furnace", "boiler", "safety_valve", "steam_turbine", "big_iron", "machine_block",
                 "macerator", "electrical_furnace", "auto_miner", "cable_kit", "chisel", "lead", "battery", "solar", "multimeter", "converter",
-                "fuse", "lamp"};
+                "fuse", "lamp", "quad_bike"};
             java.util.List<String> missing = new java.util.ArrayList<>();
             for (String k : keys)
                 if (adv.get(net.minecraft.resources.Identifier.fromNamespaceAndPath("eln", "guide/" + k)) == null) missing.add(k);

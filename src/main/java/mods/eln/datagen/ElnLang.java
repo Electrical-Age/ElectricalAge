@@ -295,6 +295,8 @@ public class ElnLang extends LanguageProvider {
         add("advancements.eln.guide.fuse.description", "A fuse dies so your machines don't.");
         add("advancements.eln.guide.lamp.title", "Light Bulb Moment");
         add("advancements.eln.guide.lamp.description", "Bulbs wear out.");
+        add("advancements.eln.guide.quad_bike.title", "Home on Four Wheels");
+        add("advancements.eln.guide.quad_bike.description", "A trunk, a charger, and eight buckets of fuel. Who needs walls?");
         add("key.category.eln.keys", "Electrical Age");
         for (var h : ElnRegistry.ALL_ITEMS) {
             Item item = h.get();

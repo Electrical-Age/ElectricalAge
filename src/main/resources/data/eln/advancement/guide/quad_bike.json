@@ -1,0 +1,37 @@
+{
+  "parent": "eln:guide/battery",
+  "criteria": {
+    "ride": {
+      "trigger": "minecraft:started_riding",
+      "conditions": {
+        "player": {
+          "type": "minecraft:entity_properties",
+          "entity": "this",
+          "predicate": {
+            "minecraft:vehicle": {
+              "minecraft:entity_type": "eln:quad_bike"
+            }
+          }
+        }
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "eln:quad_bike"
+    },
+    "title": {
+      "translate": "advancements.eln.guide.quad_bike.title"
+    },
+    "description": {
+      "translate": "advancements.eln.guide.quad_bike.description"
+    },
+    "frame": "goal",
+    "announce_to_chat": true
+  },
+  "requirements": [
+    [
+      "ride"
+    ]
+  ]
+}
