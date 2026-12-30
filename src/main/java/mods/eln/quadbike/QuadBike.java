@@ -56,8 +56,8 @@ public class QuadBike extends RiddenVehicle {
     public static final int CARGO = 1, CARGO_SLOTS = 27, CHARGER = CARGO + CARGO_SLOTS, CHARGER_SLOTS = 4, MODULES = CHARGER + CHARGER_SLOTS,
         MODULE_SLOTS = VehicleModule.Place.values().length, SLOTS = MODULES + MODULE_SLOTS;
 
-    /** Narrower than it looks (1.9), or a tunnel two blocks wide would take perfect aim. */
-    public static final float WIDTH = 1.6f, HEIGHT = 1.4f;
+    /** A little narrower than it looks (1.9), for a two-wide gap; it is made for rough terrain, not for tunnels (Baughn: "I'd make it 1.8"). */
+    public static final float WIDTH = 1.8f, HEIGHT = 1.4f;
     /** The wheels' radius in blocks, for turning them with the distance rolled. */
     public static final float WHEEL_RADIUS = 8f / 16;
     /** Slower than this (b/t) counts as stopped: 0.05 b/s. */
