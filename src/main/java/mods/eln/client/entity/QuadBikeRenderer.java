@@ -1,22 +1,32 @@
 package mods.eln.client.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import mods.eln.Eln;
+import mods.eln.client.render.ElnRenderErrors;
+import mods.eln.client.render.GlSubmit;
+import mods.eln.gl.GL11;
+import mods.eln.gl.GlFrame;
+import mods.eln.misc.Obj3D;
+import mods.eln.misc.UtilsClient;
 import mods.eln.quadbike.QuadBike;
+import mods.eln.quadbike.QuadBikeShape;
 import mods.eln.quadbike.VehicleModule;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
-/** The quad bike: QuadBikeModel turned to its heading, one draw per dye group, its lit lamps at full brightness, and other mods' modules. */
+/**
+ * The quad bike (Baughn 2026-12-30): the model quadbike (cadmodels QuadBikeParts) turned to its heading, its parts tinted by
+ * dye group. The wheels turn with the distance rolled, the front ones steer with the handlebars, the lit lamps are at full
+ * brightness, a module's parts show when it is installed; other mods draw theirs.
+ */
 public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderState> {
-    static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("eln", "textures/entity/quad_bike.png");
     /** Each group's colour when undyed: the body EA blue, the fenders dark grey, the seats black leather, the cargo box slate. */
     static final int[] DEFAULT_TINT = {0x3466BC, 0x54585E, 0x3A3430, 0x6C7680};
-    final QuadBikeModel model;
+    private @Nullable Obj3D obj;
 
     /** Draws another mod's module on the bike: in model space (px / 16, y down, the ground at 24 px, the front toward -z). */
     public interface ModuleRenderer {
@@ -32,7 +42,6 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
 
     public QuadBikeRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
-        model = new QuadBikeModel(ctx.bakeLayer(QuadBikeModel.LAYER));
         shadowRadius = 1.3f;
     }
 
@@ -59,18 +68,66 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
         s.flood = q.working(VehicleModule.Place.LIGHT);
     }
 
-    /** A group's tint: its dye, or its default colour. */
+    /** A group's colour: its dye, or its default. */
     static int tint(int group, int[] colors) {
-        int c = colors[group];
-        return 0xFF000000 | (c == mods.eln.vehicle.RiddenVehicle.DEFAULT_COLOR ? DEFAULT_TINT[group] : c);
+        return colors[group] == mods.eln.vehicle.RiddenVehicle.DEFAULT_COLOR ? DEFAULT_TINT[group] : colors[group];
+    }
+
+    private static void color(int rgb) {
+        GL11.glColor3f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+    }
+
+    /** The parts that turn, drawn on their own. */
+    private static final java.util.Set<String> TURNING = java.util.Set.of("wheel", "bars");
+
+    private static void parts(Obj3D obj, QuadBikeRenderState s) {
+        // (the model is centred on a block standing on the ground; x to the right, the front toward -z)
+        GL11.glTranslated(0, 0.5, 0);
+        for (Obj3D.Obj3DPart p : obj.parts()) {
+            String name = p.name();
+            VehicleModule.Place place = QuadBikeShape.module(name);
+            if (TURNING.contains(name) || place != null && !s.shows(place)) continue;
+            int group = QuadBikeShape.group(name);
+            if (group >= 0) color(tint(group, s.colors));
+            if ((name.equals("lamps") || name.equals("taillights")) && s.lamp || name.equals("light_glass") && s.flood) UtilsClient.drawLight(p);
+            else p.draw();
+            if (group >= 0) UtilsClient.glDefaultColor();
+        }
+        Obj3D.Obj3DPart bars = obj.getPart("bars"), wheel = obj.getPart("wheel");
+        bars.draw(-s.steer, 0, 1, 0);
+        float[] hub = wheel.origin();
+        for (int end = -1; end <= 1; end += 2)
+            for (int side = -1; side <= 1; side += 2) {
+                GL11.glPushMatrix();
+                GL11.glTranslatef(side * hub[0], hub[1], -end * hub[2]);
+                if (end < 0) GL11.glRotatef(-s.steer, 0, 1, 0);
+                GL11.glRotatef(-s.wheel * Mth.RAD_TO_DEG, 1, 0, 0);
+                if (side < 0) GL11.glRotatef(180, 0, 1, 0);   // (it is the right one, its hub cap outward)
+                GL11.glTranslatef(-hub[0], -hub[1], -hub[2]);
+                wheel.draw();
+                GL11.glPopMatrix();
+            }
     }
 
     @Override
     void draw(QuadBikeRenderState s, PoseStack pose, SubmitNodeCollector out) {
-        var type = model.renderType(TEXTURE);
-        for (int g = QuadBikeRenderState.LIT; g < DEFAULT_TINT.length; g++)
-            out.submitModel(model, s.forGroup(g), pose, type, g == QuadBikeRenderState.LIT ? net.minecraft.util.LightCoordsUtil.FULL_BRIGHT : s.lightCoords,
-                OverlayTexture.NO_OVERLAY, g < 0 ? -1 : tint(g, s.colors), null, s.outlineColor);
+        if (obj == null) obj = Eln.obj.getObj("quadbike");
+        if (obj != null) {
+            pose.pushPose();
+            pose.translate(0, 1.5f, 0);   // (from model space back to y up from the ground)
+            pose.scale(-1, -1, 1);
+            GlFrame frame = GlSubmit.open(pose);
+            try {
+                UtilsClient.glDefaultColor();
+                parts(obj, s);
+            } catch (RuntimeException e) {
+                ElnRenderErrors.report("quad bike", e);
+            } finally {
+                GlFrame.close();
+            }
+            GlSubmit.submit(frame, pose, out, s.lightCoords);
+            pose.popPose();
+        }
         for (ItemStack m : s.modules) {
             ModuleRenderer r = m.isEmpty() ? null : MODULES.get(m.getItem());
             if (r == null) continue;

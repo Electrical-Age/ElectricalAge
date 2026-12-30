@@ -121,7 +121,6 @@ public final class ElnClient {
                 e.registerLayerDefinition(mods.eln.client.entity.BikeModel.LAYER, mods.eln.client.entity.BikeModel::createLayer);
                 e.registerLayerDefinition(mods.eln.client.entity.BikeModel.LAYER_TERRAIN, mods.eln.client.entity.BikeModel::createLayerTerrain);
                 e.registerLayerDefinition(mods.eln.client.entity.QuadModel.LAYER, mods.eln.client.entity.QuadModel::createLayer);
-                e.registerLayerDefinition(mods.eln.client.entity.QuadBikeModel.LAYER, mods.eln.client.entity.QuadBikeModel::createLayer);
             });
         // a bike rider's legs follow the pedals (RiderPose, HumanoidModelMixin)
         modBus.addListener(net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent.class,

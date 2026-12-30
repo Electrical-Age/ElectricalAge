@@ -6,7 +6,8 @@ the second seat are modules, each in its own slot, so the base recipe is cheaper
 
 Code:
 - `src/main/java/mods/eln/quadbike/`: `QuadBike`, the entity; `QuadBikePhysics`, the numbers; `VehicleModule`, what a
-  module is; `QuadBikeMenu`; `QuadBikeLoad`, what its item carries; `QuadBikeShape`, the cad model; `QuadBikeTexture`.
+  module is; `QuadBikeMenu`; `QuadBikeLoad`, what its item carries; `QuadBikeShape`, what the game knows of the model.
+- The model: `src/cadmodels/java/mods/eln/cad/models/QuadBikeParts`, with `LoftKit` for its curves.
 - Client: `client/entity/QuadBike*`, `client/QuadBikeHud`, `client/gui/QuadBikeScreen`.
 
 The owner, trunk, paint, lamp, bag panel, fuel tank and item are shared with the other vehicles, in `vehicle/` (see
@@ -59,8 +60,12 @@ and `owner`: the tank's `tank` and `foul` ([quadcopter.md](quadcopter.md)), `lam
 ## Model and picture
 
 It is 2.8 blocks long and 1.9 wide, on one-block wheels: between a go-cart and a car (Baughn 2026-12-30). Its hitbox is
-1.8 x 1.4 (Baughn: it is meant for rough terrain, not for tunnels); nose and tail reach half a block past it. `QuadBikeShape` is in px and passes the checker (`QuadBikeShapeTest`: every module fitted and bare, steered wheels). Texture:
-`./gradlew quadBikeTexture`. Icons: `tools/quadbike/icon.py`. Riders sit in `RiderPose`'s QUAD pose. `QuadBikeHud` shows the
+1.8 x 1.4 (Baughn: it is meant for rough terrain, not for tunnels); nose and tail reach half a block past it. The model is an OBJ
+like the machines' (`quadbike`, made and checked by `generateCadModels`; Baughn: "something that really deserves the top-tier
+billing"), about 15,600 triangles as drawn, with all modules. `QuadBikeRenderer` draws it part by part: a part belongs to one dye group,
+or to none, or to a module (`QuadBikeShape.group`, `module`). `QuadBikeShapeTest` checks the wheels against the body, steered
+and straight, and the seats, grips and click boxes in `QuadBikeShape` against the model; with `-PcadPreviews=DIR` it draws it.
+Icons: `tools/quadbike/icon.py`. Riders sit in `RiderPose`'s QUAD pose. `QuadBikeHud` shows the
 bikes' speedometer, the fuel, and how long it lasts; or why the engine won't run (`QuadBike.cantRun`, as on the screen).
 
 Tests: `QuadBikePhysicsTest`, `QuadBikeShapeTest`, GameTests `quadbike_*` (`gametest/cases/QuadBikeCases`).

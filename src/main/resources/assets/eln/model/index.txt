@@ -102,6 +102,7 @@ powerpole/transformer.obj
 powerpole/utilitypole.obj
 powersocket/powersocket.obj
 proximitysensor/proximitysensor.obj
+quadbike/quadbike.obj
 railfeeder/railfeeder.obj
 redtoele/redtoele.obj
 relay800/relay800.obj

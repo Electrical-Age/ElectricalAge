@@ -139,6 +139,18 @@ public final class Palette {
         put("dialglass", 228, 230, 222, 4, (x, y) -> x == 8 && y < 9 ? new int[]{-120, -120, -120} : null);
         // the headlamp's band (board #44)
         put("leather", 122, 80, 48, 7, (x, y) -> all(y == 2 || y == 13 ? -24 : (x + 3 * y) % 9 == 0 ? 10 : 0));
+        // the quad bike: what is dyed is near white (its renderer tints it), black plastic, black tube steel, cast alloy
+        put("dye", 228, 228, 228, 4, null);
+        put("dyeseat", 222, 222, 222, 9, (x, y) -> all(x % 5 == 2 ? -34 : x % 5 == 3 ? 10 : 0));   // stitched
+        put("plastic", 46, 48, 52, 4, null);
+        put("frame", 58, 60, 66, 5, null);
+        put("alloy", 178, 182, 188, 6, null);
+        put("tread", 44, 44, 46, 5, null);
+        put("exhaust", 150, 142, 132, 8, (x, y) -> all((x + y * 2) % 9 == 0 ? -12 : 0));
+        put("springred", 198, 44, 34, 5, null);
+        put("cable", 150, 152, 154, 6, (x, y) -> all(x % 2 == 0 ? -46 : 0));
+        put("mirror", 176, 200, 214, 3, (x, y) -> all(x + y == 9 || x + y == 10 ? 40 : 0));
+        put("headlight", 255, 246, 214, 4, null);
         put("export", 150, 46, 40, 8, (x, y) -> all((x + y) % 8 < 2 ? -28 : 0));
     }
 

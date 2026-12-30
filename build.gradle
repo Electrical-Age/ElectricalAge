@@ -293,13 +293,6 @@ tasks.register('quadTexture', JavaExec) {
 }
 
 // The quad bike's entity texture, painted from QuadBikeShape; QuadBikeShapeTest checks the committed PNG matches.
-tasks.register('quadBikeTexture', JavaExec) {
-    description = 'Paints textures/entity/quad_bike.png from QuadBikeShape'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'mods.eln.quadbike.QuadBikeTexture'
-    args file('src/main/resources/assets/eln/textures/entity/quad_bike.png').absolutePath
-}
-
 // ---- The eln-api jars: the API for other mods, to compile against (compileOnly; EA's own jar is the implementation)
 // build/libs/eln-api-<version>.jar (mods.eln.api, .lowlevel, .spi) and eln-api-testkit-<version>.jar (mods.eln.api.testkit,
 // for tests), each with its sources and javadoc jars; publishAllPublicationsToBuildRepoRepository puts them in

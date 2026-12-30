@@ -80,7 +80,7 @@ towergen) for geometry that is checked by tests.
   as a game library of its own: `elncadmodels` in build.gradle, never in the game's runs or the jar).
 
 Users: `VoxelGeometry` (pipes, fittings, valves, cables; `VoxelGeometryCadTest` checks every tier x fitting x mode x
-orientation x route shape), `BikeShape`/`BikeModel`/`BikeTexture` (both bikes; `BikeModelCadTest`), `QuadBikeShape` (`QuadBikeShapeTest`).
+orientation x route shape), `BikeShape`/`BikeModel`/`BikeTexture` (both bikes; `BikeModelCadTest`).
 
 ## Device models (src/cadmodels)
 
@@ -92,7 +92,7 @@ runs the checker over them, fails the build on any issue, and writes them into `
 committed. `assets/eln/model/index.txt` (`script/gen_model_index.py`) still lists every OBJ by name, the
 generated ones too: run it after `generateCadModels` when a model is new (`ModelIndexTest`).
 
-- **Kit**: `Mc` (mcmodel's primitives, corner for corner, but always closed: `box(...)`,
+- **Kit**: `LoftKit` for bodywork (a skin over cross-sections, bent tubes and hoops in one piece, turned rings, coil springs), `Mc` (mcmodel's primitives, corner for corner, but always closed: `box(...)`,
   `prism(axis, c1, c2, r, a0, a1, mat, n, rEnd, phase)`, `tube(...)` annulus (tapered: `rInEnd, rOutEnd`), `volute(...)`), `OilKit`
   (oriented box, quarter turns about the block's vertical centre line, mirror, terminal/signal plates, heat pad, bolt
   ring, handwheel, dial), `ShaftKit` (the shaft line, half couplings, port flanges). Meshes are `org.erisia.cad.Mesh`.

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The 16x16 item icons of the quad bike and its modules (Baughn 2026-12-30): the bike from the side, the floodlight,
-the folding crafting table, the second seat. The 128x80 entity texture is painted in Java from the model's regions
-(mods.eln.quadbike.QuadBikeTexture: ./gradlew quadBikeTexture).
+the folding crafting table, the second seat.
 
 usage: icon.py ITEM_TEXTURE_DIR
 """
