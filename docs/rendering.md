@@ -259,6 +259,9 @@ the client's JFR showed nothing. Compare either with `tools/bench/render-bench-c
   or wall from where it was placed: battery tops away from the viewer, slots in the same order.
 - The cubicles are grey: their faces map to the top-left 5 x 5 px of `model/batterychargera/batterychargera.png`,
   painted by `tools/textures/charger_cubicles.py`.
+- A model texture's unused texels hold the nearest used texel's colour, not a loud fill: a pixel right on a face's edge can
+  sample the texel outside it (magenta along the Standard Alarm's edges, dark on the Fire Buzzer's, 2026-12-30).
+  `tools/textures/pad_unused.py MODEL.obj TEXTURE.png...` fills them and changes no used texel.
 
 ## Hot things glow: Incandescence (Baughn 2026-10-28)
 
