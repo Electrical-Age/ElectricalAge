@@ -227,8 +227,8 @@ public final class QuadBikeParts {
 
     /** The tube racks: the front one with a raised rail, the rear one under the cargo box. */
     static void racks(List<Mesh> m) {
-        m.add(hoop("frame", 0.45, 6, bent(1.6, 3, true, v(-9.4, 19.9, -19.6), v(9.4, 19.9, -19.6), v(9.4, 19.9, -8.8), v(-9.4, 19.9, -8.8))));
-        for (double x : new double[]{2.2, 5.6}) pair(m, rod(v(x, 19.9, -19.6), v(x, 19.9, -8.8), 0.32, "frame", 6));
+        m.add(hoop("frame", 0.45, 6, bent(1.6, 3, true, v(-9.4, 19.9, -19.6), v(9.4, 19.9, -19.6), v(9.4, 19.9, -9.9), v(-9.4, 19.9, -9.9))));
+        for (double x : new double[]{2.2, 5.6}) pair(m, rod(v(x, 19.9, -19.6), v(x, 19.9, -9.9), 0.32, "frame", 6));
         m.add(pipe("frame", 0.38, 6, bent(1.3, 3, false, v(-9.4, 19.9, -12.6), v(-9.4, 21.9, -14.6), v(-9.4, 21.9, -19.6), v(9.4, 21.9, -19.6), v(9.4, 21.9, -14.6), v(9.4, 19.9, -12.6))));
         for (double x : new double[]{2.2, 7}) pair(m, rod(v(x, 19.9, -19.6), v(x, 21.9, -19.6), 0.32, "frame", 6));
         for (double z : new double[]{-17, -10.4}) pair(m, rod(v(5.6, 16.6, z), v(5.6, 19.9, z), 0.42, "frame", 6));
