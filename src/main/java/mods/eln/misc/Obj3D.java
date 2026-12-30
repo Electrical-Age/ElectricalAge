@@ -82,41 +82,32 @@ public class Obj3D {
             drawVertex(0, 0);
         }
 
+        /**
+         * Everything as quads. The renderer draws only those (a triangle is one with its last corner twice), and models are
+         * written as triangles, so the two halves of a flat four-cornered face are joined again: half the vertices, the
+         * same picture (a quad is drawn as those same two triangles).
+         */
         private void drawVertex(float offsetX, float offsetY) {
-            int mode = 0;
-
-            for (Face f : face) {
-                if (f.vertexNbr != mode) {
-                    if (mode != 0)
-                        GL11.glEnd();
-                    switch (f.vertexNbr) {
-                        case 3:
-                            GL11.glBegin(GL11.GL_TRIANGLES);
-                            break;
-                        case 4:
-                            GL11.glBegin(GL11.GL_QUADS);
-                            break;
-                        case 6:
-                            //	GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-                            break;
-                        case 8:
-                            //	GL11.glBegin(GL11.GL_TRIANGLE_STRIP);
-                            break;
-                    }
-
-                    mode = f.vertexNbr;
-                }
-
+            if (face.isEmpty()) return;
+            GL11.glBegin(GL11.GL_QUADS);
+            for (int i = 0; i < face.size(); i++) {
+                Face f = face.get(i), g = i + 1 < face.size() && f.halfOf(face.get(i + 1)) ? face.get(++i) : f;
                 GL11.glNormal3f(f.normal.x, f.normal.y, f.normal.z);
-                for (int idx = 0; idx < mode; idx++) {
-                    if (f.uv[idx] != null)
-                        GL11.glTexCoord2f(f.uv[idx].u + offsetX, f.uv[idx].v + offsetY);
-                    GL11.glVertex3f(f.vertex[idx].x, f.vertex[idx].y, f.vertex[idx].z);
+                for (int idx = 0; idx < 4; idx++) {
+                    Face at = idx < 3 ? f : g;
+                    int k = Math.min(idx, 2);
+                    if (at.uv[k] != null) GL11.glTexCoord2f(at.uv[k].u + offsetX, at.uv[k].v + offsetY);
+                    GL11.glVertex3f(at.vertex[k].x, at.vertex[k].y, at.vertex[k].z);
                 }
             }
+            GL11.glEnd();
+        }
 
-            if (mode != 0)
-                GL11.glEnd();
+        /** How many quads drawing it takes. */
+        int quads() {
+            int n = 0;
+            for (int i = 0; i < face.size(); i++, n++) if (i + 1 < face.size() && face.get(i).halfOf(face.get(i + 1))) i++;
+            return n;
         }
 
         public void drawNoBind() {
@@ -254,6 +245,13 @@ public class Obj3D {
             for (FaceGroup fg : faceGroup) {
                 fg.drawNoBind();
             }
+        }
+
+        /** How many quads drawing it takes (what it costs a frame where it isn't baked). */
+        public int quads() {
+            int n = 0;
+            for (FaceGroup fg : faceGroup) n += fg.quads();
+            return n;
         }
 
         /** The model it belongs to, and its name there. */
@@ -417,6 +415,12 @@ public class Obj3D {
         public Uv[] uv;
         Normal normal;
         public int vertexNbr;
+
+        /** Is g the other half of a flat quad with this one first: fanned from the same corner, on from this one's last? */
+        boolean halfOf(Face g) {
+            return vertex[0] == g.vertex[0] && vertex[2] == g.vertex[1] && uv[0] == g.uv[0] && uv[2] == g.uv[1]
+                && normal.x * g.normal.x + normal.y * g.normal.y + normal.z * g.normal.z > 1 - 1e-6f;
+        }
     }
 
     public Identifier getModelResourceLocation(String name) {
