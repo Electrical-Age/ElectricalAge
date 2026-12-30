@@ -103,13 +103,6 @@ public class Obj3D {
             GL11.glEnd();
         }
 
-        /** How many quads drawing it takes. */
-        int quads() {
-            int n = 0;
-            for (int i = 0; i < face.size(); i++, n++) if (i + 1 < face.size() && face.get(i).halfOf(face.get(i + 1))) i++;
-            return n;
-        }
-
         public void drawNoBind() {
             GL11.glCallList(list());
         }
@@ -245,13 +238,6 @@ public class Obj3D {
             for (FaceGroup fg : faceGroup) {
                 fg.drawNoBind();
             }
-        }
-
-        /** How many quads drawing it takes (what it costs a frame where it isn't baked). */
-        public int quads() {
-            int n = 0;
-            for (FaceGroup fg : faceGroup) n += fg.quads();
-            return n;
         }
 
         /** The model it belongs to, and its name there. */
@@ -416,10 +402,10 @@ public class Obj3D {
         Normal normal;
         public int vertexNbr;
 
-        /** Is g the other half of a flat quad with this one first: fanned from the same corner, on from this one's last? */
+        /** Is g the other half of a quad with this one first: fanned from the same corner, on from this one's last, and flat to a degree (it is shaded as this one)? */
         boolean halfOf(Face g) {
             return vertex[0] == g.vertex[0] && vertex[2] == g.vertex[1] && uv[0] == g.uv[0] && uv[2] == g.uv[1]
-                && normal.x * g.normal.x + normal.y * g.normal.y + normal.z * g.normal.z > 1 - 1e-6f;
+                && normal.x * g.normal.x + normal.y * g.normal.y + normal.z * g.normal.z > 0.99985f;
         }
     }
 

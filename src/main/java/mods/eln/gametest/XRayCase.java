@@ -106,14 +106,11 @@ final class XRayCase implements TestCase {
         long sid = XRayScannerDescriptor.id(s);
         XRayScannerDescriptor.pictures = q -> q == sid ? new float[XRayScannerDescriptor.RES_W * XRayScannerDescriptor.RES_H * 3] : null;
         try {
-            mods.eln.gl.GlFrame.beginRenderFrame();
-            var fr = mods.eln.gl.GlFrame.open();
-            final ItemStack run = s;
-            d.drawItem(run, false);
-            mods.eln.gl.GlFrame.close();
-            int v = 0;
-            for (var b : fr.batches().values()) v += b.vertices();
-            ctx.check("xray: a running scanner with a picture draws it", v >= 272 + 4 * 48 * 30, v + " vertices");
+            int with = vertices(d, s);
+            XRayScannerDescriptor.pictures = q -> null;
+            int without = vertices(d, s);
+            ctx.check("xray: a running scanner with a picture draws it", without > 0 && with >= without + 4 * XRayScannerDescriptor.RES_W * XRayScannerDescriptor.RES_H,
+                with + " vertices, " + without + " without");
         } finally {
             XRayScannerDescriptor.pictures = old;
         }
@@ -145,5 +142,16 @@ final class XRayCase implements TestCase {
                 && XRayFilter.filters(in).get(0).is(Items.COAL_ORE) && heldId != 0 && XRayScannerDescriptor.id(in) == heldId && d.getEnergy(in) == 1234,
             XRayFilter.filters(in) + ", id " + XRayScannerDescriptor.id(in) + " (was " + heldId + "), " + (in.isEmpty() ? 0 : d.getEnergy(in)) + " J");
         fp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+    }
+
+    /** How many vertices drawing the held scanner takes. */
+    private static int vertices(XRayScannerDescriptor d, ItemStack s) {
+        mods.eln.gl.GlFrame.beginRenderFrame();
+        var frame = mods.eln.gl.GlFrame.open();
+        d.drawItem(s, false);
+        mods.eln.gl.GlFrame.close();
+        int v = 0;
+        for (var b : frame.batches().values()) v += b.vertices();
+        return v;
     }
 }

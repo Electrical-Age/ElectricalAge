@@ -399,7 +399,7 @@ public final class GlFrame {
     private void wreckPart(int list, List<Object> ops) {
         float[] c = centre(list, ops);
         long h = mix(wreck ^ list * 0xC2B2AE3D27D4EB4FL);   // (by the part itself: parts drawn or not with the device's state don't reshuffle the rest)
-        if (c[3] < 64 && (h & 0xFF) < 42) return;   // (a small part, lost)
+        if (c[3] < 16 && (h & 0xFF) < 42) return;   // (a small part, lost)
         float r1 = ((h >>> 8) & 0xFFFF) / 65535f, r2 = ((h >>> 24) & 0xFFFF) / 65535f, r3 = ((h >>> 40) & 0xFFFF) / 65535f;
         float len = (float) Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
         float dx = len > 0.05f ? c[0] / len : r1 - 0.5f, dy = len > 0.05f ? c[1] / len : 0, dz = len > 0.05f ? c[2] / len : r2 - 0.5f;
@@ -429,23 +429,26 @@ public final class GlFrame {
         }
     }
 
-    /** The mean of a display list's vertices and their count {x, y, z, n} (list space), cached per list. */
+    /** The mean of a display list's vertices and how many triangles it has {x, y, z, n} (list space), cached per list. */
     private static float[] centre(int list, List<Object> ops) {
         synchronized (GlFrame.class) {
             float[] c = CENTRES.get(list);
             if (c != null) return c;
         }
         double x = 0, y = 0, z = 0;
-        int n = 0;
+        int n = 0, triangles = 0;
         for (Object op : ops)
             if (op instanceof Prim p && !p.lines)
                 for (int i = 0; i < p.floats; i += STRIDE) {
                     x += p.quads[i];
                     y += p.quads[i + 1];
                     z += p.quads[i + 2];
-                    n++;
+                    if (n++ % 4 == 3) {   // (a lone triangle has its last corner twice)
+                        int l = i - STRIDE;
+                        triangles += p.quads[i] == p.quads[l] && p.quads[i + 1] == p.quads[l + 1] && p.quads[i + 2] == p.quads[l + 2] ? 1 : 2;
+                    }
                 }
-        float[] c = n == 0 ? new float[]{0, 0, 0, 0} : new float[]{(float) (x / n), (float) (y / n), (float) (z / n), n};
+        float[] c = n == 0 ? new float[]{0, 0, 0, 0} : new float[]{(float) (x / n), (float) (y / n), (float) (z / n), triangles};
         synchronized (GlFrame.class) {
             CENTRES.put(list, c);
         }

@@ -287,7 +287,7 @@ public final class BakeOnceCheck {
                     // seen from both sides: the same quad again, wound the other way
                     for (int k = 0; k < 4; k++)
                         for (int j = 0; j < 7; j++)
-                            if (Float.floatToRawIntBits(d[i + k * 7 + j]) != Float.floatToRawIntBits(d[i + 28 + (3 - k) * 7 + j])) {
+                            if (Float.floatToRawIntBits(d[i + k * 7 + j]) != Float.floatToRawIntBits(d[i + 28 + (4 - k & 3) * 7 + j])) {
                                 errors.add("the back of a two-sided quad of " + c.texture + " is not its front reversed");
                                 k = 4;
                                 break;

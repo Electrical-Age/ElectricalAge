@@ -93,7 +93,10 @@ public final class BakeMesh {
                 for (int k = 0; k < 4; k++) out.vertex(cutout, vx[k], vy[k], vz[k], vc[k], vu[k], vv[k], light);
                 written += 4;
                 if (!c.cull) {
-                    for (int k = 3; k >= 0; k--) out.vertex(cutout, vx[k], vy[k], vz[k], vc[k], vu[k], vv[k], light);
+                    for (int n = 4; n > 0; n--) {   // (from the same corner, so the game splits the quad along the same diagonal)
+                        int k = n & 3;
+                        out.vertex(cutout, vx[k], vy[k], vz[k], vc[k], vu[k], vv[k], light);
+                    }
                     written += 4;
                 }
             }
