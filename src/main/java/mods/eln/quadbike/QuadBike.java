@@ -308,8 +308,7 @@ public class QuadBike extends RiddenVehicle {
         running = 0;
         entityData.set(DATA_ENGINE, false);
         entityData.set(DATA_WORKING, (byte) 0);
-        entityData.set(DATA_LAMP, false);
-        if (post != null) plug(null);
+        if (post != null) plug(null);   // (the headlights stay as they are switched)
         if (!ran && (level().getGameTime() + getId()) % 20 != 0) return;
         syncFuel();
         for (var place : VehicleModule.Place.values()) sendStatus(place);
@@ -517,8 +516,9 @@ public class QuadBike extends RiddenVehicle {
             double j = Math.max(0, m.watts(this, s, moduleData[i])) * DT;
             boolean powered = j <= 0 || drawn + j <= left;
             if (powered) drawn += j;
+            boolean was = working(place);
             setWorking(place, m.tick(this, s, moduleData[i], powered));
-            if (tickCount % 20 == 0) sendStatus(place);
+            if (tickCount % 20 == 0 || working(place) != was) sendStatus(place);
         }
         return drawn;
     }
