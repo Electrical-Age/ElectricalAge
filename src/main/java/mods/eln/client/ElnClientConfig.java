@@ -9,6 +9,7 @@ public final class ElnClientConfig {
 
     public static final ModConfigSpec SPEC;
     static final ModConfigSpec.BooleanValue STATIC_PARTS_IN_CHUNKS;
+    static final ModConfigSpec.DoubleValue BIKE_VIEW_TILT;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -16,6 +17,9 @@ public final class ElnClientConfig {
         STATIC_PARTS_IN_CHUNKS = b.comment("Bake stationary device parts into chunk geometry and render only moving parts each frame.",
                 "Improves frame rate in dense bases; disable to render entire devices dynamically every frame.")
             .define("staticPartsInChunks", true);
+        BIKE_VIEW_TILT = b.comment("How much of an electric bike's lean into a turn the first-person view follows:",
+                "0 keeps the view level, 1 tilts it as far as the bike.")
+            .defineInRange("bikeViewTilt", 0.5, 0, 1);
         b.pop();
         SPEC = b.build();
     }

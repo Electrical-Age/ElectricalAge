@@ -433,7 +433,8 @@ Not "none": `src/main/java/mods/eln/ElnConfig.java` is a SYNCED `ModConfigSpec` 
 
 `src/main/java/mods/eln/client/ElnClientConfig.java` is the CLIENT spec (`config/eln-client.toml`), registered in the
 `ElnClient` constructor: `rendering.staticPartsInChunks` (true), whether the chunk draws the devices' unchanging
-parts ([rendering.md](rendering.md)); it applies as soon as the file changes.
+parts ([rendering.md](rendering.md)), and `rendering.bikeViewTilt` (0.5), how much of a bike's lean the first-person view
+follows ([bike.md](bike.md)); it applies as soon as the file changes.
 
 ## Decisions and removed content
 

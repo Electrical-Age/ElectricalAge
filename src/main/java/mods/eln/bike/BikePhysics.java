@@ -130,6 +130,14 @@ public final class BikePhysics {
         return want == 0 && Math.abs(now) < 0.05f ? 0 : now;
     }
 
+    /**
+     * A leaning bike's tilt about the line of sight (degrees, clockwise positive), looking this far to the right of its
+     * heading (degrees): all of it ahead, none sideways, the other way round looking back.
+     */
+    public static float viewRoll(float lean, float lookRight) {
+        return lean * (float) Math.cos(Math.toRadians(lookRight));
+    }
+
     /** The heading after a tick of turning toward target (degrees), at a standstill's rate. */
     public static float turn(float yaw, float target) {
         return turn(yaw, target, 0);

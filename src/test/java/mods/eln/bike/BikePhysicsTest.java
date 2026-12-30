@@ -124,4 +124,13 @@ public class BikePhysicsTest {
         for (int i = 0; i < 60; i++) gentle = BikePhysics.lean(gentle, 0.5, 0, true);
         assertEquals(0, gentle);
     }
+
+    /** The view tilts about the line of sight: with the bike ahead, not at all sideways, the other way round looking back. */
+    @Test
+    void viewTiltsWithTheLean() {
+        assertEquals(20, BikePhysics.viewRoll(20, 0), 1e-4);
+        assertEquals(20, BikePhysics.viewRoll(20, -360), 1e-4);
+        assertEquals(0, BikePhysics.viewRoll(20, 90), 1e-4);
+        assertEquals(-20, BikePhysics.viewRoll(20, 180), 1e-4);
+    }
 }

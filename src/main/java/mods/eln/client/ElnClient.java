@@ -150,6 +150,15 @@ public final class ElnClient {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, false,
             net.neoforged.neoforge.client.event.RenderLivingEvent.Pre.class, mods.eln.client.entity.RiderPose::tiltPre);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.RenderLivingEvent.Post.class, mods.eln.client.entity.RiderPose::tiltPost);
+        // in first person the view tilts with a leaning bike
+        NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles.class, e -> {
+            if (Minecraft.getInstance().options.getCameraType().isFirstPerson() && e.getCamera().entity() != null
+                && e.getCamera().entity().getVehicle() instanceof mods.eln.bike.ElectricBike b) {
+                float a = (float) e.getPartialTick();
+                e.setRoll(e.getRoll() + ElnClientConfig.BIKE_VIEW_TILT.get().floatValue()
+                    * mods.eln.bike.BikePhysics.viewRoll(net.minecraft.util.Mth.lerp(a, b.leanO, b.lean), e.getYaw() - b.getYRot(a)));
+            }
+        });
         // the quadcopter's rider: W/S forward, A/D sideways, jump up, the sprint key down (shift gets off, as on any mount)
         mods.eln.quad.Quadcopter.clientInput = () -> {
             var mc = Minecraft.getInstance();
