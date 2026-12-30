@@ -11,6 +11,8 @@ public class QuadBikeRenderState extends VehicleRenderState {
     public boolean lamp, flood;
     /** Which modules are working, by place (VehicleModule.tick). */
     public boolean[] working = new boolean[0];
+    /** The lead to the Vehicle Power Post: from the bike's side to the post's gland, from the bike's place and unturned; null without one. */
+    public net.minecraft.world.phys.@org.jspecify.annotations.Nullable Vec3 leadFrom, leadTo;
     /** Which modules another mod's renderer draws (QuadBikeRenderer.register). */
     boolean[] drawnByOthers = new boolean[0];
 

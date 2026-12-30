@@ -100,6 +100,7 @@ powerelectricprimitives/powerelectricprimitives.obj
 powerpole/downlink.obj
 powerpole/transformer.obj
 powerpole/utilitypole.obj
+powerpost/powerpost.obj
 powersocket/powersocket.obj
 proximitysensor/proximitysensor.obj
 quadbike/quadbike.obj

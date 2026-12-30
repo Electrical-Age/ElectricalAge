@@ -129,6 +129,7 @@ public final class ClientRenders {
         ElnRenders.six(mods.eln.sixnode.ElectricalFuseHolderDescriptor.class, mods.eln.sixnode.ElectricalFuseHolderRender::new);
         ElnRenders.six(mods.eln.sixnode.electricalfiredetector.ElectricalFireDetectorDescriptor.class,
             mods.eln.sixnode.electricalfiredetector.ElectricalFireDetectorRender::new);
+        ElnRenders.transparent(mods.eln.quadbike.PowerPostDescriptor.class, mods.eln.node.transparent.FrontDrawnRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.FuelGeneratorDescriptor.class, mods.eln.transparentnode.FuelGeneratorRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.FuelHeatFurnaceDescriptor.class, mods.eln.transparentnode.FuelHeatFurnaceRender::new);
         ElnRenders.transparent(mods.eln.transparentnode.LargeRheostatDescriptor.class, mods.eln.transparentnode.LargeRheostatRender::new);

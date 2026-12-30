@@ -403,3 +403,23 @@ def electrical_source(sym=None, at=(3, 5)):
     box(cv, 2, 4, 11, 11, 2, SOURCE, bevel=True)
     cv.overlay(sym or SOURCE_SYMBOL, {'#': INK}, *at)
     return cv
+
+
+def vehicle_power_post():
+    """powerpost.obj from its front: a hooded box in plain grey with the 48 V band, a coil of black lead on its hook, on a
+    dark post and foot; the lead leaves by the gland on top."""
+    cv = Canvas(16)
+    T, B = TIER['lv'], RUBBER_BLACK
+    cv.vline(7, 0, 1, B[1]); cv.vline(8, 0, 1, B[0])   # the gland
+    cv.hline(3, 12, 2, STEEL[1]); cv.hline(3, 12, 3, STEEL[0])   # the hood
+    cv.rect(4, 4, 8, 6, STEEL[3])                      # the box, rows 4..9
+    cv.hline(4, 11, 4, STEEL[4])
+    cv.vline(4, 4, 9, STEEL[1]); cv.vline(11, 4, 9, STEEL[1])
+    cv.hline(5, 10, 9, T[2]); cv.hline(5, 10, 8, T[3]) # the 48 V band
+    for x, y in ((6, 4), (7, 4), (8, 4), (9, 4), (5, 5), (10, 5), (5, 6), (10, 6), (6, 7), (7, 7), (8, 7), (9, 7)):
+        cv.set(x, y, B[1])                             # the coil of lead
+    cv.set(7, 5, STEEL[1]); cv.set(8, 5, STEEL[0])     # its hook
+    cv.hline(4, 11, 10, STEEL[0])
+    cv.rect(7, 11, 2, 3, STEEL[1]); cv.vline(6, 11, 13, STEEL[0]); cv.vline(9, 11, 13, STEEL[0])
+    cv.hline(3, 12, 14, STEEL[1]); cv.hline(3, 12, 15, STEEL[0])   # the foot
+    return cv

@@ -70,6 +70,13 @@ public final class QuadBikeShape {
         return out;
     }
 
+    /** Where a lead to a point (from the bike's place) is plugged in: low on the cargo box, on the side nearer to it; from the bike's place too, the bike facing yaw. */
+    public static net.minecraft.world.phys.Vec3 plug(net.minecraft.world.phys.Vec3 to, float yaw) {
+        double a = Math.toRadians(yaw), fx = -Math.sin(a), fz = Math.cos(a);   // (forward; the left is (fz, -fx))
+        double side = to.x * fz - to.z * fx >= 0 ? 1 : -1, back = 17.8 / 16, out = side * 10.6 / 16;
+        return new net.minecraft.world.phys.Vec3(out * fz - back * fx, 20.6 / 16, -out * fx - back * fz);
+    }
+
     /** The dye group a look ray meets first: from eye (off the bike's own place) along the unit vector look, both in the world, the bike facing yaw. */
     public static int pick(net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 look, float yaw, java.util.function.Predicate<VehicleModule.Place> installed) {
         double[] o = mods.eln.vehicle.PaintPick.inFrame(eye, yaw), r = mods.eln.vehicle.PaintPick.inFrame(look, yaw);

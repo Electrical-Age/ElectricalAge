@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": "eln:copper_cable",
+    "P": "#eln:high_quality_plates/iron",
+    "R": "#c:rubbers"
+  },
+  "pattern": [
+    "R",
+    "C",
+    "P"
+  ],
+  "result": {
+    "id": "eln:vehicle_power_post"
+  }
+}

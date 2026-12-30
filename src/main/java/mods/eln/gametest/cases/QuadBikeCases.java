@@ -46,6 +46,7 @@ public final class QuadBikeCases {
         cases.add(new Screen());
         cases.add(new Terrain());
         cases.add(new Save());
+        cases.add(new PowerPost());
     }
 
     abstract static class Case implements TestCase {
@@ -565,6 +566,80 @@ public final class QuadBikeCases {
             r.trunk.setItem(QuadBike.CARGO, new ItemStack(Items.DIRT));
             ctx.check("a change in the cargo leaves the modules alone", !r.switchedOn(Place.SEAT), "");
             r.discard();
+        }
+    }
+
+    /**
+     * Parked by a Vehicle Power Post it plugs in and its engine feeds what is connected there, at most 400 W, for the Fuel
+     * Generator's fuel; with nothing to feed the engine stops. One bike at a time; driving off unplugs it.
+     */
+    static final class PowerPost extends Case {
+        mods.eln.quadbike.PowerPostElement post;
+        mods.eln.sim.mna.component.Resistor load;
+        QuadBike other;
+        double fuel, joules;
+
+        public String id() {
+            return "quadbike_feeds_a_power_post";
+        }
+
+        public int ticks() {
+            return 345;
+        }
+
+        void run(TestContext ctx, Player p) {
+        }
+
+        double watts() {
+            return post.machine.volts() * post.machine.volts() / load.getR();
+        }
+
+        @Override
+        public void build(TestContext ctx) {
+            super.build(ctx);
+            BlockPos at = ctx.at(4, 1, 6);
+            ctx.level().setBlockAndUpdate(at.below(), Blocks.STONE.defaultBlockState());
+            post = (mods.eln.quadbike.PowerPostElement) ctx.placeTransparent(Ids.transparent("48V Vehicle Power Post"), at);
+            gasoline(q, 2);
+            load = new mods.eln.sim.mna.component.Resistor(post.machine.powerLoad(), null);
+            load.setR(48 * 48 / 200.0);
+            mods.eln.Eln.simulator.addElectricalComponent(load);
+            ctx.after(60, () -> {
+                ctx.check("parked, it plugs in and its engine starts", q.pluggedInto().equals(java.util.Optional.of(at)) && q.engineRunning(), q.pluggedInto() + "");
+                ctx.check("about 200 W at 48 V", Math.abs(watts() - 200) < 20, post.machine.volts() + " V, " + watts() + " W");
+                fuel = q.fuelMb();
+                joules = post.machine.joulesGiven();
+            });
+            ctx.after(120, () -> {
+                double burnt = fuel - q.fuelMb(), want = 1000 * (QuadBikePhysics.bucketsFor(post.machine.joulesGiven() - joules) + 3 * QuadBikePhysics.bucketsPerSecond(0));
+                ctx.check("the fuel pays for it", Math.abs(burnt - want) < 0.05 * want, burnt + " mB, want " + want);
+                load.setR(48 * 48 / 2000.0);
+            });
+            ctx.after(150, () -> {
+                ctx.check("overloaded it gives its 8.3 A, and the voltage sags", post.machine.amps() < 1.02 * mods.eln.quadbike.PowerPostDescriptor.RATED_WATTS / 48, post.machine.volts() + " V, " + post.machine.amps() + " A");
+                mods.eln.Eln.simulator.removeElectricalComponent(load);
+                load.breakConnection();   // (or its pin keeps it in the circuit)
+                other = spawn(ctx, ctx.at(7, 1, 7));
+                gasoline(other, 1);
+            });
+            ctx.after(150 + QuadBike.KEEP_RUNNING + 15, () -> {
+                ctx.check("nothing to feed: the engine stops, the post stays live", !q.engineRunning() && post.machine.volts() > 47,
+                    post.machine.volts() + " V, " + post.machine.amps() + " A, engine " + q.engineRunning());
+                load = new mods.eln.sim.mna.component.Resistor(post.machine.powerLoad(), null);
+                load.setR(1e6);   // (2.5 mW)
+                mods.eln.Eln.simulator.addElectricalComponent(load);
+                ctx.check("a second bike finds it taken", q.pluggedInto().isPresent() && other.pluggedInto().isEmpty(), "");
+            });
+            ctx.after(285, () -> ctx.check("a leak doesn't start it", !q.engineRunning(), ""));
+            ctx.after(290, () -> q.setPos(q.getX() + 12, q.getY(), q.getZ()));
+            ctx.after(340, () -> {
+                ctx.check("driven off: unplugged, and the other bike plugs in", q.pluggedInto().isEmpty() && other.pluggedInto().isPresent(), "");
+                mods.eln.Eln.simulator.removeElectricalComponent(load);
+                load.breakConnection();
+                ctx.check("it stands at its open voltage", Math.abs(post.machine.volts() - 50.4) < 0.1, post.machine.volts() + " V");
+                q.discard();
+                other.discard();
+            });
         }
     }
 }

@@ -90,6 +90,8 @@ public class QuadBike extends RiddenVehicle {
     static final EntityDataAccessor<Byte> DATA_OFF = SynchedEntityData.defineId(QuadBike.class, EntityDataSerializers.BYTE);
     /** The modules that are working (VehicleModule.tick), a bit per place. */
     static final EntityDataAccessor<Byte> DATA_WORKING = SynchedEntityData.defineId(QuadBike.class, EntityDataSerializers.BYTE);
+    /** The Vehicle Power Post it is plugged into while parked (clients draw the lead). */
+    static final EntityDataAccessor<Optional<net.minecraft.core.BlockPos>> DATA_POST = SynchedEntityData.defineId(QuadBike.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
     /** The module in each place (clients draw them), and what each says it is doing. */
     static final List<EntityDataAccessor<ItemStack>> DATA_MODULE = List.of(
         SynchedEntityData.defineId(QuadBike.class, EntityDataSerializers.ITEM_STACK), SynchedEntityData.defineId(QuadBike.class, EntityDataSerializers.ITEM_STACK),
@@ -111,6 +113,8 @@ public class QuadBike extends RiddenVehicle {
     double lastX = Double.NaN, lastZ, serverSpeed;
     /** Server: what it burns (buckets of gasoline a second), averaged, for how long the fuel lasts. */
     double burnRate;
+    /** Server: the post it is plugged into (DATA_POST). */
+    private @org.jspecify.annotations.Nullable PowerPostElement post;
     /** Client: wheel turn (radians) and steering (degrees), now and last tick. */
     public float wheel, wheelO, steer, steerO;
 
@@ -134,6 +138,7 @@ public class QuadBike extends RiddenVehicle {
         data.define(DATA_FOUL, 0f);
         data.define(DATA_OFF, (byte) 0);
         data.define(DATA_WORKING, (byte) 0);
+        data.define(DATA_POST, Optional.empty());
         for (var d : DATA_MODULE) data.define(d, ItemStack.EMPTY);
         for (var d : DATA_STATUS) data.define(d, Optional.empty());
     }
@@ -303,6 +308,7 @@ public class QuadBike extends RiddenVehicle {
         running = 0;
         entityData.set(DATA_ENGINE, false);
         entityData.set(DATA_WORKING, (byte) 0);
+        if (post != null) plug(null);
         if (!ran && (level().getGameTime() + getId()) % 20 != 0) return;
         syncFuel();
         for (var place : VehicleModule.Place.values()) sendStatus(place);
@@ -449,6 +455,7 @@ public class QuadBike extends RiddenVehicle {
                 lightTheWay(LAMP_FORWARD, LAMP_UP);
             } else entityData.set(DATA_LAMP, false);
         }
+        joules += feedPost(left - joules);
         boolean need = joules > 0;
         // (once a second: each charge changes the item, and clients are sent every change)
         if (tickCount % 20 == 0) {
@@ -480,6 +487,24 @@ public class QuadBike extends RiddenVehicle {
     }
 
     static final double DT = 1 / 20.0;
+
+    /** Parked by a Vehicle Power Post it plugs in, and gives the post what it takes of this much electricity (J); what that was. */
+    private double feedPost(double left) {
+        PowerPostElement at = !parked() ? null : post != null && post.holds(this) ? post : tickCount % 20 == 0 ? PowerPostElement.near(this) : null;
+        if (at != post) plug(at);
+        return at == null ? 0 : at.give(this, Math.min(left, PowerPostDescriptor.RATED_WATTS * DT));
+    }
+
+    private void plug(@org.jspecify.annotations.Nullable PowerPostElement at) {
+        post = at;
+        entityData.set(DATA_POST, Optional.ofNullable(at).map(PowerPostElement::pos));
+        playSound(at != null ? SoundEvents.LEAD_TIED : SoundEvents.LEAD_UNTIED, 0.6f, 0.9f);
+    }
+
+    /** The Vehicle Power Post it is plugged into, if any (either side). */
+    public Optional<net.minecraft.core.BlockPos> pluggedInto() {
+        return entityData.get(DATA_POST);
+    }
 
     /** The modules' tick, given at most this much electricity (J); what they drew. */
     private double runModules(double left) {

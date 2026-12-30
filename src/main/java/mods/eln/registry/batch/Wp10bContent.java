@@ -49,6 +49,7 @@ public class Wp10bContent implements ElnContent {
         registerTransparentNodeMisc(65); // teleporter
         registerTurret(66);
         registerFuelGenerator(67);
+        registerPowerPost(67);
         registerPassiveComponentRheostat(96); // large rheostat (uses a passive dissipator)
     }
 
@@ -187,6 +188,11 @@ public class Wp10bContent implements ElnContent {
             transparentNodeItem.addDescriptor(subId + (id << 6), desc);
         }
 
+    }
+
+    /** Beside the Fuel Generators: what a quad bike's engine feeds. */
+    public static void registerPowerPost(int id) {
+        transparentNodeItem.addDescriptor(3 + (id << 6), new mods.eln.quadbike.PowerPostDescriptor(TR_NAME(Type.NONE, "48V Vehicle Power Post"), "powerpost"));
     }
 
     public static void registerFuelGenerator(int id) {

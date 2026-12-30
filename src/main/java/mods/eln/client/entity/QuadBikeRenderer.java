@@ -66,6 +66,24 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
         for (int i = 0; i < places.length; i++) s.drawnByOthers[i] = MODULES.containsKey(s.modules[i].getItem());
         s.lamp = q.lampOn();
         s.flood = q.working(VehicleModule.Place.LIGHT);
+        s.leadFrom = s.leadTo = null;
+        q.pluggedInto().ifPresent(p -> {
+            s.leadTo = mods.eln.quadbike.PowerPostElement.gland(p).subtract(q.getPosition(a));
+            s.leadFrom = QuadBikeShape.plug(s.leadTo, s.yRot);
+        });
+    }
+
+    /** With its lead, which reaches a block or more past it. */
+    @Override
+    protected net.minecraft.world.phys.AABB getBoundingBoxForCulling(QuadBike q, float partial) {
+        var b = super.getBoundingBoxForCulling(q, partial);
+        return q.pluggedInto().map(p -> b.minmax(new net.minecraft.world.phys.AABB(p))).orElse(b);
+    }
+
+    @Override
+    public void submit(QuadBikeRenderState s, PoseStack pose, SubmitNodeCollector out, net.minecraft.client.renderer.state.level.CameraRenderState camera) {
+        super.submit(s, pose, out, camera);
+        if (s.leadFrom != null && s.leadTo != null) LeadGeometry.submit(s.leadFrom, s.leadTo, s.lightCoords, pose, out);
     }
 
     /** A group's colour: its dye, or its default. */

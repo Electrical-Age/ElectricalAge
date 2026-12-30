@@ -5,7 +5,7 @@ crafting table, an EA charger running off the gasoline engine and an 8-bucket ta
 the second seat are modules, each in its own slot, so the base recipe is cheaper.
 
 Code:
-- `src/main/java/mods/eln/quadbike/`: `QuadBike`, the entity; `QuadBikePhysics`, the numbers; `VehicleModule`, what a
+- `src/main/java/mods/eln/quadbike/`: `QuadBike`, the entity; `PowerPost*`, what it powers a camp through; `QuadBikePhysics`, the numbers; `VehicleModule`, what a
   module is; `QuadBikeMenu`; `QuadBikeLoad`, what its item carries; `QuadBikeShape`, what the game knows of the model.
 - The model: `src/cadmodels/java/mods/eln/cad/models/QuadBikeParts`, with `LoftKit` for its curves.
 - Client: `client/entity/QuadBike*`, `client/QuadBikeHud`, `client/gui/QuadBikeScreen`.
@@ -52,6 +52,15 @@ Another mod's module:
 - lets go of what it holds in the world in `removed()`, which also runs when the bike unloads: by then the bike is saved, so it
   changes neither `data` nor the trunk;
 - draws itself with `QuadBikeRenderer.register(item, renderer)`; EA's own part for that place isn't shown then.
+
+## The Vehicle Power Post
+
+A 48 V producer of 400 W (`PowerPostDescriptor`, `PowerPostElement`; Baughn picked it from the options: "park by a small post and it
+powers a lamp, pump or starter rig"). A parked quad bike plugs into the nearest one within 4 blocks that no other vehicle is at
+(`QuadBike.feedPost`), and unplugs when it moves. The bike gives and the post takes, so nothing has to notice an unloaded or stopped
+bike: the post is free again after half a second without a word. Neither side saves the connection. The post takes energy until its
+buffer (40 J) is full, and then not before it is half empty, or a leak would keep the engine running. Overloaded, it holds 8.3 A and the
+voltage sags. The lead is drawn by the bike's renderer (`LeadGeometry`), from the cargo box's nearer side to the gland on the post.
 
 ## Saved keys
 

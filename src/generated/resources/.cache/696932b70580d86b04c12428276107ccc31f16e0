@@ -1,4 +1,4 @@
-// 26.3	2026-12-30T14:10:58.197562239	eln-global/EA models
+// 26.3	2026-12-30T17:54:58.149272723	eln-global/EA models
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_active_thermal_dissipator.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_compressor.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/200v_electric_heater.json
@@ -117,6 +117,7 @@ b33b278bbc3903861507ad0512c9ffa4ba8866b8 assets/eln/blockstates/tungsten_ore.jso
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/utility_pole.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/utility_pole_w_dc_dc_converter.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/variable_dc_dc_converter.json
+6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/vehicle_power_post.json
 6719e14649cd80daf80c1cbbe11a89ab2dc4f395 assets/eln/blockstates/voltage_oriented_battery.json
 3a711ac8deabdfe57fe66a276b56b122a6f5f25e assets/eln/blockstates/voxel_node.json
 3a711ac8deabdfe57fe66a276b56b122a6f5f25e assets/eln/blockstates/voxel_node_fence.json
@@ -536,6 +537,7 @@ b41edace2ece4946cef42068eb21182f7d3ffebd assets/eln/items/universal_meter.json
 07284b5fa3ce85c54eb209577958dbfa4c37839b assets/eln/items/utility_pole.json
 d1651d12134a8a7caa8f8ccdf966cbb23ef86b0f assets/eln/items/utility_pole_w_dc_dc_converter.json
 6b3aa17dcbe84379ee3fdd9ca75d25a795c10cbd assets/eln/items/variable_dc_dc_converter.json
+dc1e4d63847e6ad89e5e6f435d77c593d5c1a88a assets/eln/items/vehicle_power_post.json
 0e1e332e9e88e1e0701d633dec0723dcfd6cfd9b assets/eln/items/very_high_voltage_cable.json
 ea9db9e6fa3ac8cc392fbc1f3f95adc99b317292 assets/eln/items/very_high_voltage_relay.json
 da7da1fa73f52180d24316a46b7e59507e937997 assets/eln/items/very_high_voltage_switch.json
@@ -1130,6 +1132,8 @@ a0ce898b04fad77f6c8fbc4daf5a8d77323c1d2b assets/eln/models/item/utility_pole_w_d
 895de7cc7152c77402393e8ea1efa5a962531573 assets/eln/models/item/utility_pole_w_dc_dc_converter_3d.json
 62f896df7efbe5fc00491b9a319a68ab942d1ade assets/eln/models/item/variable_dc_dc_converter.json
 948a6bc24e94f14280beeb31ddbb94ec18b7b3bc assets/eln/models/item/variable_dc_dc_converter_3d.json
+8f8a94d5ba5c572f454955712c0ec9f6e28d14e6 assets/eln/models/item/vehicle_power_post.json
+013472c94fc15f85343d0ce391b818a9c3ca41a8 assets/eln/models/item/vehicle_power_post_3d.json
 7a5234d52e6df02ac3a4dbac252a5c1b7b8b689e assets/eln/models/item/very_high_voltage_cable.json
 35fc58425356983ad33e0163ddbca11ebdb2e625 assets/eln/models/item/very_high_voltage_relay.json
 854507146f69b26e5ff6fa4774083ac69024b285 assets/eln/models/item/very_high_voltage_relay_3d.json

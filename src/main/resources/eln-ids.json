@@ -1931,6 +1931,12 @@
   "kind": "transparent_node",
   "name": "200v_fuel_generator"
  },
+ "eln:transparent_node@4291": {
+  "descriptor": "PowerPostDescriptor",
+  "display": "48V Vehicle Power Post",
+  "kind": "transparent_node",
+  "name": "vehicle_power_post"
+ },
  "eln:transparent_node@448": {
   "descriptor": "ElectricalAntennaTxDescriptor",
   "display": "Low Power Transmitter Antenna",

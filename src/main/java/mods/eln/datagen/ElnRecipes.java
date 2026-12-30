@@ -2406,6 +2406,14 @@ public final class ElnRecipes extends ElnRecipesBase {
             " P ",
             'L', stack(Items.LEATHER),
             'P', "plateIron");
+        // the post a parked quad bike powers a camp through
+        addRecipe(findItemStack("48V Vehicle Power Post"),
+            "R",
+            "C",
+            "P",
+            'R', "itemRubber",
+            'C', findItemStack("Copper Cable"),
+            'P', "plateIron");
         // the terrain bike (Baughn 2026-10-29: much dearer): an electric bike rebuilt round a 200 V motor in an advanced
         // machine block, alloy plates for its frame, more rubber for its tyres
         addRecipe(stack(mods.eln.registry.ElnRegistry.TERRAIN_BIKE.get()),

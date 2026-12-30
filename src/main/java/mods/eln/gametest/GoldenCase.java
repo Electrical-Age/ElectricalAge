@@ -241,6 +241,7 @@ final class GoldenCase implements TestCase {
         "eln:transparent_node@5340",   // the Florentine Flask (Baughn 2026-12-17)
         "eln:transparent_node@5344",   // the Brick Chimney (Baughn 2026-11-27)
         "eln:transparent_node@5348",   // the Steel Chimney (Baughn 2026-12-27)
+        "eln:transparent_node@4291",   // the Vehicle Power Post (the quad bike's outlet, Baughn 2026-12-30)
         "eln:transparent_node@5569",   // the Rail Feeder (robotics v2, Baughn 2026-12-27)
         "eln:transparent_node@5400",   // the Pipe Heater (todo #623, Baughn 2026-11-26)
         "eln:transparent_node@5200",   // the steam injection wellhead (oil lakes, todo #138; Baughn 2026-10-30)

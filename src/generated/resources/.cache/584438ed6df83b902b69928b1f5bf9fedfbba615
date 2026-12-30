@@ -1,4 +1,4 @@
-// 26.3	2026-12-30T14:10:58.200751829	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-30T17:54:58.154711295	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 075402a965d76cf272f941159afba5604151a0c6 data/eln/advancement/recipes/misc/1kv_defence_turret.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
@@ -67,6 +67,7 @@ e6bccb5d5742cba9870a20f336420c3b5cdcb708 data/eln/advancement/recipes/misc/48v_p
 cd85e26e6ce215d3f6f5aec06d88bd2588db5e0b data/eln/advancement/recipes/misc/48v_submersible_pump.json
 7f44fedd86d8829d718efa2261f8843f5ebf30a9 data/eln/advancement/recipes/misc/48v_tar_sand_separator.json
 4ca808710b883138c6810514d9de5c0f96d63f15 data/eln/advancement/recipes/misc/48v_tungsten_heating_corp.json
+0598ee50786d95eb2e405deefb8f7e616e0a8f61 data/eln/advancement/recipes/misc/48v_vehicle_power_post.json
 40fbffb9611bf7bdee850f10bce7493d1d8b57de data/eln/advancement/recipes/misc/48v_wire_drawing_machine.json
 d582de1e4e4ab8529edb3389d99cb96100b24d52 data/eln/advancement/recipes/misc/8kw_generator.json
 2007c62000752cff5aaf2af4386805307f313111 data/eln/advancement/recipes/misc/addressable_button.json
@@ -477,6 +478,7 @@ ee8f8b7f906a8ce59b623d24b6f39eadc9d7006c data/eln/recipe/48v_power_socket.json
 a2699653d83e94fba3176fed07eb9bc947098d52 data/eln/recipe/48v_submersible_pump.json
 597e59b2cb40ff96580947c9d42e4806e4aba461 data/eln/recipe/48v_tar_sand_separator.json
 26dd0e5b78d384e75a61dd3a288c91e7a056aed6 data/eln/recipe/48v_tungsten_heating_corp.json
+e1fcb014de5a0fdb0ff70d47c6ec57b3c506a937 data/eln/recipe/48v_vehicle_power_post.json
 c1acb5341e8a0c417df53b3e3c259b93545986f2 data/eln/recipe/48v_wire_drawing_machine.json
 c70846e59758fce000ab9194a9ffaa3a769c3fad data/eln/recipe/8kw_generator.json
 891330455503b65f892eed662eff4ed1cd487ed0 data/eln/recipe/addressable_button.json
