@@ -10,7 +10,7 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A model's flat four-cornered faces are drawn as quads, not as two triangles each: fewer vertices, the same surface and texture (a 1.12 model has few that are written in that order). */
+/** A model's flat four-cornered faces are drawn as quads, not as two triangles each: fewer vertices, the same surface and texture (1.12 models, as the switch, have fewer that are written in that order, some of them concave). */
 class Obj3DQuadsTest {
     /** A triangle's corners (x y z u v each), begun at its least one, rounded: equal for the same triangle drawn the same way round. */
     static String key(float[] v) {
@@ -23,7 +23,7 @@ class Obj3DQuadsTest {
 
     @Test
     void theSameTrianglesInFewerVertices() {
-        for (String name : new String[]{"quadbike/quadbike.obj", "robot/robot.obj", "RobustLampSuspended/RobustLampSuspended.obj"}) {
+        for (String name : new String[]{"quadbike/quadbike.obj", "robot/robot.obj", "lowvoltageswitch/lowvoltageswitch.obj"}) {
             Obj3D obj = new Obj3D();
             assertTrue(obj.loadFile(name), name);
             int quads = 0, triangles = 0;
@@ -51,7 +51,7 @@ class Obj3DQuadsTest {
                 quads += vertices / 4;
                 triangles += want.size();
             }
-            assertTrue(quads < (name.startsWith("Robust") ? 1.01 : 0.65) * triangles, name + ": " + triangles + " triangles in " + quads + " quads");
+            assertTrue(quads < 0.65 * triangles, name + ": " + triangles + " triangles in " + quads + " quads");
             System.out.println(name + ": " + triangles + " triangles in " + quads + " quads");
         }
     }

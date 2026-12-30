@@ -107,7 +107,7 @@ GlSubmit.submit(frame, pose, collector, light)      per batch: collector.submitC
 
 ## Performance (R6, 2026-10-11, OpenGL and Vulkan alike)
 
-- Per device per frame: LV cable ~1.2 us, macerator ~29 us; cost is per-vertex submission (~11 ns/vertex), recording a macerator ~8 us. Heaviest: Gas Turbine ~18.9k vertices, Steam Turbine ~15k.
+- Per device per frame: LV cable ~1.2 us, macerator ~29 us; cost is per-vertex submission (~11 ns/vertex), recording a macerator ~8 us. Heaviest: Gas Turbine ~18.9k vertices, Steam Turbine ~15k (before triangles were joined into quads).
 - Typical base: ~1-3 ms/frame. Bad case: hundreds of machines or many big turbines in view.
 - Voxel cables/pipes (`VoxelModel`) and the FE exporter are block models. The devices' unchanging parts are drawn by the chunk (next section); what moves, blends or glows stays per frame.
 
