@@ -77,6 +77,9 @@ public final class TrailerBedCases {
                 c.holding(Eln.transparentNodeItem.getDescriptor(33 << 6).newItemStack(1), q -> c.rightClick(q, a, Direction.UP, top));
                 c.check("the player looks as before", p.getYRot() == YAW && p.getXRot() == 0, "");
             });
+            var border = new net.minecraft.world.level.border.WorldBorder();
+            border.setSize(50000);
+            c.check("past a small world border, but not shut out", border.isWithinBounds(on) && !border.isWithinBounds(new BlockPos(30000, 64, 0)), "");
             c.withPlayerAt(p, really.add(12, 0, 0), YAW, 0, () -> c.check("out of reach from afar", !p.isWithinBlockInteractionRange(a, 1), ""));
             if (!(c.nodeAt(on) instanceof TransparentNode n && n.element instanceof ElectricalMachineElement m)) {
                 c.check("the macerator stands", false, c.level().getBlockState(on) + "");
