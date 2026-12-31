@@ -524,7 +524,21 @@ public final class TrailerCases {
             Trailer behind = TrailerBedCases.spawn(c, c.at(6, 1, 16), high.getYRot());
             behind.hitch(high);
             c.check("on its legs it stands as high as its bike", behind.standing() && Math.abs(behind.getY() - high.getY()) < 1e-3, behind.getY() + " " + high.getY());
+            // ... also as it comes back, whether its bike is there yet or not; and not as high as a bike in the air
+            high.setPos(high.position().add(0, 0.7, 0));
+            mods.eln.bed.CarriedBed.followAll(l);
+            behind.hitch(high);
+            c.check("not up to a bike in the air", behind.getY() < high.getY() - 1, behind.getY() + " " + high.getY());
+            high.setPos(high.position().add(0, -0.7, 0));
+            behind.hitch(high);
+            var kept = c.saved(behind);
+            behind.discard();
             high.discard();
+            Trailer again = ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get().create(l, EntitySpawnReason.LOAD);
+            c.load(again, kept);
+            l.addFreshEntity(again);
+            mods.eln.bed.CarriedBed.followAll(l);
+            c.check("loaded without its bike it stands where it stood", again.standing() && Math.abs(again.getY() - behind.getY()) < 1e-3, again.getY() + " " + behind.getY());
             // the list of beds lost in a crash: the trailer knows its plot, but doesn't take another's
             Trailer back = loaded(c, PlotGrid.COUNT - 3, true), other = loaded(c, a.carried().bed().plot, true), copy = loaded(c, PlotGrid.COUNT - 4, false);
             mods.eln.bed.CarriedBed.followAll(l);
@@ -532,7 +546,7 @@ public final class TrailerCases {
             c.check("... but not one that is another's", other.carried().bed().plot != a.carried().bed().plot, "");
             c.check("... and a copy of one doesn't get it", copy.carried().bed().plot != PlotGrid.COUNT - 4, "");
             for (Trailer x : List.of(back, other, copy)) x.carried().giveUp();   // (the world may be used again)
-            for (Entity e : List.of(t, a, b, low, below, back, other, copy, behind)) e.discard();
+            for (Entity e : List.of(t, a, b, low, below, back, other, copy, behind, again)) e.discard();
         }
 
         /** One loaded from a's data, with this plot saved as its own or as the one it was copied from's. */

@@ -310,10 +310,11 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         Under u = under(getY());
         double over = TrailerShape.CLEARANCE / 16.0, reach = TrailerShape.LEG_REACH / 16.0, y = getY();
         boolean stands = !Double.isNaN(u.leg);
-        if (stands && (afresh || !standing() || u.frame > y + over + 1e-3 || u.wheels > y + 1e-3 || y - u.leg > reach + 1e-3)) {
+        // (its bike stands higher: up to that on its legs, for the coupler to stay on the ball)
+        double up = bike() instanceof QuadBike q && !l.noBlockCollision(q, q.getBoundingBox().move(0, -0.1, 0)) ? Math.min(q.getY(), Math.min(u.leg + reach, y + MAX_LIFT)) : Double.NaN;
+        if (stands && (afresh || up > y + 1e-3 || !standing() || u.frame > y + over + 1e-3 || u.wheels > y + 1e-3 || y - u.leg > reach + 1e-3)) {
             y = Double.isNaN(u.wheels) ? u.frame - over : Math.max(u.wheels, u.frame - over);
-            // (its bike stands higher: up to that on its legs, for the coupler to stay on the ball)
-            if (bike() instanceof QuadBike q) y = Math.max(y, Math.min(q.getY(), Math.min(u.leg + reach, getY() + MAX_LIFT)));
+            if (up > y) y = up;   // (false for NaN)
             stands = y - u.leg <= reach + 1e-6 && y <= getY() + MAX_LIFT;
         }
         if (stands) {
@@ -361,8 +362,9 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
             hang(q, yaw);
         } else if (towed() || !parked) {
             parked = true;
+            boolean afresh = towed();
             entityData.set(DATA_TOWED, false);
-            if (!park(l, true) && drove != null) drove.sendOverlayMessage(Component.translatable("message.eln.trailer.uneven"));
+            if (!park(l, afresh) && drove != null) drove.sendOverlayMessage(Component.translatable("message.eln.trailer.uneven"));
             drove = null;
         } else if ((l.getGameTime() + getId()) % LOOK_EVERY == 0) park(l, false);
         if (q == null) bikeX = Double.NaN;
@@ -407,7 +409,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         Vec3 went = position().subtract(posO);
         wheel += (float) ((went.x * Towing.dirX(heading) + went.z * Towing.dirZ(heading)) / AXLE);
         if (!standing()) java.util.Arrays.fill(legsTo, 0);
-        else if ((level().getGameTime() + getId()) % LOOK_EVERY == 0 || legsTo[0] == 0)
+        else if ((level().getGameTime() + getId()) % LOOK_EVERY == 0 || legsTo[0] == 0 || went.y != 0)
             for (int i = 0; i < 4; i++) {
                 double g = ground(legX(i), legZ(i), getY());
                 legsTo[i] = Double.isNaN(g) ? 0 : TrailerShape.swing((float) (getY() - g) * 16);
@@ -567,6 +569,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     protected void addAdditionalSaveData(ValueOutput out) {
         super.addAdditionalSaveData(out);
         if (bikeId != null) out.store("bike", UUIDUtil.CODEC, bikeId);
+        out.putBoolean("standing", standing());
         // (whose and where too: a copy of this entity, or this one in another level, has no claim to the plot)
         out.putInt("plot", bed.plot());
         out.store("plot_of", UUIDUtil.CODEC, getUUID());
@@ -577,6 +580,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     protected void readAdditionalSaveData(ValueInput in) {
         super.readAdditionalSaveData(in);
         bikeId = in.read("bike", UUIDUtil.CODEC).orElse(null);
+        entityData.set(DATA_STANDING, in.getBooleanOr("standing", false));
         boolean its = in.read("plot_of", UUIDUtil.CODEC).filter(getUUID()::equals).isPresent() && in.read("plot_in", Level.RESOURCE_KEY_CODEC).filter(level().dimension()::equals).isPresent();
         bed.had(its ? in.getIntOr("plot", -1) : -1);
     }
