@@ -205,7 +205,7 @@ public class VoxelNodeBlock extends NodeBlock implements net.minecraft.world.lev
     public static VoxelNode.Aimed aimedBy(VoxelNodeEntity e, BlockPos pos, net.minecraft.world.entity.player.Player player) {
         var bh = SightLine.pickIn(player, player.blockInteractionRange() + 1, pos);
         if (bh == null) return null;
-        return e.aimed(player.getEyePosition(1f), bh.getLocation());   // (the eye pick traced from)
+        return e.aimed(mods.eln.bed.BedView.near(player.level(), bh.getLocation(), player.getEyePosition(1f)), bh.getLocation());   // (the eye pick traced from)
     }
 
 

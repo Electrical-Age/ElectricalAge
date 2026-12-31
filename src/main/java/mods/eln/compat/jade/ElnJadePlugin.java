@@ -166,7 +166,7 @@ public class ElnJadePlugin implements IWailaPlugin {
             String ambient = mods.eln.misc.Utils.plotCelsius("", VoxelProbe.ambient(acc.getLevel(), acc.getPosition()));
             // a voxel block: everything in it, the one under the asker's crosshair first; the client chooses (VoxelProbe)
             if (owner == null && acc.getBlockEntity() instanceof NodeBlockEntity be && be.getNode() instanceof mods.eln.node.voxel.VoxelNode v) {
-                tag.put(VoxelProbe.KEY, VoxelProbe.entries(v, mods.eln.node.voxel.VoxelNode.eyeOf(acc.getPlayer()), acc.getHitResult().getLocation(), HEADLINE, ambient));
+                tag.put(VoxelProbe.KEY, VoxelProbe.entries(v, mods.eln.node.voxel.VoxelNode.eyeOf(acc.getPlayer(), acc.getHitResult().getLocation()), acc.getHitResult().getLocation(), HEADLINE, ambient));
                 return;
             }
             Map<String, String> m;

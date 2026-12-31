@@ -52,7 +52,7 @@ public final class RouteClient {
         RouteSync.Aim a = aim;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return new End(null, false);
-        RoutePlacer.Click c = RouteSync.clickAt(a, plan, mc.level, hit, mc.player.getEyePosition());
+        RoutePlacer.Click c = RouteSync.clickAt(a, plan, mc.level, hit, mods.eln.bed.BedView.near(mc.level, hit.getLocation(), mc.player.getEyePosition()));
         return new End(c, a != null && c == a.click());
     }
 }

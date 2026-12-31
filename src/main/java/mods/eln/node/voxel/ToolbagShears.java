@@ -72,13 +72,13 @@ public final class ToolbagShears {
         if (!(e.getEntity() instanceof ServerPlayer sp) || !(e.getLevel() instanceof ServerLevel sl)) return;
         BlockHitResult bh = SightLine.pickIn(sp, sp.blockInteractionRange(), e.getPos());
         Vec3 hit = bh != null && bh.getType() == HitResult.Type.BLOCK ? bh.getLocation() : null;
-        leftClick(sp, sl, bag, e.getPos(), hit, VoxelNode.eyeOf(sp));
+        leftClick(sp, sl, bag, e.getPos(), hit, VoxelNode.eyeOf(sp, hit));
     }
 
     /** A left-click with the bag at hit in the block at pos (null hit: not on it). The first starts a cut at the piece
      *  aimed at and outlines it (show: "Cut: n blocks"); the next takes the outlined span ("Cut n blocks"). */
     public static void leftClick(ServerPlayer p, ServerLevel level, ItemStack bag, BlockPos pos, Vec3 hit) {
-        leftClick(p, level, bag, pos, hit, VoxelNode.eyeOf(p));
+        leftClick(p, level, bag, pos, hit, VoxelNode.eyeOf(p, hit));
     }
 
     /** ... traced from eye (VoxelNode.eyeOf; null: the point hit alone). */
@@ -112,7 +112,7 @@ public final class ToolbagShears {
             return false;
         }
         if (SightLine.pick(p, p.blockInteractionRange()) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK)
-            aim(p, level, bh.getBlockPos(), bh.getLocation(), VoxelNode.eyeOf(p));
+            aim(p, level, bh.getBlockPos(), bh.getLocation(), VoxelNode.eyeOf(p, bh.getLocation()));
         return true;
     }
 
@@ -139,7 +139,7 @@ public final class ToolbagShears {
 
     /** aim, for GameTests. */
     public static void aimForTests(ServerPlayer p, ServerLevel level, BlockPos pos, Vec3 hit) {
-        aim(p, level, pos, hit, VoxelNode.eyeOf(p));
+        aim(p, level, pos, hit, VoxelNode.eyeOf(p, hit));
     }
 
     /** aim as a real player's, traced from eye (GameTests). */

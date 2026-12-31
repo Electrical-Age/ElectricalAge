@@ -35,9 +35,11 @@ public final class SightLine {
     private SightLine() {
     }
 
-    /** What the viewer looks at within reach: its own ray (Entity.pick), looked on along. */
+    /** What the viewer looks at within reach: its own ray (Entity.pick), looked on along, or the block on a trailer's deck before it. */
     public static HitResult pick(Entity viewer, double reach) {
-        return lookOn(viewer, 1f, reach, viewer.pick(reach, 1f, false));
+        HitResult clicked = mods.eln.bed.BedView.pickInClick(viewer, reach);
+        if (clicked != null) return clicked;
+        return mods.eln.bed.BedView.pick(viewer, 1f, reach, lookOn(viewer, 1f, reach, viewer.pick(reach, 1f, false)));
     }
 
     /** The rule: first, the result of viewer's ray at that partial tick, or the hit on the voxel block it goes on to. */
@@ -80,6 +82,7 @@ public final class SightLine {
      * break refused. Null if the ray is not in pos.
      */
     static BlockHitResult pickIn(Player player, double reach, BlockPos pos) {
+        if (mods.eln.bed.PlotGrid.contains(pos)) return pick(player, reach) instanceof BlockHitResult h && h.getBlockPos().equals(pos) ? h : null;
         if (!(player.pick(reach, 1f, false) instanceof BlockHitResult first)) return null;
         if (first.getBlockPos().equals(pos)) return first;
         VoxelNodeEntity e = first.getType() == HitResult.Type.BLOCK ? voxel(player.level(), first.getBlockPos()) : null;

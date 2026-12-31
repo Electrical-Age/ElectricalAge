@@ -573,7 +573,7 @@ public final class RouteSync {
     public static Aim serverAimForTests(net.minecraft.world.level.Level level, net.minecraft.world.entity.player.Player player,
                                         net.minecraft.world.phys.BlockHitResult hit, KitSupply kit) {
         RoutePlacer.Plan plan = RoutePlacer.plan(player.getUUID());
-        RoutePlacer.Click c = plan.kind.endAt(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(), VoxelNode.eyeOf(player), kit.tier(), kit.spec(), plan, false);
+        RoutePlacer.Click c = plan.kind.endAt(level, hit.getBlockPos(), hit.getDirection(), hit.getLocation(), VoxelNode.eyeOf(player, hit.getLocation()), kit.tier(), kit.spec(), plan, false);
         byte[] b = aimBytes(aimOf(hit, plan, c));
         try {
             return readAim(new DataInputStream(new java.io.ByteArrayInputStream(b, 1, b.length - 1)));

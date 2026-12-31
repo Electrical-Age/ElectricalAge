@@ -2077,6 +2077,11 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             ? mods.eln.bed.BedView.eye(sp) : null;
     }
 
+    /** ... for a hit there that isn't a click being made (a preview's aim): on a trailer's deck, the eye as the deck has it. */
+    public static net.minecraft.world.phys.Vec3 eyeOf(Player player, net.minecraft.world.phys.Vec3 hit) {
+        return eyeOf(player) == null ? null : mods.eln.bed.BedView.near(player.level(), hit, player.getEyePosition());
+    }
+
     /** The device whose own box holds the block-local point, or the part whose does (a part first); nothing nearby
      *  counts (GameTests: how far a model box reaches). */
     public Aimed holdingForTests(double x, double y, double z) {
@@ -2136,7 +2141,8 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
     @Override
     public boolean onBlockActivated(Player player, Direction side, float vx, float vy, float vz) {
         // a six-node element hosted here: as in a six-node block (its own use, GUI, repair, meters)
-        Aimed a = aimed(eyeOf(player), new net.minecraft.world.phys.Vec3(coordonate.x + (double) vx, coordonate.y + (double) vy, coordonate.z + (double) vz));
+        var hit = new net.minecraft.world.phys.Vec3(coordonate.x + (double) vx, coordonate.y + (double) vy, coordonate.z + (double) vz);
+        Aimed a = aimed(eyeOf(player, hit), hit);
         int el = a.element(), pi = a.part();
         if (!mayUse(a, parts, player)) return false;
         if (el >= 0) return onSlotActivated(player, el, vx, vy, vz);

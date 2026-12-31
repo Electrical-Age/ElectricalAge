@@ -113,6 +113,7 @@ public class ElnLang extends LanguageProvider {
         add("gui.eln.quad_bike.module.seat.tooltip", "Second seat");
         add("gui.eln.quad_bike.module.frame.tooltip", "Frame module");
         add("item.eln.quad_bike_trailer.tooltip", "For a quad bike. Click its drawbar with an empty hand to hitch it up.");
+        add("block.eln.bed_floor", "Trailer Deck");
         add("entity.eln.quad_bike_trailer", "Quad Bike Trailer");
         add("message.eln.trailer.no_bike", "Back a quad bike up to the drawbar first");
         add("message.eln.trailer.askew", "Line the quad bike up with the trailer first");

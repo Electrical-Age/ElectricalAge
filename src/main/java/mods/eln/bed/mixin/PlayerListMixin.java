@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import mods.eln.bed.BedCompanion;
 import mods.eln.bed.PlotGrid;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.players.PlayerList;
@@ -25,7 +26,9 @@ public abstract class PlayerListMixin {
     private void eln$plot(@Nullable Player except, double x, double y, double z, double range, ResourceKey<Level> dimension, Packet<?> packet, Operation<Void> send) {
         if (PlotGrid.contains(x, z) && getServer().getLevel(dimension) instanceof Level l) {
             Vec3 at = BedCompanion.place(l, x, y, z);
-            send.call(except, at.x, at.y, at.z, range, dimension, packet);
+            // (a sound's place is read back from a float, which steps by two blocks out there)
+            Packet<?> p = packet instanceof ClientboundSoundPacket s ? new ClientboundSoundPacket(s.getSound(), s.getSource(), at.x, at.y, at.z, s.getVolume(), s.getPitch(), s.getSeed()) : packet;
+            send.call(except, at.x, at.y, at.z, range, dimension, p);
         } else send.call(except, x, y, z, range, dimension, packet);
     }
 }

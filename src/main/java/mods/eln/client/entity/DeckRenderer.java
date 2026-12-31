@@ -1,11 +1,10 @@
 package mods.eln.client.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import dev.ryanhcode.sable.companion.SableCompanion;
-import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import mods.eln.bed.Bed;
 import mods.eln.bed.BedCompanion;
+import mods.eln.bed.BedView;
 import mods.eln.bed.CarriedBed;
 import mods.eln.bed.PlotGrid;
 import mods.eln.trailer.Trailer;
@@ -19,7 +18,6 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -79,21 +77,9 @@ public final class DeckRenderer {
     /** What is under the crosshair: a bed's block, or a trailer itself, if that is nearer than `was`. */
     public static HitResult pick(LocalPlayer p, Entity camera, float partial, HitResult was) {
         Vec3 eye = camera.getEyePosition(partial);
-        double reach = p.blockInteractionRange();
-        double best = was.getType() == HitResult.Type.MISS ? reach * reach : Math.min(reach * reach, was.getLocation().distanceToSqr(eye));
-        Vec3 to = eye.add(camera.getViewVector(partial).scale(reach));
-        HitResult found = was;
-        var box = new BoundingBox3d(Math.min(eye.x, to.x), Math.min(eye.y, to.y), Math.min(eye.z, to.z), Math.max(eye.x, to.x), Math.max(eye.y, to.y), Math.max(eye.z, to.z));
-        for (var s : SableCompanion.INSTANCE.getAllIntersecting(p.level(), box)) {
-            if (!(s instanceof Bed b)) continue;   // (Sable's own are its to pick)
-            Pose3dc pose = b.renderPose(partial);
-            Vec3 from = pose.transformPositionInverse(eye);
-            BlockHitResult h = p.level().clip(new ClipContext(from, pose.transformPositionInverse(to), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
-            double d = h.getLocation().distanceToSqr(from);
-            if (h.getType() == HitResult.Type.MISS || d >= best) continue;
-            best = d;
-            found = h;
-        }
+        HitResult found = BedView.pick(camera, partial, p.blockInteractionRange(), was);
+        double best = found.getType() == HitResult.Type.MISS ? Double.MAX_VALUE : found.getLocation().distanceToSqr(found == was ? eye : BedView.near(p.level(), found.getLocation(), eye));
+        Vec3 to = eye.add(camera.getViewVector(partial).scale(p.entityInteractionRange()));
         double near = Math.min(Math.sqrt(best), p.entityInteractionRange());
         for (Entity e : CarriedBed.loaded(p.level())) {
             if (!(e instanceof Trailer t) || !e.getBoundingBox().inflate(1).intersects(eye, to)) continue;

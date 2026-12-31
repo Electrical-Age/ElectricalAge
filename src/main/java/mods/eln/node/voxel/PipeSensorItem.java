@@ -85,11 +85,11 @@ public class PipeSensorItem extends Item implements PipeTool {
         mods.eln.node.six.SixNodeDescriptor d = device(sensing);
         if (d == null) return mods.eln.i18n.I18N.tr("Can't place that");
         if (level.getBlockEntity(at) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n) {
-            int part = n.aimed(VoxelNode.eyeOf(player), hit).part();   // (by the player's line of sight: VoxelPick)
+            int part = n.aimed(VoxelNode.eyeOf(player, hit), hit).part();   // (by the player's line of sight: VoxelPick)
             if (part >= 0 && !(n.parts.get(part) instanceof CablePart))
                 return mods.eln.i18n.I18N.tr("Must be placed on a solid face");
         }
-        DeviceTarget to = DeviceTarget.of(level, at, clicked, hit, VoxelNode.eyeOf(player));
+        DeviceTarget to = DeviceTarget.of(level, at, clicked, hit, VoxelNode.eyeOf(player, hit));
         BlockPos pos = to.pos();
         mods.eln.misc.Direction face = to.side();
         VoxelNode v = level.getBlockEntity(pos) instanceof VoxelNodeEntity e && e.getNode() instanceof VoxelNode n ? n : null;

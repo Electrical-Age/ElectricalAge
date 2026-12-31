@@ -113,6 +113,12 @@ public final class TrailerBedCases {
             c.placeSix(Wp10aCases.LV_CABLE, cable);
             c.setVolts((ElectricalSourceElement) c.placeSix(Ids.six("Electrical Source"), source), 50);
             BlockPos k = a.offset(-1, 0, PlotGrid.MIN_Z), k2 = a.offset(0, 0, PlotGrid.MIN_Z);
+            c.withPlayerAt(p, really.add(0, 0.5, 0), 20, 90, () -> {
+                var h = mods.eln.node.voxel.SightLine.pick(p, 4) instanceof net.minecraft.world.phys.BlockHitResult b2 ? b2 : null;
+                c.check("a kit's preview sees the deck's block under the crosshair", h != null && h.getBlockPos().equals(on), h == null ? "none" : h.getBlockPos() + "");
+                Vec3 eye = mods.eln.bed.BedView.near(c.level(), Vec3.atCenterOf(on), p.getEyePosition());
+                c.check("... from over it", Math.abs(eye.x - top.x) < 1e-5 && Math.abs(eye.z - top.z) < 1e-5 && eye.y > on.getY() + 1, eye + "");
+            });
             c.forgetRoutes(p);
             c.withPlayerAt(p, really.add(1.5, 0, 0.5), YAW, 0, () -> c.holding(mods.eln.node.voxel.CableKitItem.kit(4,
                 new mods.eln.node.voxel.CableSpec(6, mods.eln.node.voxel.CableSpec.preset(4).colour()), 64), q -> {

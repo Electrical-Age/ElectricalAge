@@ -327,7 +327,7 @@ public class ToolbagItem extends Item implements PipeTool {
 
     /** A right-click on a block with the bag (sneak: the radial). */
     public static void click(ServerPlayer p, ServerLevel level, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, boolean sneak) {
-        click(p, level, bag, pos, face, hit, VoxelNode.eyeOf(p), sneak);
+        click(p, level, bag, pos, face, hit, VoxelNode.eyeOf(p, hit), sneak);
     }
 
     /** ... traced from eye (VoxelNode.eyeOf; null: the point hit alone). */

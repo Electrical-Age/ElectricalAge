@@ -143,7 +143,7 @@ public final class KitPreview {
         String key = h instanceof BlockHitResult bh && h.getType() == HitResult.Type.BLOCK
             ? bh.getBlockPos().toShortString() + bh.getDirection() + k.cell(bh.getLocation(), bh.getDirection())
             // (and what the line of sight is on there: it changes with the eye while the crosshair stays in one cell)
-            + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(VoxelNode.eyeOf(p), bh.getLocation()).toString() : "") : "none";
+            + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(VoxelNode.eyeOf(p, bh.getLocation()), bh.getLocation()).toString() : "") : "none";
         key = k.noun + "|" + key + "|" + kit.tier() + "|" + kit.spec() + "|" + kit.length() + "|"
             + (plan == null ? "-" : plan.start + "" + plan.revision() + "," + plan.touched) + "|" + sneak + "|" + clientDraws;
         if (last != null && last.key.equals(key)) return;
@@ -161,7 +161,7 @@ public final class KitPreview {
             }
             return;
         }
-        RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
+        RoutePlacer.Click c = k.endAt(level, bh.getBlockPos(), bh.getDirection(), bh.getLocation(), VoxelNode.eyeOf(p, bh.getLocation()), kit.tier(), kit.spec(), plan, false);
         // (the client's end for this aim, when it previews the route itself: G3, G4)
         if (clientDraws) {
             RouteSync.sendAim(p, bh, plan, c);
@@ -252,7 +252,7 @@ public final class KitPreview {
      * crosshair shows the old answer for up to a second. The click itself always asks fitAt afresh.
      */
     private static ToolbagItem.Fit bagFit(ServerPlayer p, ServerLevel level, ItemStack bag, BlockHitResult bh, boolean sneak) {
-        Vec3 eye = VoxelNode.eyeOf(p);
+        Vec3 eye = VoxelNode.eyeOf(p, bh.getLocation());
         String key = bh.getBlockPos().toShortString() + bh.getDirection() + CablePlacer.ROUTE.cell(bh.getLocation(), bh.getDirection())
             + (level.getBlockEntity(bh.getBlockPos()) instanceof VoxelNodeEntity ve ? ve.aimed(eye, bh.getLocation()).toString() : "")
             + "|" + ToolbagItem.kinds(bag) + "|" + ToolbagItem.selected(bag) + "|" + level.getGameTime() / 20 + "|" + sneak;
@@ -389,7 +389,7 @@ public final class KitPreview {
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         if (plan != null && plan.kind != RoutePlacer.of(kit)) plan = null;
         boolean quiet = quiet(p.getUUID(), pos, plan != null);
-        RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
+        RoutePlacer.Click c = RoutePlacer.of(kit).endAt(level, pos, face, hit, VoxelNode.eyeOf(p, hit), kit.tier(), kit.spec(), plan, false);
         if (c.at() == null) return quiet ? null : c.refusal();
         return plan == null ? quiet ? null : c.name() : job(p, level, kit, plan, c, false).answer().message;
     }
@@ -399,7 +399,7 @@ public final class KitPreview {
         ServerLevel level = (ServerLevel) p.level();
         RoutePlacer.Plan plan = RoutePlacer.plan(p.getUUID());
         RoutePlacer.Spec<?> k = RoutePlacer.of(kit);
-        RoutePlacer.Click c = k.endAt(level, pos, face, hit, VoxelNode.eyeOf(p), kit.tier(), kit.spec(), plan, false);
+        RoutePlacer.Click c = k.endAt(level, pos, face, hit, VoxelNode.eyeOf(p, hit), kit.tier(), kit.spec(), plan, false);
         if (c.at() == null) return List.of();
         return plan == null ? List.of(startMarker(k, c, kit.tier(), kit.spec())) : job(p, level, kit, plan, c, false).answer().boxes;
     }
@@ -407,14 +407,14 @@ public final class KitPreview {
     /** What the bag's preview aimed at hit says with no route on (tick's bag branch): fitAt's refusal, else the
      *  preview of the kind it picks (previewForTests), else null. GameTests: the preview and the click agree. */
     public static String bagPreviewForTests(ServerPlayer p, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit) {
-        ToolbagItem.Fit fit = ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p), false);
+        ToolbagItem.Fit fit = ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p, hit), false);
         if (fit.kind() == null) return fit.refusal();
         return previewForTests(p, ToolbagItem.supply(bag, fit.kind()), pos, face, hit);
     }
 
     /** The kind whose start the bag's preview marks there with no route on (sneaking or not), or null. GameTests. */
     public static ToolbagItem.Kind bagStartForTests(ServerPlayer p, ItemStack bag, BlockPos pos, net.minecraft.core.Direction face, Vec3 hit, boolean sneak) {
-        return ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p), sneak).kind();
+        return ToolbagItem.fitAt(p.level(), bag, pos, face, hit, VoxelNode.eyeOf(p, hit), sneak).kind();
     }
 
     /** Why a kit can't lay or mend a run: it is short. "Need 12 blocks of cable (this kit has 5 blocks)", the one

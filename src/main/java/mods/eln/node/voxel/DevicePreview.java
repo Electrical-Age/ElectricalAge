@@ -70,7 +70,7 @@ public final class DevicePreview {
         if (p.getMainHandItem().getItem() instanceof SixNodeItem item && previews(item) && CableConverter.convertOnLoad
             && SightLine.pick(p, p.blockInteractionRange()) instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK) {
             var h = bh.getLocation();
-            DeviceTarget to = DeviceTarget.of(level, bh.getBlockPos(), bh.getDirection(), h, VoxelNode.eyeOf(p));
+            DeviceTarget to = DeviceTarget.of(level, bh.getBlockPos(), bh.getDirection(), h, VoxelNode.eyeOf(p, h));
             BlockPos pos = to.buried() ? bh.getBlockPos().relative(bh.getDirection()) : to.pos();   // (seen in front, as on a slab)
             Direction side = to.side();
             var front = turned(item.descriptor.getFrontFromPlace(side, p), turn);
@@ -174,7 +174,7 @@ public final class DevicePreview {
             BlockPos pos = bh.getBlockPos();
             var n = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(pos, p.level()));
             if (n instanceof VoxelNode v) {
-                if (v.aimed(VoxelNode.eyeOf(p), bh.getLocation()).element() >= 0) return;   // (a device there: the click is on it)
+                if (v.aimed(VoxelNode.eyeOf(p, bh.getLocation()), bh.getLocation()).element() >= 0) return;   // (a device there: the click is on it)
             } else if (n != null) return;   // (a machine or six-node block: C + click turns it)
         }
         int was = turn(p, p.getMainHandItem());
