@@ -26,15 +26,15 @@ class TowingTest {
         assertEquals(0, r.axleX(), 1e-6);
     }
 
-    /** The axle never slides sideways: ahead or backing, it goes where the trailer points (but for what a tick is too coarse for, a fortieth). */
+    /** The axle never slides sideways: ahead or backing, it goes just where the trailer points after the tick. */
     @Test
     void theAxleRolls() {
         for (double v : new double[]{0.3, -0.1}) {
             Towing.Rig r = STRAIGHT;
             for (int i = 0; i < 200; i++) {
                 Towing.Rig n = Towing.drive(r, v, 80 * (float) Math.sin(i / 20.0));
-                double dx = n.axleX() - r.axleX(), dz = n.axleZ() - r.axleZ(), mid = (n.trailer() + r.trailer()) / 2;
-                assertEquals(0, dx * Towing.dirZ(mid) - dz * Towing.dirX(mid), Math.abs(v) / 40, v + " tick " + i);
+                double dx = n.axleX() - r.axleX(), dz = n.axleZ() - r.axleZ();
+                assertEquals(0, dx * Towing.dirZ(n.trailer()) - dz * Towing.dirX(n.trailer()), 1e-9, v + " tick " + i);
                 r = n;
             }
         }
