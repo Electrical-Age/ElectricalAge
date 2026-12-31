@@ -53,6 +53,7 @@ public final class CarriedBed {
         TICKETS.register(modBus);
         Plots.register(modBus);
         PlotArrivals.register();
+        BedCommands.register();
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> followAll(e.getLevel()));
         // (a client that leaves a server doesn't take its entities out of the level first)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.LevelEvent.Unload.class, e -> {

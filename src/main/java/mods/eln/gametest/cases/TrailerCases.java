@@ -217,7 +217,19 @@ public final class TrailerCases {
             c.check("clear, a player picks it up, paint and all", p.isRemoved() && drops.size() == 1 && mods.eln.vehicle.OwnedVehicle.paintOf(drops.get(0).getItem())[0] == 0x123456, drops + "");
             c.check("and its plot is free", l.getBlockState(on.below()).isAir(), "");
             drops.forEach(Entity::discard);
-            t.discard();
+            // killed by a command it leaves its load, and an admin gives that a new trailer
+            int kept = t.carried().bed().plot;
+            BlockPos load = PlotGrid.anchor(kept).above();
+            l.setBlockAndUpdate(load, Blocks.STONE.defaultBlockState());
+            var src = l.getServer().createCommandSourceStack().withLevel(l).withPosition(t.position()).withSuppressedOutput();
+            c.check("a trailer that is there isn't restored", mods.eln.bed.BedCommands.restore(src, kept) == 0, "");
+            t.kill(l);
+            c.check("... a killed one is", t.isRemoved() && mods.eln.bed.BedCommands.restore(src, kept) == 1, t.isRemoved() + "");
+            mods.eln.bed.CarriedBed.followAll(l);
+            Trailer again = l.getEntity(t.getUUID()) instanceof Trailer x ? x : null;
+            c.check("with its load", again != null && again.carried().bed() != null && again.carried().bed().plot == kept && l.getBlockState(load).is(Blocks.STONE), again + "");
+            l.removeBlock(load, false);
+            if (again != null) again.discard();
             cliff.discard();
         }
     }

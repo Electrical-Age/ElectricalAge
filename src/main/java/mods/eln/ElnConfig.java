@@ -25,7 +25,7 @@ public final class ElnConfig {
     static final ModConfigSpec.DoubleValue COAL_LAG, MIN_FIRE, COAL_KINDLE, OIL_LIGHT;
     static final ModConfigSpec.DoubleValue DEPTH_C, DEPTH_PER_BLOCK, NETHER_C, HEAT_FURNACE_FUEL, GAS_TURBINE_FUEL;
     static final ModConfigSpec.DoubleValue BIKE_POWERED, BIKE_PEDALLING, BIKE_WINDOW, BIKE_MOTOR, BIKE_TIP_DELAY, BIKE_TIP_CHANCE,
-        QUADBIKE_SPEED, QUADBIKE_STEP, QUADBIKE_TANK, QUADBIKE_MINUTES, QUADBIKE_ELECTRIC, QUADBIKE_CHARGER, QUADBIKE_WORN, QUADBIKE_FLOOD,
+        QUADBIKE_SPEED, QUADBIKE_TOWING, QUADBIKE_STEP, QUADBIKE_TANK, QUADBIKE_MINUTES, QUADBIKE_ELECTRIC, QUADBIKE_CHARGER, QUADBIKE_WORN, QUADBIKE_FLOOD,
         BIKE_CRASH, BIKE_JUMP, BIKE_STEP, BIKE_TURN, BIKE_TURN_TOP, BIKE_LAMP, TERRAIN_STEP, TERRAIN_JUMP, TERRAIN_MOTOR;
     static final ModConfigSpec.DoubleValue ANVIL_POWER, ANVIL_UNIT, ANVIL_NAME, ANVIL_RESUME, ANVIL_SAG, ANVIL_GAP, ANVIL_PLATEAU;
     static final ModConfigSpec.IntValue ANVIL_BURSTS;
@@ -124,6 +124,7 @@ public final class ElnConfig {
         b.pop();
         b.push("quadBike");
         QUADBIKE_SPEED = b.comment("Quad Bike top speed, in blocks per second.").defineInRange("speed", 8.0, 0.5, 40.0);
+        QUADBIKE_TOWING = b.comment("Quad Bike top speed with a trailer, in blocks per second.").defineInRange("towingSpeed", 6.0, 0.5, 40.0);
         QUADBIKE_STEP = b.comment("Quad Bike step-up height, in blocks (1.13 climbs full blocks).").defineInRange("stepHeight", 1.13, 0.0, 2.0);
         QUADBIKE_TANK = b.comment("Quad Bike fuel tank, in buckets.").defineInRange("tankBuckets", 8.0, 1.0, 1000.0);
         QUADBIKE_MINUTES = b.comment("Minutes a Quad Bike drives at full speed on a bucket of gasoline (idling burns a fifth of that).")
@@ -231,6 +232,7 @@ public final class ElnConfig {
         mods.eln.bike.BikeType.terrainJumpVy = mods.eln.bike.BikePhysics.velocityForPeak(TERRAIN_JUMP.get());
         mods.eln.bike.BikeType.terrainWatts = TERRAIN_MOTOR.get();
         mods.eln.quadbike.QuadBikePhysics.VMAX = QUADBIKE_SPEED.get() / 20;
+        mods.eln.trailer.Towing.VMAX = QUADBIKE_TOWING.get() / 20;
         mods.eln.quadbike.QuadBikePhysics.STEP_HEIGHT = (float) (double) QUADBIKE_STEP.get();
         mods.eln.quadbike.QuadBikePhysics.TANK_MB = QUADBIKE_TANK.get() * mods.eln.vehicle.FuelTank.BUCKET_MB;
         mods.eln.quadbike.QuadBikePhysics.MINUTES_PER_BUCKET = QUADBIKE_MINUTES.get();

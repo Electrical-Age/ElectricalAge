@@ -28,7 +28,7 @@ The owner, trunk, paint, lamp, bag panel, fuel tank and item are shared with the
 | Storage | 27 slots. The first eight bags or shulker boxes in them get a tab in the right-hand panel (`BagPanel`). |
 | Breaking it | With anything in the cargo, charger or fuel slot only a sneaking player's hit breaks it. The item keeps the fuel, fouling, modules with their switches, and paint; the rest drops. |
 
-These numbers can be changed in `[quadBike]` of `config/eln-synced.toml`: `speed`, `stepHeight`, `tankBuckets`,
+These numbers can be changed in `[quadBike]` of `config/eln-synced.toml`: `speed`, `towingSpeed`, `stepHeight`, `tankBuckets`,
 `minutesPerBucket`, `joulesPerBucket`, `chargerWatts`, `wornGearWatts`, `floodlightWatts`.
 
 ## Modules

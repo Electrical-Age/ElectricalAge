@@ -113,6 +113,13 @@ public class ElnLang extends LanguageProvider {
         add("gui.eln.quad_bike.module.seat.tooltip", "Second seat");
         add("gui.eln.quad_bike.module.frame.tooltip", "Frame module");
         add("item.eln.quad_bike_trailer.tooltip", "For a quad bike. Click its drawbar with an empty hand to hitch it up.");
+        add("commands.eln.trailer.count", "Trailers in this dimension: %s");
+        add("commands.eln.trailer.loaded", "Number %s: at %s");
+        add("commands.eln.trailer.unloaded", "Number %s: not loaded, last at %s");
+        add("commands.eln.trailer.lost", "Number %s: lost, last at %s. Restore it with /eln trailer restore");
+        add("commands.eln.trailer.none", "There is no trailer number %s here");
+        add("commands.eln.trailer.not_lost", "Trailer %s isn't known to be lost. Go to where it was last (%s) and try again.");
+        add("commands.eln.trailer.restored", "Restored trailer %s with its load");
         add("block.eln.bed_floor", "Trailer Deck");
         add("entity.eln.quad_bike_trailer", "Quad Bike Trailer");
         add("message.eln.trailer.no_bike", "Back a quad bike up to the drawbar first");
