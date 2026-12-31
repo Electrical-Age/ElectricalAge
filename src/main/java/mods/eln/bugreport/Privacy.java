@@ -234,6 +234,7 @@ public final class Privacy {
 
     /** Only the texts replaced so far and ids, for text that has lost its addresses already: versions (26.3.0.119) stay. */
     public String known(String s) {
+        s = COLOUR.matcher(s).replaceAll("");
         String whole = whole(s);
         return whole != null ? whole : withoutTexts(replaceAll(s, UUID_TEXT));
     }
