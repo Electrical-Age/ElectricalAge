@@ -266,7 +266,7 @@ public final class TrailerCases {
             return e;
         }
 
-        /** A place by the deck: to its right, its back (blocks), over its top. */
+        /** A place by the deck: to its right, its front (blocks), over its top. */
         private Vec3 at(double right, double up, double back) {
             BlockPos a = PlotGrid.anchor(0);
             return t.deck(0, 1).transformPosition(new Vec3(a.getX() + 0.5 + right, a.getY() + 1 + up, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0 + back));
@@ -301,6 +301,10 @@ public final class TrailerCases {
             Vec3 now = on(e.position());
             c.check("a walker stops at its side", Math.abs(now.x - 1.5 - half) < 1e-3 && e.getY() == t.getY(), now + "");
             c.check("... and goes on along it", Math.abs(now.z - 1.5) < 1e-3, now + "");
+            // from the front, on the ground: the headboard keeps who jumps out of the load
+            e.setPos(at(1, 0.5, 3));
+            for (int i = 0; i < 20; i++) e.move(net.minecraft.world.entity.MoverType.SELF, at(0, 0, -0.1).subtract(at(0, 0, 0)));
+            c.check("the headboard is solid beside its socket", Math.abs(on(e.position()).z - 2 - 3.6 / 16 - half) < 1e-3, on(e.position()) + "");
             // on the deck: up on a slab, and not through a block
             l.setBlockAndUpdate(a.offset(0, 1, 0), Blocks.STONE_SLAB.defaultBlockState());
             for (int y = 1; y < 3; y++) l.setBlockAndUpdate(a.offset(0, y, 1), Blocks.STONE.defaultBlockState());
@@ -322,7 +326,10 @@ public final class TrailerCases {
                     for (int i = 0; i < 5; i++) p.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
                     c.check("a sneaking player walks on it", Math.abs(on(p.position()).z + 0.7) < 1e-3, on(p.position()) + "");
                     for (int i = 0; i < 40; i++) p.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
-                    c.check("... but not off its end", on(p.position()).z < 2 + 0.45 && Math.abs(p.getY() - top) < 1e-3, on(p.position()) + "");
+                    double board = on(p.position()).z;
+                    c.check("... up to the headboard", Math.abs(board - 2.05 + p.getBbWidth() / 2) < 1e-3, on(p.position()) + "");
+                    for (int i = 0; i < 60; i++) p.move(net.minecraft.world.entity.MoverType.SELF, back.scale(-1).add(0, -0.08, 0));
+                    c.check("... and not off its other end", on(p.position()).z > -2 - 0.45 && on(p.position()).z < -2 && Math.abs(p.getY() - top) < 1e-3, on(p.position()) + "");
                 } finally {
                     p.setShiftKeyDown(false);
                 }

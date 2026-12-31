@@ -32,6 +32,8 @@ public final class Plots {
     public static final DeferredBlock<Block> FLOOR = BLOCKS.registerBlock("bed_floor", p -> new Unseen(p, Block.box(0, 13, 0, 16, 16, 16), Shapes.block()), Plots::ours);
     /** Nothing to click or to bump into, but nothing goes in its place either. */
     public static final DeferredBlock<Block> EDGE = BLOCKS.registerBlock("bed_edge", p -> new Unseen(p, Shapes.empty(), Shapes.empty()), p -> ours(p).noCollision());
+    /** An edge that is the headboard to who walks into it (TrailerShape's box of it). Clicks on that are the trailer's. */
+    public static final DeferredBlock<Block> BOARD = BLOCKS.registerBlock("bed_board", p -> new Unseen(p, Shapes.empty(), Block.box(0, 0, 0.8, 16, 15.2, 3.6)), Plots::ours);
 
     private static BlockBehaviour.Properties ours(BlockBehaviour.Properties p) {
         return p.strength(-1, 3_600_000).noLootTable().noOcclusion().sound(SoundType.METAL).pushReaction(PushReaction.IMMOVEABLE).isValidSpawn((s, l, at, t) -> false);
@@ -77,7 +79,7 @@ public final class Plots {
     }
 
     public static boolean isOurs(BlockState s) {
-        return s.is(FLOOR.get()) || s.is(EDGE.get());
+        return s.is(FLOOR.get()) || s.is(EDGE.get()) || s.is(BOARD.get());
     }
 
     /** Lay the floor and the edges where they are missing (its chunk is loaded); what a load has put in the room stays. */
@@ -89,7 +91,8 @@ public final class Plots {
             BlockPos o = p.subtract(a);
             boolean over = PlotGrid.inFloor(o);
             if (over && o.getY() > 0 && o.getY() <= PlotGrid.HEIGHT || !l.getBlockState(p).isAir()) continue;
-            l.setBlock(p, (over && o.getY() == 0 ? FLOOR : EDGE).get().defaultBlockState(), Block.UPDATE_CLIENTS);
+            boolean board = o.getY() == 1 && o.getZ() == PlotGrid.MAX_Z + 1 && Math.abs(o.getX()) <= PlotGrid.HALF_X;
+            l.setBlock(p, (over && o.getY() == 0 ? FLOOR : board ? BOARD : EDGE).get().defaultBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 

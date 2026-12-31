@@ -52,8 +52,8 @@ public final class SolidDecks {
         }
     }
 
-    /** From a deck's middle to its corners. */
-    private static final double REACH = 2.51;
+    /** From a deck's middle to the corners of its headboard. */
+    private static final double REACH = 2.7;
     private static volatile Deck[] decks = {};
 
     /** Where this bed's deck is from now on, or that it isn't solid (or not level); whether it is solid somewhere it wasn't. */

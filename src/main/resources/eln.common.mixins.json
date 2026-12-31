@@ -9,6 +9,9 @@
     "JadeReachMixin",
     "KitMoveMixin"
   ],
+  "client": [
+    "JadeSightMixin"
+  ],
   "injectors": {
     "defaultRequire": 0
   }

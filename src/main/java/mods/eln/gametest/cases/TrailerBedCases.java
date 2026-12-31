@@ -206,12 +206,13 @@ public final class TrailerBedCases {
             c.check("no land in the plot", l.getBlockState(a.below()).isAir() && l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) == l.getMinY(),
                 l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) + "");
             c.check("empty", Plots.isEmpty(l, b.plot) && Plots.untouched(l, b.plot), "");
-            int floor = 0, edge = 0;
+            int floor = 0, edge = 0, board = 0;
             for (BlockPos p : PlotGrid.shell(b.plot)) {
                 if (l.getBlockState(p).is(Plots.FLOOR.get())) floor++;
                 if (l.getBlockState(p).is(Plots.EDGE.get())) edge++;
+                if (l.getBlockState(p).is(Plots.BOARD.get())) board++;
             }
-            c.check("a 3 x 4 floor in edges on every side but below, and the socket", floor == 12 && edge == 5 * 6 * 5 - 12 - 36 - 1 && !l.getBlockState(mods.eln.trailer.HeadboardSocket.at(b.plot)).isAir(), floor + " " + edge);
+            c.check("a 3 x 4 floor in edges on every side but below, and the socket in the headboard", floor == 12 && board == 2 && edge == 5 * 6 * 5 - 12 - 36 - 3 && !l.getBlockState(mods.eln.trailer.HeadboardSocket.at(b.plot)).isAir(), floor + " " + edge + " " + board);
             var p = c.player();
             BlockPos side = a.offset(PlotGrid.HALF_X, 1, 0), chest = a.offset(0, 1, 0);
             c.withPlayerAt(p, bed.position().add(0, 0, 2), 180, 0, () -> {
