@@ -34,7 +34,7 @@ public final class BedCompanion extends DefaultSableCompanion {
 
     /** This device's place, or, if it is on a bed, the block it really stands in (for what it feels: weather, wind, warmth). */
     public static Coordonate place(Coordonate c) {
-        if (!PlotGrid.contains(c.x, c.z) || !c.getWorldExist()) return c;
+        if (!c.getWorldExist() || !SableCompanion.INSTANCE.isInPlotGrid(c.world(), c.x >> 4, c.z >> 4)) return c;
         BlockPos p = place(c.world(), c.pos());
         return new Coordonate(p.getX(), p.getY(), p.getZ(), c.dimention);
     }

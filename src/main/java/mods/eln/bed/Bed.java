@@ -42,6 +42,11 @@ public final class Bed implements ClientSubLevelAccess {
             new Vector3d(a.getX() + 0.5, a.getY() + 1, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0), new Vector3d(1));
     }
 
+    /** Whose it is from now on (saved with the next change of the beds). */
+    public void ownedBy(@Nullable UUID who) {
+        owner = who;
+    }
+
     public boolean isOpen() {
         return open;
     }
