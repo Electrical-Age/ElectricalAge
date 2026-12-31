@@ -2,15 +2,15 @@ package mods.eln.client.entity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import mods.eln.vehicle.RiddenVehicle;
+import mods.eln.vehicle.OwnedVehicle;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 
-/** A ridden vehicle turned to its heading; hit, it rocks like a boat. The subclass draws its model, each part in its dye. */
-abstract class VehicleRenderer<V extends RiddenVehicle, S extends VehicleRenderState> extends EntityRenderer<V, S> {
+/** A vehicle turned to its heading; hit, it rocks like a boat. The subclass draws its model, each part in its dye. */
+abstract class VehicleRenderer<V extends OwnedVehicle, S extends VehicleRenderState> extends EntityRenderer<V, S> {
     VehicleRenderer(EntityRendererProvider.Context ctx) {
         super(ctx);
     }

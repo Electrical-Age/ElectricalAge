@@ -17,14 +17,14 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * A ridden vehicle as an item: used on a block, the vehicle stands there facing the way you face, with the paint it
+ * A vehicle as an item: used on a block, the vehicle stands there facing the way you face, with the paint it
  * had when it was picked up, and you as its owner. Its tooltip is one grey line (the bike's "Not a motorcycle").
  */
 public class VehicleItem extends Item {
-    final Supplier<? extends EntityType<? extends RiddenVehicle>> type;
+    final Supplier<? extends EntityType<? extends OwnedVehicle>> type;
     final String tooltipKey;
 
-    public VehicleItem(Item.Properties p, Supplier<? extends EntityType<? extends RiddenVehicle>> type, String tooltipKey) {
+    public VehicleItem(Item.Properties p, Supplier<? extends EntityType<? extends OwnedVehicle>> type, String tooltipKey) {
         super(p);
         this.type = type;
         this.tooltipKey = tooltipKey;
@@ -36,11 +36,11 @@ public class VehicleItem extends Item {
         BlockPos pos = ctx.getClickedPos();
         double y = ctx.getClickedFace() == Direction.UP ? ctx.getClickLocation().y : pos.relative(ctx.getClickedFace()).getY();
         BlockPos at = ctx.getClickedFace() == Direction.UP ? pos : pos.relative(ctx.getClickedFace());
-        RiddenVehicle v = type.get().create(level, EntitySpawnReason.SPAWN_ITEM_USE);
+        OwnedVehicle v = type.get().create(level, EntitySpawnReason.SPAWN_ITEM_USE);
         if (v == null) return InteractionResult.FAIL;
         float yaw = ctx.getPlayer() != null ? ctx.getPlayer().getYRot() : ctx.getHorizontalDirection().toYRot();
         v.snapTo(at.getX() + 0.5, y, at.getZ() + 0.5, yaw, 0);
-        if (!level.noCollision(v, v.getBoundingBox())) return InteractionResult.FAIL;
+        if (!v.fitsHere()) return InteractionResult.FAIL;
         v.setCustomName(ctx.getItemInHand().get(net.minecraft.core.component.DataComponents.CUSTOM_NAME));
         v.readItem(ctx.getItemInHand());   // (its paint, from when it was picked up)
         if (ctx.getPlayer() != null) v.setOwner(ctx.getPlayer().getUUID());

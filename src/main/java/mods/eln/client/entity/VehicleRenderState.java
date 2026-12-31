@@ -2,12 +2,12 @@ package mods.eln.client.entity;
 
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 
-/** What every ridden vehicle's renderer needs for a frame (VehicleRenderer.extractRenderState). */
+/** What every vehicle's renderer needs for a frame (VehicleRenderer.extractRenderState). */
 public class VehicleRenderState extends EntityRenderState {
     public float yRot, hurtTime, damageTime;
     public int hurtDir;
     /** The paint, per dye group. */
-    public int[] colors = new int[mods.eln.vehicle.RiddenVehicle.PAINT_GROUPS];
+    public int[] colors = new int[mods.eln.vehicle.OwnedVehicle.PAINT_GROUPS];
 
     /** Copy what every vehicle has into c, a copy that draws one dye group; returns c. */
     <S extends VehicleRenderState> S copyTo(S c) {
