@@ -52,6 +52,8 @@ public final class ElnNet {
             (Data d, IPayloadContext ctx) -> clientHandler.accept(d.bytes()))
             .playToServer(mods.eln.vehicle.VehicleCrash.TYPE, mods.eln.vehicle.VehicleCrash.CODEC,
                 (mods.eln.vehicle.VehicleCrash c, IPayloadContext ctx) -> mods.eln.vehicle.RiddenVehicle.onCrash((ServerPlayer) ctx.player(), c.entityId()))
+            .playToServer(mods.eln.trailer.TrailerHeading.TYPE, mods.eln.trailer.TrailerHeading.CODEC,
+                (mods.eln.trailer.TrailerHeading h, IPayloadContext ctx) -> h.handle((ServerPlayer) ctx.player()))
             .playToServer(mods.eln.bike.BikeLamp.TYPE, mods.eln.bike.BikeLamp.CODEC,
                 (mods.eln.bike.BikeLamp l, IPayloadContext ctx) -> mods.eln.vehicle.RiddenVehicle.onLampToggle((ServerPlayer) ctx.player())));
         modBus.addListener(RegisterPayloadHandlersEvent.class, e -> e.registrar(BuildInfo.channelVersion("1"))

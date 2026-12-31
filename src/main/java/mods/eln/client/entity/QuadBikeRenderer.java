@@ -91,7 +91,7 @@ public class QuadBikeRenderer extends VehicleRenderer<QuadBike, QuadBikeRenderSt
         return colors[group] == mods.eln.vehicle.RiddenVehicle.DEFAULT_COLOR ? DEFAULT_TINT[group] : colors[group];
     }
 
-    private static void color(int rgb) {
+    static void color(int rgb) {
         GL11.glColor3f((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
     }
 

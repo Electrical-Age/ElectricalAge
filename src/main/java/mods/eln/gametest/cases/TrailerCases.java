@@ -1,0 +1,224 @@
+package mods.eln.gametest.cases;
+
+import mods.eln.bed.PlotGrid;
+import mods.eln.gametest.TestCase;
+import mods.eln.gametest.TestContext;
+import mods.eln.quadbike.QuadBike;
+import mods.eln.registry.ElnRegistry;
+import mods.eln.trailer.Towing;
+import mods.eln.trailer.Trailer;
+import mods.eln.trailer.TrailerShape;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+
+/** The quad bike's trailer (Baughn 2026-12-31): hitching, towing, parking, and picking it up. (What the driver's client works out: TowingTest.) */
+public final class TrailerCases {
+    private TrailerCases() {
+    }
+
+    public static void addTo(List<TestCase> l) {
+        l.add(new Towed());
+        l.add(new Parked());
+    }
+
+    abstract static class Case implements TestCase {
+        public int width() {
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public int floorDepth() {
+            return 24;
+        }
+    }
+
+    /** The coupler, as the trailer stands. */
+    static Vec3 coupler(Trailer t) {
+        var d = t.deck(0, 1);
+        BlockPos a = PlotGrid.anchor(0);
+        return d.transformPosition(new Vec3(a.getX() + 0.5, a.getY() + 1 + (TrailerShape.HITCH_Y - TrailerShape.TOP) / 16.0,
+            a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0 - TrailerShape.HITCH_Z / 16.0));
+    }
+
+    static Vec3 ball(QuadBike q) {
+        return q.position().add(-Towing.BALL * Towing.dirX(q.getYRot()), TrailerShape.HITCH_Y / 16.0, -Towing.BALL * Towing.dirZ(q.getYRot()));
+    }
+
+    /** The test player stands here and clicks what they look at with this in hand. */
+    static void click(TestContext c, Entity e, Vec3 from, Vec3 at, ItemStack held) {
+        var p = c.player();
+        Vec3 look = at.subtract(from.add(0, p.getEyeHeight(), 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z)), pitch = (float) -Math.toDegrees(Math.atan2(look.y, look.horizontalDistance()));
+        c.withPlayerAt(p, from, yaw, pitch, () -> c.holding(held, q -> {
+            e.interact(q, InteractionHand.MAIN_HAND, Vec3.ZERO);
+            return null;
+        }));
+    }
+
+    /** Hitched by a click on its drawbar, towed round a bend and up a step, its load on it; its deck is shut meanwhile, and open once the driver is off. */
+    static final class Towed extends Case {
+        Trailer t;
+        QuadBike q;
+        Player driver;
+        BlockPos on;
+        double worst, tilt;
+        float turned;
+        int shut;
+
+        public String id() {
+            return "trailer_hitched_and_towed";
+        }
+
+        public int ticks() {
+            return 140;
+        }
+
+        public void build(TestContext c) {
+            t = TrailerBedCases.spawn(c, c.at(12, 1, 6), 0);
+            q = QuadBikeCases.spawn(c, c.at(12, 1, 11));
+            // a step up across the way
+            for (int x = 0; x < 24; x++) for (int z = 17; z < 24; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            c.after(20, () -> {
+                BlockPos a = PlotGrid.anchor(t.carried().bed().plot);
+                on = a.above();
+                c.withPlayerAt(c.player(), t.position().add(2.5, 0, 0), 90, 30, () -> c.holding(new ItemStack(Items.STONE), p -> c.rightClick(p, a, Direction.UP, Vec3.atBottomCenterOf(on))));
+                c.check("a stone on its deck", c.level().getBlockState(on).is(Blocks.STONE), c.level().getBlockState(on) + "");
+                Vec3 coupler = coupler(t), beside = new Vec3(coupler.x + 1.5, t.getY(), coupler.z);
+                click(c, t, beside, coupler, ItemStack.EMPTY);
+                c.check("a click on the drawbar hitches it to the bike in front of it", t.hitched() && t.bike() == q, t.bike() + "");
+                c.check("... its coupler on the ball", coupler(t).distanceTo(ball(q)) < 0.02, coupler(t) + " " + ball(q));
+                click(c, t, beside, coupler(t), ItemStack.EMPTY);
+                c.check("another lets it go", !t.hitched(), "");
+                click(c, t, beside, coupler(t), ItemStack.EMPTY);
+                c.check("still standing, and open", t.hitched() && t.standing() && t.carried().bed().isOpen(), "");
+            });
+            c.after(24, () -> {
+                driver = c.mockPlayer("trailer", "driver", q, 2);
+                driver.startRiding(q);
+            });
+            for (int i = 0; i < 70; i++) {
+                int k = i;
+                c.after(26 + i, () -> drive(c, k));
+            }
+            c.after(100, () -> driver.stopRiding());
+        }
+
+        /** As the driver's client does: round a bend, then up the step. */
+        private void drive(TestContext c, int k) {
+            Towing.Rig r = Towing.drive(new Towing.Rig(q.getX(), q.getZ(), q.getYRot(), t.heading()), k < 60 ? 0.12 : 0.05, 30);
+            double y = c.level().getBlockState(BlockPos.containing(r.x(), q.getY() + 0.5, r.z())).isAir() ? q.getY() : c.at(0, 2, 0).getY();
+            q.setYRot((float) r.yaw());
+            q.setPos(r.x(), y, r.z());
+            t.headed((float) r.trailer());
+            mods.eln.bed.CarriedBed.followAll(c.level());
+            worst = Math.max(worst, coupler(t).distanceTo(ball(q)));
+            tilt = Math.min(tilt, t.getXRot());
+            turned = t.getYRot();
+            if (t.towed() && !t.standing() && !t.carried().bed().isOpen()) shut++;
+        }
+
+        public void measure(TestContext c) {
+            c.check("the coupler never left the ball", worst < 0.02, worst + "");
+            c.check("it came round behind the bike", turned > 8 && turned <= 30, turned + "");
+            c.check("it tilted up to the bike on the step", tilt < -4, tilt + "");
+            c.check("its deck shut on the way", shut == 70, shut + "");
+            c.check("on its legs again, level, open", t.standing() && !t.towed() && t.getXRot() == 0 && t.carried().bed().isOpen(), t.standing() + " " + t.towed() + " " + t.getXRot());
+            c.check("its load still on it", c.level().getBlockState(on).is(Blocks.STONE), "");
+            Trailer r = ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get().create(c.level(), EntitySpawnReason.LOAD);
+            c.load(r, c.saved(t));
+            c.check("it remembers its bike", r.bike() == q, r.bike() + "");
+            q.setPos(q.position().add(30, 0, 0));
+            mods.eln.bed.CarriedBed.followAll(c.level());
+            c.check("a bike that is suddenly far off is let go", !t.hitched(), "");
+            c.level().removeBlock(on, false);
+            t.discard();
+            q.discard();
+        }
+    }
+
+    /** Placed on uneven ground it stands level on its legs, if they reach; it is picked up once its deck is clear, with its paint. */
+    static final class Parked extends Case {
+        Trailer t, cliff;
+
+        public String id() {
+            return "trailer_parked_and_picked_up";
+        }
+
+        public int ticks() {
+            return 60;
+        }
+
+        public void build(TestContext c) {
+            var l = c.level();
+            // a block under one corner; and an edge three deep
+            for (int x = 10; x < 14; x++) for (int z = 4; z < 7; z++) l.setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            t = TrailerBedCases.spawn(c, c.at(10, 1, 7), 0);
+            for (int x = 14; x < 24; x++) for (int z = 14; z < 24; z++) for (int y = 1; y < 4; y++) l.setBlockAndUpdate(c.at(x, y, z), Blocks.STONE.defaultBlockState());
+            cliff = TrailerBedCases.spawn(c, c.at(14, 4, 18), 0);
+            // by its item, on the flat
+            Vec3 at = Vec3.atBottomCenterOf(c.at(4, 1, 17));
+            ItemStack item = new ItemStack(ElnRegistry.QUAD_BIKE_TRAILER.get());
+            mods.eln.vehicle.OwnedVehicle.putPaint(item, new int[]{0x123456, -1, -1, -1});
+            c.withPlayerAt(c.player(), at.add(0, 0, -3), 0, 40, () -> c.holding(item, p -> c.rightClick(p, c.at(4, 0, 17), Direction.UP, at)));
+            c.after(6, () -> {
+                for (Trailer p : placed(c)) {
+                    var chunk = PlotGrid.chunk(p.carried().bed().plot);
+                    l.getChunk(chunk.x(), chunk.z());
+                }
+            });
+        }
+
+        private static List<Trailer> placed(TestContext c) {
+            return c.level().getEntitiesOfClass(Trailer.class, new AABB(c.at(4, 1, 17)).inflate(0.4), p -> !p.isRemoved());
+        }
+
+        public void measure(TestContext c) {
+            var l = c.level();
+            double up = t.getY() - c.at(0, 1, 0).getY();
+            c.check("level over the bump, no higher than it needs", t.standing() && up > 0.4 && up <= 1.01, up + " " + t.standing());
+            c.check("over an edge its legs don't reach, its deck is shut", !cliff.standing() && !cliff.carried().bed().isOpen(), "");
+            List<Trailer> placed = placed(c);
+            c.check("its item stands it there", placed.size() == 1, placed.size() + "");
+            if (placed.isEmpty()) return;
+            Trailer p = placed.get(0);
+            c.check("... with its paint, and its owner", p.color(0) == 0x123456 && c.player().getUUID().equals(p.owner()), p.color(0) + "");
+            Vec3 board = p.position().add(0, 1.5, 2.1);
+            click(c, p, p.position().add(0, 0, 4), board, new ItemStack(Items.DYE.red()));
+            c.check("a dye paints the headboard", p.color(TrailerShape.BOARD) != -1 && p.color(0) == 0x123456, p.color(1) + "");
+            int plot = p.carried().bed().plot;
+            BlockPos on = PlotGrid.anchor(plot).above();
+            l.setBlockAndUpdate(on, Blocks.STONE.defaultBlockState());
+            for (int i = 0; i < 10; i++) p.hurtServer(l, l.damageSources().playerAttack(c.player()), 5);
+            c.check("not with something on its deck", !p.isRemoved(), "");
+            l.removeBlock(on, false);
+            for (int i = 0; i < 10; i++) p.hurtServer(l, l.damageSources().generic(), 5);
+            c.check("nor by anything but a player", !p.isRemoved() && p.getDamage() == 0, p.getDamage() + "");
+            for (int i = 0; i < 20 && !p.isRemoved(); i++) p.hurtServer(l, l.damageSources().playerAttack(c.player()), 5);
+            var drops = l.getEntitiesOfClass(ItemEntity.class, new AABB(p.position(), p.position()).inflate(3), e -> e.getItem().is(ElnRegistry.QUAD_BIKE_TRAILER.get()));
+            c.check("clear, a player picks it up, paint and all", p.isRemoved() && drops.size() == 1 && mods.eln.vehicle.OwnedVehicle.paintOf(drops.get(0).getItem())[0] == 0x123456, drops + "");
+            c.check("and its plot is free", l.getBlockState(on.below()).isAir(), "");
+            drops.forEach(Entity::discard);
+            t.discard();
+            cliff.discard();
+        }
+    }
+}

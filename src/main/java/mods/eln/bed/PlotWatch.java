@@ -8,6 +8,6 @@ public final class PlotWatch {
     }
 
     public static boolean shows(ServerPlayer p, int cx, int cz) {
-        return TrailerBed.shows(p, cx, cz);
+        return CarriedBed.shows(p, cx, cz);
     }
 }

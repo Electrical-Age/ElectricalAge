@@ -174,6 +174,7 @@ public final class ElnGameTests {
         mods.eln.gametest.cases.RobotBogieCases.addTo(l);
         mods.eln.gametest.cases.RobotModuleCases.addTo(l);
         mods.eln.gametest.cases.TrailerBedCases.addTo(l);
+        mods.eln.gametest.cases.TrailerCases.addTo(l);
         return l;
     }
 

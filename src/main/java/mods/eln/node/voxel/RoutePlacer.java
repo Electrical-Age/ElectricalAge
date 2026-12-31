@@ -639,6 +639,8 @@ public final class RoutePlacer {
      */
     static Click nearPort(Plan plan, java.util.function.Function<Boolean, Click> endAt) {
         Click c = endAt.apply(plan == null);
+        if (plan != null && c.at() != null && mods.eln.bed.PlotGrid.apart((int) (plan.start.x() >> 8), (int) (plan.start.z() >> 8), (int) (c.at().x() >> 8), (int) (c.at().z() >> 8)))
+            return Click.none(mods.eln.i18n.I18N.tr("Can't lead on or off a trailer"));
         if (plan == null || !again(plan, c)) return c;
         Click port = endAt.apply(true);
         return port.finish()

@@ -6,17 +6,15 @@ import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import mods.eln.bed.Bed;
 import mods.eln.bed.BedCompanion;
+import mods.eln.bed.CarriedBed;
 import mods.eln.bed.PlotGrid;
-import mods.eln.bed.TrailerBed;
+import mods.eln.trailer.Trailer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
@@ -26,8 +24,8 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -38,10 +36,13 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A bed: its plot's blocks and their block entities, drawn where the bed stands. */
-public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRenderer.State> {
-    public static class State extends EntityRenderState {
+/** A bed's blocks and their block entities, drawn where its deck is; and what of one, or of a trailer, is under the crosshair. */
+public final class DeckRenderer {
+    /** What stands on a deck, for a frame. */
+    static final class State {
         @Nullable BlockPos anchor;
+        /** The deck's middle in the world. */
+        Vec3 at = Vec3.ZERO;
         final Quaternionf turn = new Quaternionf();
         final List<MovingBlockRenderState> blocks = new ArrayList<>();
         final List<BlockEntityRenderState> devices = new ArrayList<>();
@@ -72,11 +73,10 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
         }
     }
 
-    public TrailerBedRenderer(EntityRendererProvider.Context ctx) {
-        super(ctx);
+    private DeckRenderer() {
     }
 
-    /** What is under the crosshair, a bed's block if that is nearer than `was`. */
+    /** What is under the crosshair: a bed's block, or a trailer itself, if that is nearer than `was`. */
     public static HitResult pick(LocalPlayer p, Entity camera, float partial, HitResult was) {
         Vec3 eye = camera.getEyePosition(partial);
         double reach = p.blockInteractionRange();
@@ -94,31 +94,29 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
             best = d;
             found = h;
         }
+        double near = Math.min(Math.sqrt(best), p.entityInteractionRange());
+        for (Entity e : CarriedBed.loaded(p.level())) {
+            if (!(e instanceof Trailer t) || !e.getBoundingBox().inflate(1).intersects(eye, to)) continue;
+            Vec3 look = camera.getViewVector(partial);
+            var h = t.lookedAt(eye, look, partial);
+            if (h.what() < 0 || h.at() >= near) continue;
+            near = h.at();
+            found = new EntityHitResult(e, eye.add(look.scale(near)));
+        }
         return found;
     }
 
-    @Override
-    public State createRenderState() {
-        return new State();
-    }
-
-    @Override
-    protected AABB getBoundingBoxForCulling(TrailerBed e, float partial) {
-        return super.getBoundingBoxForCulling(e, partial).inflate(PlotGrid.MAX_Z + PlotGrid.HEIGHT + 2);
-    }
-
-    @Override
-    public void extractRenderState(TrailerBed e, State s, float partial) {
-        super.extractRenderState(e, s, partial);
+    /** This bed as it is now, or nothing for null; its devices lit like this. */
+    static void extract(@Nullable Bed bed, State s, float partial, int light) {
         s.blocks.clear();
         s.devices.clear();
         s.outline = null;
         s.anchor = null;
-        Bed bed = e.bed();
         if (bed == null) return;
         s.anchor = PlotGrid.anchor(bed.plot);
         Pose3dc pose = bed.renderPose(partial);
         s.turn.set(pose.orientation());
+        s.at = new Vec3(pose.position().x(), pose.position().y(), pose.position().z());
         Minecraft mc = Minecraft.getInstance();
         Vec3 camera = pose.transformPositionInverse(mc.gameRenderer.mainCamera().position());
         var l = mc.level;
@@ -131,13 +129,13 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
                 m.randomSeedPos = at;
                 m.blockPos = at;
                 m.blockState = b;
-                m.biome = l.getBiome(e.blockPosition());
+                m.biome = l.getBiome(BlockPos.containing(s.at));
                 m.cardinalLighting = l.cardinalLighting();
                 m.modelData = l.getModelData(at);
                 s.blocks.add(m);
             }
             BlockEntity be = l.getBlockEntity(at);
-            if (be != null) device(mc, be, s, partial, camera);
+            if (be != null) device(mc, be, s, partial, camera, light);
         }
         if (mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK && PlotGrid.contains(h.getBlockPos())
             && PlotGrid.plotOf(h.getBlockPos().getX() >> 4, h.getBlockPos().getZ() >> 4) == bed.plot) {
@@ -146,12 +144,12 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
         }
     }
 
-    private static <E extends BlockEntity, S extends BlockEntityRenderState> void device(Minecraft mc, E be, State s, float partial, Vec3 camera) {
+    private static <E extends BlockEntity, S extends BlockEntityRenderState> void device(Minecraft mc, E be, State s, float partial, Vec3 camera, int light) {
         BlockEntityRenderer<E, S> r = mc.getBlockEntityRenderDispatcher().getRenderer(be);
         if (r == null) return;
         S d = r.createRenderState();
         r.extractRenderState(be, d, partial, camera, null);
-        d.lightCoords = s.lightCoords;   // (its own is the plot's)
+        d.lightCoords = light;   // (its own is the plot's)
         s.devices.add(d);
     }
 
@@ -159,9 +157,8 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
         pose.translate(p.getX() - s.anchor.getX() - 0.5, p.getY() - s.anchor.getY() - 1, p.getZ() - s.anchor.getZ() - (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0);
     }
 
-    @Override
-    public void submit(State s, PoseStack pose, SubmitNodeCollector out, CameraRenderState camera) {
-        super.submit(s, pose, out, camera);
+    /** From the deck's middle. */
+    static void submit(State s, PoseStack pose, SubmitNodeCollector out, CameraRenderState camera) {
         if (s.anchor == null) return;
         pose.pushPose();
         pose.rotate(s.turn);

@@ -1,4 +1,4 @@
-// 26.3	2026-12-30T17:54:58.154711295	Registries for Reloadable (eln[0]): [eln]
+// 26.3	2026-12-31T13:14:07.814103446	Registries for Reloadable (eln[0]): [eln]
 e9b18790f61c5e60d17f49af5cad947638ed8e2b data/eln/advancement/recipes/misc/10a_diode.json
 075402a965d76cf272f941159afba5604151a0c6 data/eln/advancement/recipes/misc/1kv_defence_turret.json
 2d9176447f6556d82b425fe16aa57d5a5daf42e7 data/eln/advancement/recipes/misc/230v_active_thermal_dissipator.json
@@ -270,6 +270,7 @@ d4b677a6e4eba2fcadf4ddb0ebcc9ee382faa54a data/eln/advancement/recipes/misc/porta
 b3c1c60c252359b0f19d63251156003976c758e6 data/eln/advancement/recipes/misc/quad_bike_floodlight.json
 5fdb6401216ae4f2b223e23bbbc592c1f263fafa data/eln/advancement/recipes/misc/quad_bike_seat.json
 15597385151cf11433577f68a7a7b4a7003ed3d0 data/eln/advancement/recipes/misc/quad_bike_table.json
+1065e51078c94c84f05407edc55c0051710c9c4d data/eln/advancement/recipes/misc/quad_bike_trailer.json
 41759f868235dd7233f5a640e89b4eb01559c6a1 data/eln/advancement/recipes/misc/quadcopter.json
 bd593a811674a933454779485b28b9b3fceab43c data/eln/advancement/recipes/misc/radar_goggles.json
 e91a9cd72a06db1b94d12af2f535ee08112c72f9 data/eln/advancement/recipes/misc/rail_dock.json
@@ -681,6 +682,7 @@ cf88d05d7133f38948590b14e13e56b8bedc883e data/eln/recipe/power_inductor.json
 e2ec344d8218ed2ab28d256ebf632af017883307 data/eln/recipe/quad_bike_floodlight.json
 ffd7fc048fcd7a89c04fed1127c56bd3eada296c data/eln/recipe/quad_bike_seat.json
 0f0f3a600fe28b4cb36a14d6f52eefb764d3e83d data/eln/recipe/quad_bike_table.json
+e49529f47c99cde2ff29118ff69d7de28c2abb85 data/eln/recipe/quad_bike_trailer.json
 d325f47db0dd63fbc07572092b0042c167af50e5 data/eln/recipe/quadcopter.json
 36f4328b596057612f2bf8b1ab7396031cfefa76 data/eln/recipe/radar_goggles.json
 b2b009fde405110104e2db3c125085deb045d99e data/eln/recipe/rail_dock.json

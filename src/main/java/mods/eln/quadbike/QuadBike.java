@@ -8,6 +8,8 @@ import mods.eln.misc.Utils;
 import mods.eln.registry.ElnRegistry;
 import mods.eln.sim.fluid.FuelQuality;
 import mods.eln.sound.ElnSounds;
+import mods.eln.trailer.Towing;
+import mods.eln.trailer.Trailer;
 import mods.eln.vehicle.FuelTank;
 import mods.eln.vehicle.RiddenVehicle;
 import net.minecraft.core.NonNullList;
@@ -378,7 +380,27 @@ public class QuadBike extends RiddenVehicle {
             moduleData[i] = new CompoundTag();
             letGo(was, held);
         }
+        // (a trailer whose bike is only unloaded waits for it)
+        if (reason != Entity.RemovalReason.UNLOADED_TO_CHUNK && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER && trailer() instanceof Trailer t) t.letGo();
         super.onRemoval(reason);
+    }
+
+    // ---------------------------------------------------------------- its trailer
+
+    /** The trailer hitched to it, which says so each tick (either side). */
+    private @Nullable Trailer trailer;
+
+    public @Nullable Trailer trailer() {
+        if (trailer != null && (trailer.isRemoved() || trailer.bike() != this)) trailer = null;
+        return trailer;
+    }
+
+    /** This trailer is hitched to it: false if another is. */
+    public boolean towing(Trailer t) {
+        Trailer had = trailer();
+        if (had != null && had != t) return false;
+        trailer = t;
+        return true;
     }
 
     // ---------------------------------------------------------------- ticking
@@ -398,23 +420,39 @@ public class QuadBike extends RiddenVehicle {
     /** On the side that moves it: the rider's input into speed and steering (client); else it stands. */
     void drive() {
         double vy = getDeltaMovement().y, forward = 0;
+        Trailer t = trailer();
+        float had = getYRot();
+        Towing.Rig rig = t == null ? null : new Towing.Rig(getX(), getZ(), had, t.heading()), to = rig;
         if (level().isClientSide() && getControllingPassenger() instanceof Player p) {
             // (over its head in water the engine is off, and the rider walks it out)
             boolean walked = drowned();
             float in = !walked && !hasUsableFuel() ? 0 : p.zza > 0.01f ? 1 : p.zza < -0.01f ? -1 : 0;
-            forward = BikePhysics.speedFor(physics.input(in), in, walked ? QuadBikePhysics.REVERSE : QuadBikePhysics.VMAX, QuadBikePhysics.REVERSE);
+            forward = BikePhysics.speedFor(physics.input(in), in, walked ? QuadBikePhysics.REVERSE : t != null ? Math.min(QuadBikePhysics.VMAX, Towing.VMAX) : QuadBikePhysics.VMAX, QuadBikePhysics.REVERSE);
             if (!walked && isInWater()) forward *= QuadBikePhysics.WADING;
             // (four wheels turn only as they roll)
-            if (Math.abs(forward) > STOPPED) setYRot(BikePhysics.turn(getYRot(), p.getYRot(), forward));
+            if (Math.abs(forward) > STOPPED) {
+                if (rig == null) setYRot(BikePhysics.turn(getYRot(), p.getYRot(), forward));
+                else {
+                    to = Towing.drive(rig, forward, p.getYRot());
+                    setYRot((float) to.yaw());
+                }
+            }
         } else {
             physics.reset();
         }
         float yr = getYRot() * Mth.DEG_TO_RAD;
-        setDeltaMovement(-Mth.sin(yr) * forward, vy, Mth.cos(yr) * forward);
+        setDeltaMovement(to == rig ? new Vec3(-Mth.sin(yr) * forward, vy, Mth.cos(yr) * forward) : new Vec3(to.x() - getX(), vy, to.z() - getZ()));
+        double far = getDeltaMovement().horizontalDistance();
         double x0 = getX(), z0 = getZ();
         move(MoverType.SELF, getDeltaMovement());
         double along = -Mth.sin(yr) * (getX() - x0) + Mth.cos(yr) * (getZ() - z0);
         if (horizontalCollision && onGround() && Math.abs(along) < Math.abs(forward) / 2) physics.reset();   // (a wall stops it)
+        if (t != null && level().isClientSide() && getControllingPassenger() != null) {
+            // where it got to is where the trailer follows; backing into something, neither turns
+            boolean all = Math.hypot(getX() - x0, getZ() - z0) > far - 1e-4;
+            if (!all && forward < 0) setYRot(had);
+            t.headed((float) (all ? to : forward < 0 ? rig : rig.dragged(getX(), getZ(), getYRot())).trailer());
+        }
         setDeltaMovement(0, (getDeltaMovement().y - BikePhysics.GRAVITY) * BikePhysics.AIR_DRAG, 0);
     }
 

@@ -293,6 +293,14 @@ public final class ElnRegistry {
             .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "quad_bike"))));
     public static final DeferredItem<mods.eln.quadbike.QuadBikeItem> QUAD_BIKE =
         registerListed("quad_bike", mods.eln.quadbike.QuadBikeItem::new, p -> p.stacksTo(1));
+    /** The quad bike's trailer (Baughn 2026-12-31). */
+    public static final DeferredHolder<net.minecraft.world.entity.EntityType<?>, net.minecraft.world.entity.EntityType<mods.eln.trailer.Trailer>> QUAD_BIKE_TRAILER_ENTITY =
+        ENTITY_TYPES.register("quad_bike_trailer", () -> net.minecraft.world.entity.EntityType.Builder
+            .<mods.eln.trailer.Trailer>of(mods.eln.trailer.Trailer::new, net.minecraft.world.entity.MobCategory.MISC)
+            .noLootTable().fireImmune().sized(3, 2).clientTrackingRange(10)
+            .build(net.minecraft.resources.ResourceKey.create(Registries.ENTITY_TYPE, net.minecraft.resources.Identifier.fromNamespaceAndPath(Eln.MODID, "quad_bike_trailer"))));
+    public static final DeferredItem<mods.eln.vehicle.VehicleItem> QUAD_BIKE_TRAILER =
+        registerListed("quad_bike_trailer", p -> new mods.eln.vehicle.VehicleItem(p, QUAD_BIKE_TRAILER_ENTITY, "item.eln.quad_bike_trailer.tooltip"), p -> p.stacksTo(1));
     public static final DeferredItem<mods.eln.quadbike.FloodlightItem> QUAD_BIKE_FLOODLIGHT =
         registerListed("quad_bike_floodlight", mods.eln.quadbike.FloodlightItem::new, p -> p);
     public static final DeferredItem<mods.eln.quadbike.ModuleItem> QUAD_BIKE_TABLE =

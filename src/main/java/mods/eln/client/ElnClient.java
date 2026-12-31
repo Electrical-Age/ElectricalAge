@@ -83,7 +83,7 @@ public final class ElnClient {
             e.registerEntityRenderer(ElnRegistry.ELECTRIC_BIKE_ENTITY.get(), mods.eln.client.entity.BikeRenderer::new);
             e.registerEntityRenderer(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), ctx -> new mods.eln.client.entity.BikeRenderer(ctx, true));
             e.registerEntityRenderer(mods.eln.robotics.Robotics.ROBOT_BOGIE.get(), mods.eln.client.entity.RobotBogieRenderer::new);
-            e.registerEntityRenderer(mods.eln.bed.TrailerBed.TYPE.get(), mods.eln.client.entity.TrailerBedRenderer::new);
+            e.registerEntityRenderer(ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get(), mods.eln.client.entity.TrailerRenderer::new);
             e.registerEntityRenderer(ElnRegistry.QUADCOPTER_ENTITY.get(), mods.eln.client.entity.QuadRenderer::new);
             e.registerEntityRenderer(ElnRegistry.QUAD_BIKE_ENTITY.get(), mods.eln.client.entity.QuadBikeRenderer::new);
             // the Tank Minecarts: vanilla's minecart, their tank as its display block (TankCartLoadBlock), as a chest minecart's chest
@@ -145,6 +145,7 @@ public final class ElnClient {
         });
         mods.eln.bike.ElectricBike.clientSound = mods.eln.client.entity.BikeSound::tick;
         mods.eln.vehicle.RiddenVehicle.clientCrash = v -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.vehicle.VehicleCrash(v.getId()));
+        mods.eln.trailer.Trailer.clientHeading = y -> net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new mods.eln.trailer.TrailerHeading(y));
         mods.eln.quad.Quadcopter.clientSound = mods.eln.client.entity.QuadSound::tick;
         mods.eln.quadbike.QuadBike.clientSound = mods.eln.client.entity.QuadBikeSound::tick;
         // a quadcopter's rider leans with the swing (RiderPose: pushed before the rider is drawn, popped after)

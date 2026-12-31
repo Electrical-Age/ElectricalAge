@@ -26,7 +26,7 @@ public final class PaintPick {
         int best = -1;
         double bestT = Double.MAX_VALUE;
         for (double[] b : boxes) {
-            double t = hit(o, r, b);
+            double t = enters(o, r, b);
             if (t >= 0 && t <= REACH && t < bestT) {
                 bestT = t;
                 best = (int) b[0];
@@ -36,7 +36,7 @@ public final class PaintPick {
     }
 
     /** Slab test: the distance along r where the ray from o enters the box, or -1 if it misses. */
-    static double hit(double[] o, double[] r, double[] box) {
+    public static double enters(double[] o, double[] r, double[] box) {
         double t0 = 0, t1 = 16;
         for (int i = 0; i < 3; i++) {
             double lo = box[i + 1], hi = box[i + 4];

@@ -27,17 +27,22 @@ public final class BedRules {
         return Component.translatable("message.eln.trailer." + why);
     }
 
+    /** Why this player may not use a trailer that stands here, or null: they may. Its owner may anywhere. */
+    public static @Nullable Component keepsOut(ServerPlayer p, java.util.@Nullable UUID owner, BlockPos at, ItemStack held, InteractionHand hand, Direction side, boolean breaking) {
+        if (p.getUUID().equals(owner)) return null;
+        ServerLevel l = p.level();
+        return l.getServer().isUnderSpawnProtection(l, at, p) || !l.mayInteract(p, at) || Claims.forbids(p, hand, held, l, at, side, breaking) ? no("claimed") : null;
+    }
+
     /** Why this player may not click this block of a plot, or null: they may (with this in hand; breaking it, or using it). */
     public static @Nullable Component refuses(ServerPlayer p, BlockPos pos, ItemStack held, InteractionHand hand, Direction side, boolean breaking) {
         ServerLevel l = p.level();
         Bed b = Beds.at(l, pos.getX() >> 4, pos.getZ() >> 4);
         if (b == null) return no("gone");
         if (!b.isOpen()) return no("moving");
-        if (!p.getUUID().equals(b.owner)) {
-            // as if the block stood where the trailer does
-            BlockPos at = BedCompanion.place(l, pos);
-            if (l.getServer().isUnderSpawnProtection(l, at, p) || !l.mayInteract(p, at) || Claims.forbids(p, hand, held, l, at, side, breaking)) return no("claimed");
-        }
+        // as if the block stood where the trailer does
+        Component out = keepsOut(p, b.owner, BedCompanion.place(l, pos), held, hand, side, breaking);
+        if (out != null) return out;
         if (!breaking && held.is(NOT_ON_TRAILERS)) return no("not_here");
         b.users.add(p.getUUID());
         return null;

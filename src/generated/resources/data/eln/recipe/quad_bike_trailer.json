@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "A": "#eln:high_quality_plates/alloy",
+    "P": "eln:vehicle_power_post",
+    "R": "#c:rubbers"
+  },
+  "pattern": [
+    "APA",
+    "AAA",
+    "R R"
+  ],
+  "result": {
+    "id": "eln:quad_bike_trailer"
+  }
+}

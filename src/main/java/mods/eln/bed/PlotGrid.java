@@ -35,6 +35,12 @@ public final class PlotGrid {
         return (cz - ORIGIN) / SPACING * ROW + (cx - ORIGIN) / SPACING;
     }
 
+    /** Is one of these places on a deck and the other in the world, or on another? Then there is no way between them, near as they look. */
+    public static boolean apart(int cx, int cz, int cx2, int cz2) {
+        boolean a = containsChunk(cx, cz), b = containsChunk(cx2, cz2);
+        return a != b || a && plotOf(cx, cz) != plotOf(cx2, cz2);
+    }
+
     public static ChunkPos chunk(int plot) {
         return new ChunkPos(ORIGIN + plot % ROW * SPACING, ORIGIN + plot / ROW * SPACING);
     }

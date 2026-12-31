@@ -43,7 +43,7 @@ public final class ClaimsCases {
 
     /** The blocks on a trailer that stands in somebody's claim: their own trailer's owner may use them, a stranger may not; outside, anyone. */
     static final class TrailerInClaim implements TestCase {
-        mods.eln.bed.TrailerBed in, out;
+        mods.eln.trailer.Trailer in, out;
         BlockPos inside;
 
         public String id() {
@@ -66,26 +66,18 @@ public final class ClaimsCases {
             return 20;
         }
 
-        private static mods.eln.bed.TrailerBed trailer(TestContext c, BlockPos at) {
-            var t = mods.eln.bed.TrailerBed.TYPE.get().create(c.level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
-            var p = net.minecraft.world.phys.Vec3.atBottomCenterOf(at);
-            t.snapTo(p.x, p.y, p.z, 30, 0);
-            c.level().addFreshEntity(t);
-            return t;
-        }
-
         public void build(TestContext c) {
             int border = (c.at(10, 0, 0).getX() + 15) & ~15;
             inside = new BlockPos(border + 8, c.at(0, 1, 0).getY(), c.at(0, 0, 8).getZ());
             claim(c, inside);
-            in = trailer(c, inside);
-            out = trailer(c, inside.west(16));
+            in = TrailerBedCases.spawn(c, inside, 30);
+            out = TrailerBedCases.spawn(c, inside.west(16), 30);
         }
 
         /** The player puts a stone on it, and breaks it again: whether each was let. */
-        private static String uses(TestContext c, mods.eln.bed.TrailerBed t) {
+        private static String uses(TestContext c, mods.eln.trailer.Trailer t) {
             var l = c.level();
-            BlockPos deck = mods.eln.bed.PlotGrid.anchor(t.bed().plot), on = deck.above();
+            BlockPos deck = mods.eln.bed.PlotGrid.anchor(t.carried().bed().plot), on = deck.above();
             var p = c.player();
             return c.withPlayerAt(p, t.position().add(0, 0, 2), 180, 0, () -> {
                 c.holding(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE),
@@ -107,7 +99,7 @@ public final class ClaimsCases {
             c.check("outside the claim: anyone's", s.equals("put true, broke true"), s);
             s = uses(c, in);
             c.check("in another's claim: not a stranger's", s.equals("put false, broke false"), s);
-            in.bed().ownedBy(c.player().getUUID());
+            in.carried().bed().ownedBy(c.player().getUUID());
             s = uses(c, in);
             c.check("... but its owner's", s.equals("put true, broke true"), s);
             in.discard();

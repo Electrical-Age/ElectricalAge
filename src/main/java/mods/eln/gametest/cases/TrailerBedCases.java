@@ -5,7 +5,9 @@ import mods.eln.bed.Bed;
 import mods.eln.bed.BedCompanion;
 import mods.eln.bed.PlotGrid;
 import mods.eln.bed.Plots;
-import mods.eln.bed.TrailerBed;
+import mods.eln.bed.CarriedBed;
+import mods.eln.trailer.Trailer;
+import mods.eln.registry.ElnRegistry;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.misc.Coordonate;
@@ -21,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** The test bed (board #122): a macerator on a deck at an odd angle, by a player's own click. */
+/** The deck of a parked trailer: what stands on it, by a player's own clicks. (Towing: TrailerCases.) */
 public final class TrailerBedCases {
     private TrailerBedCases() {
     }
@@ -31,9 +33,22 @@ public final class TrailerBedCases {
         l.add(new SafeBed());
     }
 
+    /** A trailer standing here, its plot loaded (tests run faster than chunks load). */
+    static Trailer spawn(TestContext c, BlockPos at, float yaw) {
+        Trailer t = ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get().create(c.level(), EntitySpawnReason.COMMAND);
+        Vec3 p = Vec3.atBottomCenterOf(at);
+        t.snapTo(p.x, p.y, p.z, yaw, 0);
+        c.level().addFreshEntity(t);
+        c.after(5, () -> {
+            var chunk = PlotGrid.chunk(t.carried().bed().plot);
+            c.level().getChunk(chunk.x(), chunk.z());
+        });
+        return t;
+    }
+
     static final class MaceratorOnBed implements TestCase {
-        private static final float YAW = 33, PITCH = 8;
-        TrailerBed bed;
+        private static final float YAW = 33;
+        Trailer bed;
         BlockPos on;
 
         public String name() {
@@ -41,7 +56,19 @@ public final class TrailerBedCases {
         }
 
         public int width() {
-            return 6;
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public int floorDepth() {
+            return 24;
         }
 
         public int ticks() {
@@ -49,25 +76,17 @@ public final class TrailerBedCases {
         }
 
         public void build(TestContext c) {
-            bed = TrailerBed.TYPE.get().create(c.level(), EntitySpawnReason.COMMAND);
-            Vec3 at = Vec3.atBottomCenterOf(c.at(3, 1, 1));
-            bed.snapTo(at.x, at.y, at.z, YAW, PITCH);
-            c.level().addFreshEntity(bed);
-            // (tests run faster than chunks load: its plot at once)
-            c.after(5, () -> {
-                var chunk = PlotGrid.chunk(bed.bed().plot);
-                c.level().getChunk(chunk.x(), chunk.z());
-            });
+            bed = spawn(c, c.at(6, 1, 6), YAW);
             c.after(20, () -> place(c));
         }
 
         private void place(TestContext c) {
-            Bed b = bed.bed();
+            Bed b = bed.carried().bed();
             BlockPos a = PlotGrid.anchor(b.plot);
             c.check("a floor", c.level().getBlockState(a).is(Plots.FLOOR.get()), c.level().getBlockState(a) + "");
             on = a.above();
             Vec3 top = Vec3.atBottomCenterOf(on), really = BedCompanion.place(c.level(), top.x, top.y, top.z);
-            c.check("beside the deck's middle, on its top", Math.abs(really.distanceTo(bed.position()) - 0.5) < 1e-6, really + " " + bed.position());
+            c.check("beside the deck's middle, on its top", Math.abs(really.distanceTo(bed.position().add(0, 1, 0)) - 0.5) < 1e-6, really + " " + bed.position());
             Vec3 back = b.logicalPose().transformPositionInverse(really);
             c.check("... and back", back.distanceTo(top) < 1e-5, back + " " + top);
             var p = c.player();
@@ -99,6 +118,10 @@ public final class TrailerBedCases {
                 new mods.eln.node.voxel.CableSpec(6, mods.eln.node.voxel.CableSpec.preset(4).colour()), 64), q -> {
                     c.rightClick(q, k, Direction.UP, Vec3.atCenterOf(k).add(0, 0.5, 0));
                     c.check("a kit's route starts on the deck", mods.eln.node.voxel.RoutePlacer.active(q.getUUID()), "");
+                    BlockPos ground = c.at(9, 0, 6);
+                    c.rightClick(q, ground, Direction.UP, Vec3.atCenterOf(ground).add(0, 0.5, 0));
+                    c.check("it can't lead off the deck, and goes on", mods.eln.node.voxel.RoutePlacer.active(q.getUUID()) && mods.eln.node.voxel.RoutePlacer.waypoints(q.getUUID()) == 0,
+                        mods.eln.node.voxel.RoutePlacer.waypoints(q.getUUID()) + "");
                     c.rightClick(q, k2, Direction.UP, Vec3.atCenterOf(k2).add(0, 0.5, 0));
                     c.rightClick(q, k2, Direction.UP, Vec3.atCenterOf(k2).add(0, 0.5, 0));   // (the same spot again: the route ends there)
                     return null;
@@ -115,22 +138,22 @@ public final class TrailerBedCases {
                 c.check("it ground the ingot", out.getItem() == Eln.findItemStack("Copper Dust").getItem(), out + " in " + m.getInventory().getItem(m.inSlotId));
             } else c.check("the macerator is still there", false, "");
             // the same bed with its old entity's id, as a client has it after a reconnect
-            TrailerBed again = TrailerBed.TYPE.get().create(c.level(), EntitySpawnReason.LOAD);
+            Trailer again = ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get().create(c.level(), EntitySpawnReason.LOAD);
             again.setId(bed.getId());
             again.setUUID(java.util.UUID.randomUUID());
-            again.snapTo(bed.position(), YAW, PITCH);
+            again.snapTo(bed.position(), YAW, 0);
             again.onAddedToLevel();
-            TrailerBed.followAll(c.level());
-            c.check("an entity with an old one's id gets its bed too", again.bed() != null, "");
+            CarriedBed.followAll(c.level());
+            c.check("an entity with an old one's id gets its bed too", again.carried().bed() != null, "");
             again.onRemovedFromLevel();
-            TrailerBed.followAll(c.level());
+            CarriedBed.followAll(c.level());
             bed.discard();
         }
     }
 
     /** What keeps a load, and the world round it, safe: the plot's bounds, what comes out of it, and what may not go in. */
     static final class SafeBed implements TestCase {
-        TrailerBed bed;
+        Trailer bed;
         BlockPos a;
         int items;
 
@@ -139,7 +162,19 @@ public final class TrailerBedCases {
         }
 
         public int width() {
-            return 6;
+            return 24;
+        }
+
+        public int height() {
+            return 8;
+        }
+
+        public int depth() {
+            return 24;
+        }
+
+        public int floorDepth() {
+            return 24;
         }
 
         public int ticks() {
@@ -151,21 +186,16 @@ public final class TrailerBedCases {
         }
 
         public void build(TestContext c) {
-            bed = TrailerBed.TYPE.get().create(c.level(), EntitySpawnReason.COMMAND);
-            Vec3 at = Vec3.atBottomCenterOf(c.at(3, 1, 1));
-            bed.snapTo(at.x, at.y, at.z, 50, 0);
-            c.level().addFreshEntity(bed);
-            c.after(5, () -> {
-                var chunk = PlotGrid.chunk(bed.bed().plot);
-                c.level().getChunk(chunk.x(), chunk.z());
-                a = PlotGrid.anchor(bed.bed().plot);
+            bed = spawn(c, c.at(6, 1, 6), 50);
+            c.after(20, () -> {
+                a = PlotGrid.anchor(bed.carried().bed().plot);
+                use(c);
             });
-            c.after(20, () -> use(c));
         }
 
         private void use(TestContext c) {
             var l = c.level();
-            Bed b = bed.bed();
+            Bed b = bed.carried().bed();
             c.check("no land in the plot", l.getBlockState(a.below()).isAir() && l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) == l.getMinY(),
                 l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) + "");
             c.check("empty", Plots.isEmpty(l, b.plot) && Plots.untouched(l, b.plot), "");
@@ -241,8 +271,8 @@ public final class TrailerBedCases {
             boolean sand = items(c, bed.position()).stream().anyMatch(e -> e.getItem().is(Items.SAND));
             c.check("falling sand came out as an item", sand && c.level().getBlockState(a.offset(0, 2, 0)).isAir(), c.level().getBlockState(a.offset(0, 1, 0)) + "");
             for (var e : items(c, bed.position())) e.discard();
-            for (BlockPos p : PlotGrid.room(bed.bed().plot)) c.level().removeBlock(p, false);
-            c.check("empty again", Plots.isEmpty(c.level(), bed.bed().plot), "");
+            for (BlockPos p : PlotGrid.room(bed.carried().bed().plot)) c.level().removeBlock(p, false);
+            c.check("empty again", Plots.isEmpty(c.level(), bed.carried().bed().plot), "");
             bed.discard();
         }
     }

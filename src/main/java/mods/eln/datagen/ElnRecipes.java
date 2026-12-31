@@ -2406,6 +2406,14 @@ public final class ElnRecipes extends ElnRecipesBase {
             " P ",
             'L', stack(Items.LEATHER),
             'P', "plateIron");
+        // its trailer (Baughn 2026-12-31): a frame of the alloy, tyres, and a post's socket in its headboard
+        addRecipe(stack(mods.eln.registry.ElnRegistry.QUAD_BIKE_TRAILER.get()),
+            "APA",
+            "AAA",
+            "R R",
+            'A', "plateAlloy",
+            'P', findItemStack("48V Vehicle Power Post"),
+            'R', "itemRubber");
         // the post a parked quad bike powers a camp through
         addRecipe(findItemStack("48V Vehicle Power Post"),
             "R",
