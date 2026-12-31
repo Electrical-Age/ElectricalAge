@@ -121,6 +121,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         return bed;
     }
 
+    @Override
     public boolean standing() {
         return entityData.get(DATA_STANDING);
     }

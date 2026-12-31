@@ -58,6 +58,7 @@ public final class CarriedBed {
         // (a client that leaves a server doesn't take its entities out of the level first)
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.LevelEvent.Unload.class, e -> {
             LOADED.removeIf(b -> b.level() == e.getLevel());
+            if (e.getLevel() instanceof Level l) SolidDecks.forget(l);
             if (e.getLevel().isClientSide()) Beds.CLIENT.clear();
         });
     }
@@ -90,12 +91,14 @@ public final class CarriedBed {
     /** The entity is broken up for good, its bed empty: that goes too. */
     public void giveUp() {
         if (bed != null && isEmpty()) Beds.of((ServerLevel) entity.level()).remove((ServerLevel) entity.level(), bed);
+        if (bed != null) SolidDecks.put(entity.level(), bed, false);
         bed = null;
     }
 
     private void follow() {
         if (entity.level() instanceof ServerLevel l) serverTick(l);
         else clientTick();
+        if (bed != null && SolidDecks.put(entity.level(), bed, carrier.standing()) && !entity.level().isClientSide()) SolidDecks.lift(bed);
     }
 
     private void clientTick() {
@@ -149,6 +152,7 @@ public final class CarriedBed {
     }
 
     public void removedFromLevel() {
+        if (bed != null) SolidDecks.put(entity.level(), bed, false);
         LOADED.removeIf(b -> b == entity);
         if (entity.level().isClientSide() && bed != null) Beds.CLIENT.remove(bed.plot, bed);
     }

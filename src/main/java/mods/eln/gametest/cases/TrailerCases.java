@@ -31,6 +31,7 @@ public final class TrailerCases {
     public static void addTo(List<TestCase> l) {
         l.add(new Towed());
         l.add(new Parked());
+        l.add(new SolidDeck());
     }
 
     abstract static class Case implements TestCase {
@@ -231,6 +232,108 @@ public final class TrailerCases {
             l.removeBlock(load, false);
             if (again != null) again.discard();
             cliff.discard();
+        }
+    }
+
+    /** Standing, its deck and what is on it are solid at the angle it stands at: things rest on it, walkers go round it, along it and up a step on it, and nobody is built in. */
+    static final class SolidDeck extends Case {
+        private static final float YAW = 33;
+        Trailer t;
+        Entity inside, dropped;
+
+        public String id() {
+            return "trailer_deck_is_solid";
+        }
+
+        public int ticks() {
+            return 60;
+        }
+
+        private static Entity stand(TestContext c, Vec3 at) {
+            var e = net.minecraft.world.entity.EntityTypes.PIG.create(c.level(), EntitySpawnReason.COMMAND);
+            e.setNoAi(true);
+            e.snapTo(at.x, at.y, at.z, 0, 0);
+            c.level().addFreshEntity(e);
+            return e;
+        }
+
+        /** A place by the deck: to its right, its back (blocks), over its top. */
+        private Vec3 at(double right, double up, double back) {
+            BlockPos a = PlotGrid.anchor(0);
+            return t.deck(0, 1).transformPosition(new Vec3(a.getX() + 0.5 + right, a.getY() + 1 + up, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0 + back));
+        }
+
+        /** ... and back. */
+        private Vec3 on(Vec3 p) {
+            BlockPos a = PlotGrid.anchor(0);
+            return t.deck(0, 1).transformPositionInverse(p).subtract(a.getX() + 0.5, a.getY() + 1, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0);
+        }
+
+        public void build(TestContext c) {
+            t = TrailerBedCases.spawn(c, c.at(12, 1, 12), YAW);
+            inside = stand(c, t.position().add(0.2, 0, 0.3));
+            c.after(10, () -> {
+                dropped = new ItemEntity(c.level(), at(1, 2, 1).x, at(1, 2, 1).y, at(1, 2, 1).z, new ItemStack(Items.APPLE), 0, 0, 0);
+                c.level().addFreshEntity(dropped);
+            });
+        }
+
+        public void measure(TestContext c) {
+            var l = c.level();
+            double top = at(0, 0, 0).y;
+            c.check("who was in its way when it came to stand is on top", Math.abs(inside.getY() - top) < 1e-3, on(inside.position()) + "");
+            c.check("a thing dropped on it stays on it", Math.abs(dropped.getY() - top) < 1e-3 && !dropped.isRemoved(), on(dropped.position()) + "");
+            BlockPos a = PlotGrid.anchor(t.carried().bed().plot);
+            // beside it on the ground, walking at it from the right and a little to the back: stopped at its side, on along it
+            Entity e = stand(c, at(3, 0, 0).with(Direction.Axis.Y, t.getY()));
+            double half = e.getBbWidth() / 2;
+            Vec3 way = at(-0.1, 0, 0.05).subtract(at(0, 0, 0));
+            for (int i = 0; i < 30; i++) e.move(net.minecraft.world.entity.MoverType.SELF, way.add(0, -0.08, 0));
+            Vec3 now = on(e.position());
+            c.check("a walker stops at its side", Math.abs(now.x - 1.5 - half) < 1e-3 && e.getY() == t.getY(), now + "");
+            c.check("... and goes on along it", Math.abs(now.z - 1.5) < 1e-3, now + "");
+            // on the deck: up on a slab, and not through a block
+            l.setBlockAndUpdate(a.offset(0, 1, 0), Blocks.STONE_SLAB.defaultBlockState());
+            for (int y = 1; y < 3; y++) l.setBlockAndUpdate(a.offset(0, y, 1), Blocks.STONE.defaultBlockState());
+            Vec3 start = at(0, 0, -1.2), back = at(0, 0, 0.1).subtract(at(0, 0, 0));
+            e.setPos(start);
+            e.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0, -0.08, 0));
+            for (int i = 0; i < 5; i++) e.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
+            c.check("on the deck it walks as on the ground", Math.abs(on(e.position()).z + 0.7) < 1e-3 && Math.abs(on(e.position()).y) < 1e-3 && e.onGround(), on(e.position()) + "");
+            if (e instanceof net.minecraft.world.entity.LivingEntity w) w.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT).setBaseValue(0.6);
+            for (int i = 0; i < 20; i++) e.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
+            now = on(e.position());
+            c.check("up a slab, to the block behind it", Math.abs(now.y - 0.5) < 1e-3 && Math.abs(now.z - 1 + half) < 1e-3, now + "");
+            // sneaking on it
+            var p = c.player();
+            c.withPlayerAt(p, at(1, 0, -1.2), 0, 0, () -> {
+                p.setShiftKeyDown(true);
+                try {
+                    p.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0, -0.08, 0));
+                    for (int i = 0; i < 5; i++) p.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
+                    c.check("a sneaking player walks on it", Math.abs(on(p.position()).z + 0.7) < 1e-3, on(p.position()) + "");
+                    for (int i = 0; i < 40; i++) p.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
+                    c.check("... but not off its end", on(p.position()).z < 2 + 0.45 && Math.abs(p.getY() - top) < 1e-3, on(p.position()) + "");
+                } finally {
+                    p.setShiftKeyDown(false);
+                }
+            });
+            // nobody is built in
+            BlockPos under = a.offset(-1, 1, -1);
+            e.setPos(at(-1, 0, -0.5));
+            c.withPlayerAt(p, at(2.5, 0, 0), YAW + 90, 30, () -> c.holding(new ItemStack(Items.STONE), q -> c.rightClick(q, under.below(), Direction.UP, Vec3.atBottomCenterOf(under))));
+            c.check("no block goes where somebody stands", l.getBlockState(under).isAir(), "");
+            e.discard();
+            inside.discard();
+            c.withPlayerAt(p, at(2.5, 0, 0), YAW + 90, 30, () -> c.holding(new ItemStack(Items.STONE), q -> c.rightClick(q, under.below(), Direction.UP, Vec3.atBottomCenterOf(under))));
+            c.check("... once they are gone it does", l.getBlockState(under).is(Blocks.STONE), "");
+            for (BlockPos b : PlotGrid.room(t.carried().bed().plot)) l.removeBlock(b, false);
+            dropped.discard();
+            t.discard();
+            Entity gone = stand(c, at(0, 0.5, 0));
+            gone.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0, -3, 0));
+            c.check("without the trailer there is no deck", Math.abs(gone.getY() - t.getY()) < 1e-3, on(gone.position()) + "");
+            gone.discard();
         }
     }
 }
