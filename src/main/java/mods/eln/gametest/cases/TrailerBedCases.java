@@ -191,6 +191,24 @@ public final class TrailerBedCases {
                 c.check("nor anything on the move", l.getBlockState(side.above()).isAir(), "");
                 b.setOpen(l, true);
             });
+            // past the world's border (Incognito's), where the server refuses clicks and digging (mayInteract)
+            var border = l.getWorldBorder();
+            double size = border.getSize();
+            border.setSize(50000);
+            b.ownedBy(p.getUUID());   // (this trailer stands past the border itself, where only its owner may)
+            try {
+                BlockPos far = new BlockPos(40000, a.getY(), 40000);
+                c.check("the border stops clicks out there, but not on a trailer", !l.mayInteract(p, far) && l.mayInteract(p, side), l.mayInteract(p, far) + " " + l.mayInteract(p, side));
+                l.setBlockAndUpdate(side, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                boolean broke = c.withPlayerAt(p, bed.position().add(0, 0, 2), 180, 0, () -> c.inGameMode(p, net.minecraft.world.level.GameType.CREATIVE, () -> {
+                    p.gameMode.handleBlockBreakAction(side, net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, Direction.UP, l.getMaxY(), 0);
+                    return l.getBlockState(side).isAir();
+                }));
+                c.check("... nor breaking", broke, "");
+            } finally {
+                border.setSize(size);
+                b.ownedBy(null);
+            }
             // a full chest broken: its things come out at the trailer
             l.setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
             if (l.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity e) e.setItem(3, new ItemStack(Items.DIAMOND, 5));

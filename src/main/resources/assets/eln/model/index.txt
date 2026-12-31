@@ -162,6 +162,7 @@ tarsandseparator50v/tarsandseparator50v.obj
 temperaturesensor/temperaturesensor.obj
 thermalsensor/thermalsensor.obj
 tiltedterminal/tiltedterminal.obj
+trailer/trailer.obj
 transformator/corea/feromagneticcorea.obj
 transformator/transformator.obj
 transformator/transformatorcase.obj
