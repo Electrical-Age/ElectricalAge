@@ -134,14 +134,14 @@ public final class TrailerCases {
             c.check("... all the way", off < 0.5, off + "");
             c.check("one without a bike comes down as well", alone.standing() && alone.getY() == y && alone.carried().bed().isOpen(), alone.getY() - y + "");
             c.check("it stays on its legs over a wall", shut == 0, shut + "");
-            // the bike out of the world (through the test world's ground, on which the trailer is left)
+            // the bike out of the world, the trailer dragged through the ground after it
             Player p = c.mockPlayer("trailer", "faller", q, 2);
             p.startRiding(q);
             for (int i = 0; i < 400 && t.hitched(); i++) {
                 q.setPos(q.position().add(0, -2, 0));
                 mods.eln.bed.CarriedBed.followAll(c.level());
             }
-            c.check("it doesn't follow its bike into the void", !t.hitched() && t.standing() && t.getY() >= c.level().getMinY() && q.getY() < c.level().getMinY(), t.hitched() + " " + (t.getY() - y) + " " + q.getY());
+            c.check("it doesn't follow its bike into the void", !t.hitched() && t.standing() && t.getY() == y && q.getY() < c.level().getMinY(), t.hitched() + " " + (t.getY() - y) + " " + q.getY());
             p.stopRiding();
             p.discard();
             for (Entity e : List.of(t, q, alone, over, high)) e.discard();

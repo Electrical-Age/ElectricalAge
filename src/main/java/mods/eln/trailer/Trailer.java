@@ -263,8 +263,6 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         if (y <= ground) {   // (false for NaN)
             y = Math.min(ground, getY() + CLIMB);
             fall = 0;
-            ashore = at.with(net.minecraft.core.Direction.Axis.Y, ground);
-            ashoreYaw = yaw;
         }
         // no further up or down than the drawbar lets it: it is dragged through what is in the way
         double coupler = q.getY() + TrailerShape.HITCH_Y / 16.0 - AXLE, held = Math.clamp(y, coupler - couplerUp(MAX_TILT), coupler - couplerUp(-MAX_TILT));
@@ -273,6 +271,10 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         setYRot(yaw);
         setXRot((float) -tilt);
         setPos(hangs(ball, yaw, tilt, held));
+        if (held >= ground - 1e-3) {   // (false for NaN; not what it is dragged down through)
+            ashore = position();
+            ashoreYaw = yaw;
+        }
     }
 
     /** What is under a parked trailer: the highest under its frame, where its wheels stand, the lowest under a leg (NaN: nothing). */
