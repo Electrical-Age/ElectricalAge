@@ -106,6 +106,14 @@ class PrivacyTest {
     }
 
     @Test
+    void knownTextsAndIdsGoButVersionsStay() {
+        Privacy p = privacy();
+        p.names(List.of("Steve_1"));
+        String s = p.known("Steve_1 (123e4567-e89b-42d3-a456-426614174000) has 26.3.0.119");
+        assertTrue(!s.contains("Steve_1") && !s.contains("123e4567") && s.endsWith("has 26.3.0.119"), s);
+    }
+
+    @Test
     void freeTextLosesNamesAddressesIdsAndFarPlaces() {
         Privacy p = privacy();
         p.names(List.of("Steve_1"));

@@ -67,16 +67,21 @@ final class Limits<P> {
 
     /** Begin an upload: 0, or how long to wait. End it with uploaded. */
     long upload(UUID who, long now) {
+        long wait = uploadWait(who, now);
+        if (wait > 0) return wait;
+        uploading++;
+        day.addLast(new Sent(who, now));
+        return 0;
+    }
+
+    /** How long until an upload may begin (0: now). */
+    long uploadWait(UUID who, long now) {
         while (!day.isEmpty() && now - day.peekFirst().at >= DAY) day.removeFirst();
         long wait = Math.max(Math.max(wait(null, UPLOADS_A_DAY, DAY, now), wait(null, UPLOADS_AN_HOUR, HOUR, now)),
             Math.max(wait(who, UPLOADS_A_PLAYER, HOUR, now), wait(who, UPLOADS_A_PLAYER_A_DAY, DAY, now)));
         Long last = sent.get(who);
         if (last != null) wait = Math.max(wait, UPLOAD_EVERY - (now - last));
-        if (wait > 0) return wait;
-        if (uploading >= UPLOADS_AT_ONCE) return 30_000;
-        uploading++;
-        day.addLast(new Sent(who, now));
-        return 0;
+        return wait > 0 ? wait : uploading >= UPLOADS_AT_ONCE ? 30_000 : 0;
     }
 
     /** How long until this player (null: all of them) has had fewer than max uploads in the span. */

@@ -164,13 +164,14 @@ public final class BugReports {
             then.accept(new Sent(null, I18N.tr("another report is being collected")));
             return;
         }
-        long wait = s.limits.collect(who, ms());
-        if (wait == 0) wait = s.limits.upload(who, ms());
+        long wait = s.limits.uploadWait(who, ms());   // (first: a refusal must not use up the turn to gather)
+        if (wait == 0) wait = s.limits.collect(who, ms());
         if (wait > 0) {
             then.accept(new Sent(null, I18N.tr("too many reports recently; try again in %1$", duration(wait))));
             return;
         }
-        s.collecting = new Collector(new Collector.Request(level, at, p.blockPosition(), said(said), with), s.players);
+        s.limits.upload(who, ms());
+        s.collecting = new Collector(new Collector.Request(level, at, p.level() == level ? p.blockPosition() : at, said(said), with), s.players);
         s.asker = p.createCommandSourceStack();
         s.askerId = who;
         s.linked = new Linked(to, then);

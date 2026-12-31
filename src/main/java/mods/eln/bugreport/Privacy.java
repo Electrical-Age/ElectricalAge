@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
@@ -231,6 +232,12 @@ public final class Privacy {
         return withoutTexts(s);
     }
 
+    /** Only the texts replaced so far and ids, for text that has lost its addresses already: versions (26.3.0.119) stay. */
+    public String known(String s) {
+        String whole = whole(s);
+        return whole != null ? whole : withoutTexts(replaceAll(s, UUID_TEXT));
+    }
+
     /** The code for a text that is private as it stands, however short; else null. */
     private String whole(String s) {
         return codes.get(s.strip());
@@ -267,16 +274,21 @@ public final class Privacy {
 
     /** The same for every text value in a JSON tree; keys stay. */
     public JsonElement scrub(JsonElement e) {
+        return each(e, this::scrub);
+    }
+
+    /** A JSON tree with f done to every text value; keys stay. */
+    public static JsonElement each(JsonElement e, UnaryOperator<String> f) {
         if (e instanceof JsonObject o) {
             JsonObject out = new JsonObject();
-            for (var x : o.entrySet()) out.add(x.getKey(), scrub(x.getValue()));
+            for (var x : o.entrySet()) out.add(x.getKey(), each(x.getValue(), f));
             return out;
         }
         if (e instanceof JsonArray a) {
             JsonArray out = new JsonArray();
-            for (JsonElement x : a) out.add(scrub(x));
+            for (JsonElement x : a) out.add(each(x, f));
             return out;
         }
-        return e instanceof JsonPrimitive p && p.isString() ? new JsonPrimitive(scrub(p.getAsString())) : e;
+        return e instanceof JsonPrimitive p && p.isString() ? new JsonPrimitive(f.apply(p.getAsString())) : e;
     }
 }
