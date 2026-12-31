@@ -65,6 +65,8 @@ public final class ServerPacketHandler {
             }
             if (c.world() != player.level()
                 || player.distanceToSqr(c.x + 0.5, c.y + 0.5, c.z + 0.5) > MAX_DISTANCE_SQ) return;
+            if (mods.eln.bed.PlotGrid.contains(c.pos()) && mods.eln.bed.BedRules.refuses(player, c.pos(), net.minecraft.world.item.ItemStack.EMPTY,
+                net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.core.Direction.UP, false) != null) return;
             node.networkUnserialize(stream, player);
         } catch (IOException e) {
             e.printStackTrace();

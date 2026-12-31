@@ -42,7 +42,7 @@ public final class BedCompanion extends DefaultSableCompanion {
     @Override
     public Iterable<SubLevelAccess> getAllIntersecting(Level level, BoundingBox3dc b) {
         List<SubLevelAccess> l = new ArrayList<>();
-        for (Bed x : Beds.all(level)) if (x.boundingBox().intersects(b)) l.add(x);
+        for (Bed x : Beds.all(level)) if (x.boundingBox().intersects(b) && CarriedBed.carried(level, x)) l.add(x);   // (one whose trailer is gone or not loaded is nowhere)
         return l;
     }
 

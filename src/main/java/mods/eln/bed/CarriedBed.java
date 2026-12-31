@@ -42,6 +42,8 @@ public final class CarriedBed {
     private final Set<ServerPlayer> watching = new HashSet<>(), shown = new HashSet<>();
     private @Nullable Bed bed;
     private boolean ticket;
+    /** The plot it had as it was saved (-1: none). */
+    private int was = -1;
 
     public <E extends Entity & BedCarrier> CarriedBed(E e, EntityDataAccessor<Integer> plot) {
         entity = e;
@@ -83,6 +85,21 @@ public final class CarriedBed {
         return bed;
     }
 
+    /** Is this bed's carrier loaded? */
+    static boolean carried(Level l, Bed b) {
+        for (Entity e : LOADED) if (e.level() == l && !e.isRemoved() && e.getUUID().equals(b.getUniqueId())) return true;
+        return false;
+    }
+
+    /** The plot, for the entity to save (-1: none yet) and to give back as it is loaded: the list of beds is saved later than either. */
+    public int plot() {
+        return bed == null ? was : bed.plot;
+    }
+
+    public void had(int plot) {
+        was = plot;
+    }
+
     /** Is there certainly nothing on it (server)? A plot that isn't loaded yet can't tell. */
     public boolean isEmpty() {
         return bed != null && Plots.isEmpty((ServerLevel) entity.level(), bed.plot);
@@ -90,15 +107,25 @@ public final class CarriedBed {
 
     /** The entity is broken up for good, its bed empty: that goes too. */
     public void giveUp() {
-        if (bed != null && isEmpty()) Beds.of((ServerLevel) entity.level()).remove((ServerLevel) entity.level(), bed);
-        if (bed != null) SolidDecks.put(entity.level(), bed, false);
+        if (bed == null) return;
+        if (isEmpty()) Beds.of((ServerLevel) entity.level()).remove((ServerLevel) entity.level(), bed);
+        SolidDecks.put(entity.level(), bed, false);
+        for (ServerPlayer p : shown) p.connection.send(new ClientboundForgetLevelChunkPacket(PlotGrid.chunk(bed.plot)));
+        shown.clear();
         bed = null;
     }
 
     private void follow() {
         if (entity.level() instanceof ServerLevel l) serverTick(l);
         else clientTick();
-        if (bed != null && SolidDecks.put(entity.level(), bed, carrier.standing()) && !entity.level().isClientSide()) SolidDecks.lift(bed);
+        // (solid once its blocks are there: who is in it is lifted then)
+        if (bed != null && SolidDecks.put(entity.level(), bed, carrier.standing() && (entity.level().isClientSide() || loaded())) && !entity.level().isClientSide()) SolidDecks.lift(bed);
+    }
+
+    /** Is its plot loaded (server)? */
+    private boolean loaded() {
+        ChunkPos c = PlotGrid.chunk(bed.plot);
+        return ((ServerLevel) entity.level()).getChunkSource().getChunkNow(c.x(), c.z()) != null;
     }
 
     private void clientTick() {
@@ -115,7 +142,7 @@ public final class CarriedBed {
     private void serverTick(ServerLevel l) {
         Beds beds = Beds.of(l);
         if (bed == null) {
-            bed = beds.add(l, entity.getUUID(), entity instanceof mods.eln.vehicle.OwnedVehicle v ? v.owner() : null, p -> carrier.deck(p, 1));
+            bed = beds.add(l, entity.getUUID(), entity instanceof mods.eln.vehicle.OwnedVehicle v ? v.owner() : null, p -> carrier.deck(p, 1), was);
             if (bed == null) return;
             entity.getEntityData().set(plot, bed.plot);
         }
@@ -152,6 +179,8 @@ public final class CarriedBed {
     }
 
     public void removedFromLevel() {
+        // (it may have been moved since its last tick)
+        if (bed != null && entity.level() instanceof ServerLevel l && bed.moveTo(carrier.deck(bed.plot, 1))) Beds.of(l).setDirty();
         if (bed != null) SolidDecks.put(entity.level(), bed, false);
         LOADED.removeIf(b -> b == entity);
         if (entity.level().isClientSide() && bed != null) Beds.CLIENT.remove(bed.plot, bed);

@@ -77,7 +77,7 @@ public class ElnItemTags extends ItemTagsProvider {
     private void notOnTrailers() {
         var t = tag(mods.eln.bed.BedRules.NOT_ON_TRAILERS);
         for (var in : List.of(net.minecraft.tags.ItemTags.BEDS, net.minecraft.tags.ItemTags.SAPLINGS, net.minecraft.tags.ItemTags.BOATS, net.minecraft.tags.ItemTags.CHEST_BOATS)) t.addTag(in);
-        for (String id : ("respawn_anchor lodestone end_crystal ender_eye end_portal_frame flint_and_steel fire_charge tnt piston sticky_piston water_bucket lava_bucket powder_snow_bucket "
+        for (String id : ("dragon_egg scaffolding firework_rocket respawn_anchor lodestone end_crystal ender_eye end_portal_frame flint_and_steel fire_charge tnt piston sticky_piston water_bucket lava_bucket powder_snow_bucket "
             + "cod_bucket salmon_bucket tropical_fish_bucket pufferfish_bucket axolotl_bucket tadpole_bucket ice item_frame glow_item_frame painting armor_stand minecart chest_minecart "
             + "furnace_minecart hopper_minecart tnt_minecart command_block_minecart bamboo chorus_flower red_mushroom brown_mushroom lead").split(" ")) t.add(vanilla(id));
         for (String id : ("auto_miner ground_radar ground_radar_with_goggles utility_pole utility_pole_w_dc_dc_converter robot_rail rail_dock rail_feeder robot_bogie tank_loading_station "

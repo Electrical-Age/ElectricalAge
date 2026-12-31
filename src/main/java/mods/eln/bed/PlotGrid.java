@@ -10,8 +10,8 @@ import net.minecraft.world.level.ChunkPos;
 public final class PlotGrid {
     /** The grid's first chunk, x and z (Sable's own plots start at +1,280,000: ours keep out of them, or it would hide them from a converter); chunks between plots; plots in a row. */
     private static final int ORIGIN = -1_280_000, SPACING = 8, ROW = 1024;
-    /** The deck's height: over any land. */
-    public static final int DECK_Y = 256;
+    /** The deck's height: there is room for a load at it in the Nether and the End too. (Plots have no land.) */
+    public static final int DECK_Y = 128;
     /** The deck: 3 wide and 4 long (the front at MAX_Z), from its anchor block; what stands on it is up to HEIGHT high. */
     public static final int HALF_X = 1, MIN_Z = -2, MAX_Z = 1, HEIGHT = 3;
 

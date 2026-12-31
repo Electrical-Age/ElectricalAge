@@ -166,6 +166,11 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         } else if (Float.isFinite(yaw)) said = yaw;
     }
 
+    /** Is it hitched to this bike, loaded or not (server)? */
+    public boolean hitchedTo(QuadBike q) {
+        return q.getUUID().equals(bikeId);
+    }
+
     /** The hitch lets go (server): it stands where it is. */
     public void letGo() {
         if (level().isClientSide() || bikeId == null) return;
@@ -208,7 +213,9 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
                 d = e;
             }
         }
-        if (best == null) p.sendOverlayMessage(Component.translatable("message.eln.trailer.no_bike"));
+        if (best != null && (no = BedRules.keepsOut(p, best.owner(), best.blockPosition(), p.getMainHandItem(), InteractionHand.MAIN_HAND, net.minecraft.core.Direction.UP, false)) != null)
+            p.sendOverlayMessage(no);
+        else if (best == null) p.sendOverlayMessage(Component.translatable("message.eln.trailer.no_bike"));
         else if (Math.abs(Mth.wrapDegrees(best.getYRot() - getYRot())) > Towing.MAX_ANGLE) p.sendOverlayMessage(Component.translatable("message.eln.trailer.askew"));
         else hitch(best);
     }
@@ -299,7 +306,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     /** Down on its legs, level, just over the highest ground under it: whether they can. Where it stands well already it stays, unless afresh. */
     private boolean park(ServerLevel l, boolean afresh) {
         AABB b = getBoundingBox();
-        if (!l.hasChunksAt((int) b.minX, (int) b.minZ, (int) b.maxX, (int) b.maxZ)) return standing();
+        if (!l.hasChunksAt(Mth.floor(b.minX), Mth.floor(b.minZ), Mth.floor(b.maxX), Mth.floor(b.maxZ))) return standing();
         Under u = under(getY());
         double over = TrailerShape.CLEARANCE / 16.0, reach = TrailerShape.LEG_REACH / 16.0, y = getY();
         boolean stands = !Double.isNaN(u.leg);
@@ -350,7 +357,8 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
                 swing = 0;
             }
             hang(q, yaw);
-        } else if (towed() || tickCount <= 1) {
+        } else if (towed() || !parked) {
+            parked = true;
             entityData.set(DATA_TOWED, false);
             if (!park(l, true) && drove != null) drove.sendOverlayMessage(Component.translatable("message.eln.trailer.uneven"));
             drove = null;
@@ -382,6 +390,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         } else {
             if (ticked == tickCount) getInterpolation().interpolate();   // (its own ticks, which do this, are stopped)
             setYRot(heading);
+            if (standing()) setXRot(0);   // (what is sent is in steps of 1.4 degrees: a smaller tilt it had here would stay)
             setPos(position());   // (its box turns)
         }
         ticked = tickCount;
@@ -497,6 +506,8 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     }
 
     private boolean breaking;
+    /** Server: has it been put on its legs since it was loaded? (By its ticks it can't be told: a mod may stop those.) */
+    private boolean parked;
 
     /** Broken up, its bed goes with it. Anything else that removes it (a command) leaves the load where it is (Beds). */
     @Override
@@ -554,11 +565,13 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     protected void addAdditionalSaveData(ValueOutput out) {
         super.addAdditionalSaveData(out);
         if (bikeId != null) out.store("bike", UUIDUtil.CODEC, bikeId);
+        out.putInt("plot", bed.plot());
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput in) {
         super.readAdditionalSaveData(in);
         bikeId = in.read("bike", UUIDUtil.CODEC).orElse(null);
+        bed.had(in.getIntOr("plot", -1));
     }
 }

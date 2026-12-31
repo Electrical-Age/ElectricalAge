@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.BlockAttachedEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -109,17 +110,24 @@ public final class SolidDecks {
         boolean any = false;
         for (Deck d : ds) any |= d.level == l && d.near(box, move.x, move.y, move.z);
         if (!any) return collide.apply(move);
-        // the decks first: sliding along one after the world's walls would end in a wall. What the world then cuts short is asked of
-        // the decks again; in a corner between the two that never ends, it stays where it is
+        // sliding along one thing can lead into the next: round and round until all of them let it be
         Vec3 m = move;
-        for (int round = 0; round < 3; round++) {
-            Vec3 on = m;
-            for (Deck d : ds) if (d.level == l && d.near(box, on.x, on.y, on.z)) on = among(e, d, box, on, collide);
-            Vec3 in = collide.apply(on);
-            if (in.equals(on)) return in;
-            m = in;
+        for (int round = 0; round < ROUNDS; round++) {
+            Vec3 to = through(ds, e, l, box, m, collide);
+            if (to.distanceToSqr(m) < 1e-14) return to;
+            m = to;
         }
-        return Vec3.ZERO;
+        // in a corner between two of them that never ends: straight down (or up) only
+        return through(ds, e, l, box, new Vec3(0, move.y, 0), collide);
+    }
+
+    private static final int ROUNDS = 5;
+
+    /** The move cut short by each deck, then by the world. */
+    private static Vec3 through(Deck[] ds, Entity e, Level l, AABB box, Vec3 move, UnaryOperator<Vec3> collide) {
+        Vec3 on = move;
+        for (Deck d : ds) if (d.level == l && d.near(box, on.x, on.y, on.z)) on = among(e, d, box, on, collide);
+        return collide.apply(on);
     }
 
     /** The move as this deck lets it: the very same if nothing is in the way. */
@@ -141,6 +149,14 @@ public final class SolidDecks {
         return false;
     }
 
+    /** Does a move from one box to another end in a deck's block that it wasn't in (server: what a client says of itself)? */
+    public static boolean entered(Entity e, AABB from, AABB to) {
+        Level l = e.level();
+        for (Deck d : decks)
+            if (d.level == l && d.near(to, 0, 0, 0) && !l.noBlockCollision(e, d.in(to).deflate(1e-3)) && l.noBlockCollision(e, d.in(from).deflate(1e-3))) return true;
+        return false;
+    }
+
     /** Does somebody stand where this block of a plot is to go? */
     public static boolean occupied(Level l, BlockPos pos, VoxelShape shape) {
         if (shape.isEmpty()) return false;
@@ -156,20 +172,21 @@ public final class SolidDecks {
         return false;
     }
 
-    /** The deck has come to stand: who is in it now is put on top of it (server). */
+    /** The deck has come to stand: who is in it now is put on top of it, if nothing is in the way up (server). */
     static void lift(Bed bed) {
         for (Deck d : decks) {
             if (d.bed != bed) continue;
             Vec3 middle = new Vec3(d.x, d.y, d.z);
             List<Entity> in = d.level.getEntities((Entity) null, new AABB(middle, middle).inflate(REACH, PlotGrid.HEIGHT + 1, REACH),
-                e -> !e.noPhysics && !e.isPassenger() && !e.isSpectator() && !(e instanceof BedCarrier));
+                e -> !e.noPhysics && !e.isPassenger() && !e.isSpectator() && !(e instanceof BedCarrier) && !(e instanceof BlockAttachedEntity));
             for (Entity e : in) {
                 AABB b = e.getBoundingBox();
                 if (d.level.noBlockCollision(e, d.in(b).deflate(1e-6))) continue;
                 for (int k = 0; k <= 16 * (PlotGrid.HEIGHT + 1); k++) {
                     double y = d.y + k / 16.0;
                     AABB up = b.move(0, y - b.minY, 0);
-                    if (y < b.minY || !d.level.noBlockCollision(e, d.in(up).deflate(1e-6)) || !d.level.noCollision(e, up.deflate(1e-6))) continue;
+                    if (y < b.minY || !d.level.noBlockCollision(e, d.in(up).deflate(1e-6)) || !d.level.noCollision(e, up.deflate(1e-6))
+                        || !d.level.noBlockCollision(e, b.minmax(up).deflate(1e-6))) continue;
                     if (e instanceof ServerPlayer p) p.teleportTo(e.getX(), y, e.getZ());
                     else e.setPos(e.getX(), y, e.getZ());
                     break;

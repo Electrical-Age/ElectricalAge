@@ -99,7 +99,8 @@ trailers except by `BedCarrier`, so another vehicle can carry a bed.
 | Power | `HeadboardSocket` |
 | Model and looks | `TrailerParts` (cad), `TrailerShape`, `client/entity/TrailerRenderer`, `DeckRenderer` |
 
-- **The load is never in the entity.** The bed is the one with the entity's UUID. `/kill` or a crash can lose the entity, not the
+- **The load is never in the entity.** The bed is the one with the entity's UUID (the entity knows its plot
+  too, should a crash lose the list of beds, which is saved later). `/kill` or a crash can lose the entity, not the
   load: `/eln trailer list` shows such beds, `/eln trailer restore <number>` gives one a trailer again. A trailer is only broken up
   by a player and with a clear deck.
 - **Towing:** it hangs on the bike's tow ball by one number, its heading, which the driver's client works out and the server

@@ -23,8 +23,8 @@ public final class Bed implements ClientSubLevelAccess {
     @Nullable UUID owner;
     /** May its blocks be used and changed: only while it stands (server; not saved, its trailer says so each tick). */
     private boolean open = true;
-    /** Who used it since it was last closed (server): their screens close when it does. */
-    final java.util.Set<UUID> users = new java.util.HashSet<>();
+    /** The screens opened on it since it was last closed (server), by player: they close when it does. */
+    final java.util.Map<UUID, net.minecraft.world.inventory.AbstractContainerMenu> screens = new java.util.HashMap<>();
     /** The client's: its entity's pose at this part of a tick. */
     @Nullable Function<Float, Pose3d> drawn;
 
@@ -54,9 +54,10 @@ public final class Bed implements ClientSubLevelAccess {
     /** Its trailer stands (or drives off: then the screens of its blocks close). */
     public void setOpen(net.minecraft.server.level.ServerLevel l, boolean to) {
         if (open && !to) {
-            for (UUID u : users)
-                if (l.getServer().getPlayerList().getPlayer(u) instanceof net.minecraft.server.level.ServerPlayer p && p.containerMenu != p.inventoryMenu) p.closeContainer();
-            users.clear();
+            screens.forEach((u, menu) -> {
+                if (l.getServer().getPlayerList().getPlayer(u) instanceof net.minecraft.server.level.ServerPlayer p && p.containerMenu == menu) p.closeContainer();
+            });
+            screens.clear();
         }
         open = to;
     }

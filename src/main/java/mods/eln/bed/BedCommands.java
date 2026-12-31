@@ -67,7 +67,10 @@ public final class BedCommands {
         t.setUUID(b.getUniqueId());
         t.setOwner(b.owner);
         t.snapTo(src.getPosition(), src.getRotation().y, 0);
-        if (!l.addFreshEntity(t)) return 0;
+        if (!l.addFreshEntity(t)) {   // (there is one in a chunk that is still being unloaded)
+            src.sendFailure(Component.translatable("commands.eln.trailer.not_lost", plot, last(b).toShortString()));
+            return 0;
+        }
         src.sendSuccess(() -> Component.translatable("commands.eln.trailer.restored", plot), true);
         return 1;
     }

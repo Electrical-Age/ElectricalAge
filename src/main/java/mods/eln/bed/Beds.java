@@ -68,16 +68,17 @@ public final class Beds extends SavedData {
         return null;
     }
 
-    /** The bed of this trailer, a new one if it has none (null: there is no free plot left). */
-    @Nullable Bed add(ServerLevel l, UUID id, @Nullable UUID owner, java.util.function.IntFunction<Pose3d> pose) {
+    /** The bed of this trailer, a new one if it has none (null: there is no free plot left): on the plot it had, if a crash lost only this list. */
+    @Nullable Bed add(ServerLevel l, UUID id, @Nullable UUID owner, java.util.function.IntFunction<Pose3d> pose, int was) {
         Bed had = get(id);
         if (had != null) return had;
         // (after a crash the plots may be ahead of this list: one that already holds something isn't given out again)
         while (next < PlotGrid.COUNT && (beds.containsKey(next) || !Plots.untouched(l, next))) next++;
         if (next >= PlotGrid.COUNT) return null;
-        Bed b = new Bed(next, id, pose.apply(next));
+        int plot = was >= 0 && was < PlotGrid.COUNT && !beds.containsKey(was) ? was : next++;
+        Bed b = new Bed(plot, id, pose.apply(plot));
         b.owner = owner;
-        beds.put(next++, b);
+        beds.put(plot, b);
         Plots.build(l, b.plot);
         setDirty();
         return b;

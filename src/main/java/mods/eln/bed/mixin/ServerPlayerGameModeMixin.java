@@ -27,6 +27,10 @@ public abstract class ServerPlayerGameModeMixin {
     @Shadow
     @Final
     protected ServerPlayer player;
+    @Shadow
+    private boolean isDestroyingBlock;
+    @Shadow
+    private BlockPos destroyPos;
 
     @WrapMethod(method = "useItemOn")
     private InteractionResult eln$onBed(ServerPlayer player, Level level, ItemStack stack, InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> use) {
@@ -37,17 +41,21 @@ public abstract class ServerPlayerGameModeMixin {
                 return InteractionResult.FAIL;
             }
         }
-        return BedView.turned(player, hit, () -> use.call(player, level, stack, hand, hit));
+        var had = player.containerMenu;
+        InteractionResult done = BedView.turned(player, hit, () -> use.call(player, level, stack, hand, hit));
+        if (player.containerMenu != had) BedRules.opened(player, hit.getBlockPos());
+        return done;
     }
 
     @WrapMethod(method = "handleBlockBreakAction")
     private void eln$onBed(BlockPos pos, ServerboundPlayerActionPacket.Action action, Direction side, int maxY, int sequence, Operation<Void> hit) {
-        if (PlotGrid.contains(pos) && (action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK || action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
+        // (out of reach the game refuses it itself, without loading the place)
+        if (PlotGrid.contains(pos) && player.isWithinBlockInteractionRange(pos, 1) && (action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK || action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
             Component no = BedRules.refuses(player, pos, player.getMainHandItem(), InteractionHand.MAIN_HAND, side, true);
             if (no != null) {
                 player.sendOverlayMessage(no);
                 player.connection.send(new ClientboundBlockUpdatePacket(pos, player.level().getBlockState(pos)));
-                hit.call(pos, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, side, maxY, sequence);
+                if (isDestroyingBlock && pos.equals(destroyPos)) hit.call(pos, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, side, maxY, sequence);
                 return;
             }
         }

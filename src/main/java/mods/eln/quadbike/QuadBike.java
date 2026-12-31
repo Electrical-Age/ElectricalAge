@@ -381,7 +381,7 @@ public class QuadBike extends RiddenVehicle {
             letGo(was, held);
         }
         // (a trailer whose bike is only unloaded waits for it)
-        if (reason != Entity.RemovalReason.UNLOADED_TO_CHUNK && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER && trailer() instanceof Trailer t) t.letGo();
+        if (reason != Entity.RemovalReason.UNLOADED_TO_CHUNK && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER && trailer != null && trailer.hitchedTo(this)) trailer.letGo();   // (trailer() no longer finds a removed bike)
         super.onRemoval(reason);
     }
 

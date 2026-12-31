@@ -40,6 +40,7 @@ public final class TrailerCases {
         l.add(new Parked());
         l.add(new SolidDeck());
         l.add(new PoweredDeck());
+        l.add(new Corners());
     }
 
     abstract static class Case implements TestCase {
@@ -437,6 +438,92 @@ public final class TrailerCases {
             c.check("picked up, it leaves nothing in its plot", t.isRemoved() && l.getBlockState(socket).isAir() && c.nodeAt(socket) == null, t.isRemoved() + " " + l.getBlockState(socket));
             l.getEntitiesOfClass(ItemEntity.class, t.getBoundingBox().inflate(3)).forEach(Entity::discard);
             q.discard();
+        }
+    }
+
+    /** Decks beside walls and each other: nobody hangs in a corner between them or gets into one, or comes through a ceiling. And what ends a hitch, and which plot a trailer gets back. */
+    static final class Corners extends Case {
+        Trailer t, a, b, low;
+        Entity below;
+
+        public String id() {
+            return "trailer_decks_in_corners";
+        }
+
+        public int ticks() {
+            return 60;
+        }
+
+        public void build(TestContext c) {
+            t = TrailerBedCases.spawn(c, c.at(5, 1, 6), 40);
+            a = TrailerBedCases.spawn(c, c.at(14, 1, 16), 0);
+            b = TrailerBedCases.spawn(c, c.at(18, 1, 16), 25);
+            // under a ceiling one block up, room over that
+            for (int x = 14; x < 22; x++) for (int z = 2; z < 9; z++) c.level().setBlockAndUpdate(c.at(x, 2, z), Blocks.STONE.defaultBlockState());
+            below = SolidDeck.stand(c, Vec3.atBottomCenterOf(c.at(18, 1, 5)));
+            low = TrailerBedCases.spawn(c, c.at(18, 1, 5), 0);
+        }
+
+        public void measure(TestContext c) {
+            var l = c.level();
+            c.check("who has a ceiling over them isn't put on the deck", low.standing() && below.getY() < c.at(0, 2, 0).getY(), below.getY() + "");
+            // a wall along x beside the deck turned 40 degrees; things fall into the corner between them, pushed into it from all sides
+            Vec3 side = t.deck(0, 1).transformPosition(Vec3.atBottomCenterOf(PlotGrid.anchor(0).offset(2, 1, 0)));
+            int wall = net.minecraft.util.Mth.floor(side.z) + 1;
+            for (int x = 0; x < 12; x++) for (int y = 1; y < 6; y++) l.setBlockAndUpdate(new BlockPos(c.at(x, y, 0).getX(), c.at(0, y, 0).getY(), wall), Blocks.STONE.defaultBlockState());
+            int hung = 0, inside = 0;
+            for (int k = 0; k < 16; k++) {
+                Entity e = SolidDeck.stand(c, new Vec3(side.x + 0.6, t.getY() + 2.5, wall - 0.5));
+                Vec3 push = new Vec3(0.15 * Math.cos(k * Math.PI / 8), -0.2, 0.15 * Math.sin(k * Math.PI / 8));
+                for (int i = 0; i < 40; i++) {
+                    double y = e.getY();
+                    e.move(net.minecraft.world.entity.MoverType.SELF, push);
+                    boolean ends = Math.abs(e.getY() - t.getY()) < 1e-3 || Math.abs(e.getY() - t.getY() - TrailerShape.TOP / 16.0) < 1e-3;
+                    if (e.getY() == y && !ends) hung++;
+                    if (mods.eln.bed.SolidDecks.touches(e, l, e.getBoundingBox().deflate(1e-3))) inside++;
+                }
+                e.discard();
+            }
+            c.check("nobody hangs in a corner between a deck and a wall", hung == 0, hung + "");
+            // between two decks at an angle
+            for (int k = 0; k < 32; k++) {
+                Vec3 mid = a.position().add(b.position()).scale(0.5);
+                Entity e = SolidDeck.stand(c, new Vec3(mid.x, a.getY(), mid.z + (k % 2 == 0 ? 3.5 : -3.5)));
+                Vec3 push = new Vec3(0.12 * Math.cos(k * Math.PI / 16), -0.08, 0.12 * Math.sin(k * Math.PI / 16));
+                for (int i = 0; i < 60; i++) {
+                    e.move(net.minecraft.world.entity.MoverType.SELF, push);
+                    if (mods.eln.bed.SolidDecks.touches(e, l, e.getBoundingBox().deflate(1e-3))) inside++;
+                }
+                e.discard();
+            }
+            c.check("nobody gets into a deck", inside == 0, inside + "");
+            // a client that says it walked into one
+            Vec3 deck = a.position().add(0, 0.8, 0);
+            AABB out = below.getBoundingBox().move(a.position().add(2.2, 0, 0).subtract(below.position())), in = out.move(-0.3, 0, 0);
+            c.check("a client doesn't get to say it is in one", mods.eln.bed.SolidDecks.entered(below, out, in) && !mods.eln.bed.SolidDecks.entered(below, in, in) && !mods.eln.bed.SolidDecks.entered(below, in, out), deck + "");
+            // the bike destroyed
+            QuadBike q = QuadBikeCases.spawn(c, c.at(5, 1, 14));
+            t.hitch(q);
+            mods.eln.bed.CarriedBed.followAll(l);
+            c.check("hitched", t.hitched() && q.trailer() == t, "");
+            q.discard();
+            c.check("a bike that is gone lets its trailer go", !t.hitched(), "");
+            // the list of beds lost in a crash: the trailer knows its plot, but doesn't take another's
+            Trailer back = loaded(c, PlotGrid.COUNT - 3), other = loaded(c, a.carried().bed().plot);
+            mods.eln.bed.CarriedBed.followAll(l);
+            c.check("a trailer whose bed isn't listed gets its plot back", back.carried().bed().plot == PlotGrid.COUNT - 3, back.carried().bed().plot + "");
+            c.check("... but not one that is another's", other.carried().bed().plot != a.carried().bed().plot, "");
+            for (Entity e : List.of(t, a, b, low, below, back, other)) e.discard();
+        }
+
+        private Trailer loaded(TestContext c, int plot) {
+            Trailer x = ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get().create(c.level(), EntitySpawnReason.LOAD);
+            var tag = c.saved(a);
+            tag.putInt("plot", plot);
+            c.load(x, tag);
+            x.setUUID(java.util.UUID.randomUUID());
+            c.level().addFreshEntity(x);
+            return x;
         }
     }
 }

@@ -202,6 +202,7 @@ public final class TrailerBedCases {
         private void use(TestContext c) {
             var l = c.level();
             Bed b = bed.carried().bed();
+            for (var w : l.getServer().getAllLevels()) c.check("room for a load in " + w.dimension().identifier(), !w.isOutsideBuildHeight(a) && !w.isOutsideBuildHeight(a.above(PlotGrid.HEIGHT + 1)), w.getMaxY() + "");
             c.check("no land in the plot", l.getBlockState(a.below()).isAir() && l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) == l.getMinY(),
                 l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) + "");
             c.check("empty", Plots.isEmpty(l, b.plot) && Plots.untouched(l, b.plot), "");
@@ -219,7 +220,10 @@ public final class TrailerBedCases {
                 c.check("no longer empty", !Plots.isEmpty(l, b.plot) && !Plots.untouched(l, b.plot), "");
                 c.holding(new ItemStack(Items.STONE), q -> c.rightClick(q, side, Direction.EAST, Vec3.atCenterOf(side).add(0.5, 0, 0)));
                 c.check("none past its edge", l.getBlockState(side.east()).is(Plots.EDGE.get()), l.getBlockState(side.east()) + "");
-                c.holding(new ItemStack(Items.WATER_BUCKET), q -> c.rightClick(q, side, Direction.UP, Vec3.atCenterOf(side).add(0, 0.5, 0)));
+                java.util.function.BiPredicate<net.minecraft.world.item.Item, Direction> refused = (i, d) -> mods.eln.bed.BedRules.refuses(p, side, new ItemStack(i), net.minecraft.world.InteractionHand.MAIN_HAND, d, false) != null;
+                c.check("no water, no dragon egg", refused.test(Items.WATER_BUCKET, Direction.UP) && refused.test(Items.DRAGON_EGG, Direction.UP) && !refused.test(Items.STONE, Direction.UP), "");
+                c.check("nothing under the floor or against the outside of the edges", mods.eln.bed.BedRules.refuses(p, side.below(), ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND, Direction.DOWN, false) != null
+                    && mods.eln.bed.BedRules.refuses(p, side.east(), ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND, Direction.EAST, false) != null, "");
                 c.holding(new ItemStack(Items.TNT), q -> c.rightClick(q, side, Direction.UP, Vec3.atCenterOf(side).add(0, 0.5, 0)));
                 c.check("no TNT on it", l.getBlockState(side.above()).isAir(), l.getBlockState(side.above()) + "");
                 b.setOpen(l, false);
