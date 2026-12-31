@@ -28,7 +28,8 @@ public final class SoundClient {
         Minecraft mc = Minecraft.getInstance();
         var player = mc.player;
         if (player == null || p.world == null || p.world != player.level()) return;
-        double dx = p.x - player.getX(), dy = p.y - player.getY(), dz = p.z - player.getZ();
+        var at = mods.eln.bed.BedCompanion.place(player.level(), p.x, p.y, p.z);
+        double dx = at.x - player.getX(), dy = at.y - player.getY(), dz = at.z - player.getZ();
         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (distance >= p.rangeMax) return;
         float factor = distance > p.rangeNominal ? (float) ((p.rangeMax - distance) / (p.rangeMax - p.rangeNominal)) : 1f;

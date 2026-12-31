@@ -366,6 +366,7 @@ public class Eln {
         for (ElnContent c : CONTENT) c.preInit();
         mods.eln.registry.ElnRegistry.register(modBus);
         mods.eln.robotics.Robotics.register(modBus);
+        mods.eln.bed.TrailerBed.register(modBus);
         mods.eln.item.belt.CuriosCompat.register(modBus);
         mods.eln.oil.Oil.register(modBus);
         // jrddunbr's trainmod (optional): the pressure tank cars (Baughn 2026-12-07); nothing else loads its classes

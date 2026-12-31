@@ -128,7 +128,7 @@ public final class ChunkBake implements Bake.Host {
     }
 
     private static boolean bakes(BlockEntity be) {
-        return be != null && !be.isRemoved() && be.getLevel() == INSTANCE.level;
+        return be != null && !be.isRemoved() && !mods.eln.bed.PlotGrid.contains(be.getBlockPos()) && be.getLevel() == INSTANCE.level;
     }
 
     /**

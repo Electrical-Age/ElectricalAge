@@ -180,7 +180,8 @@ public class Coordonate implements INBTTReady {
     }
 
     public double distanceTo(Entity e) {
-        return Math.abs(e.getX() - (x + 0.5)) + Math.abs(e.getY() - (y + 0.5)) + Math.abs(e.getZ() - (z + 0.5));
+        var at = mods.eln.bed.BedCompanion.place(e.level(), x + 0.5, y + 0.5, z + 0.5);
+        return Math.abs(e.getX() - at.x) + Math.abs(e.getY() - at.y) + Math.abs(e.getZ() - at.z);
     }
 	
 	/*public void setBlock(int id, int meta) {

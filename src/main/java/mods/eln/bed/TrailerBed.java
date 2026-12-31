@@ -1,0 +1,150 @@
+package mods.eln.bed;
+
+import dev.ryanhcode.sable.companion.math.Pose3d;
+import mods.eln.Eln;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import org.jspecify.annotations.Nullable;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * A test of a trailer's bed (board #122), not a feature: a deck standing at any angle, whose blocks are real ones in a plot
+ * (PlotGrid). It keeps the plot loaded and shows it to whoever sees the bed. `/summon eln:trailer_bed ~ ~ ~ {Rotation:[33f,0f]}`.
+ */
+public final class TrailerBed extends Entity {
+    private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Eln.MODID);
+    public static final DeferredHolder<EntityType<?>, EntityType<TrailerBed>> TYPE = TYPES.register("trailer_bed",
+        () -> EntityType.Builder.<TrailerBed>of(TrailerBed::new, MobCategory.MISC).sized(0.5f, 0.5f).noLootTable().fireImmune()
+            .clientTrackingRange(6).updateInterval(2)
+            .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Eln.MODID, "trailer_bed"))));
+
+    private static final EntityDataAccessor<Integer> PLOT = SynchedEntityData.defineId(TrailerBed.class, EntityDataSerializers.INT);
+    /** Players who see the bed, and those of them who have its plot. */
+    private final Set<ServerPlayer> watching = new HashSet<>(), shown = new HashSet<>();
+    private @Nullable Bed bed;
+
+    public TrailerBed(EntityType<? extends TrailerBed> type, Level level) {
+        super(type, level);
+        noPhysics = true;
+        setNoGravity(true);
+    }
+
+    public static void register(IEventBus modBus) {
+        TYPES.register(modBus);
+    }
+
+    /** Its bed, once it has one. */
+    public @Nullable Bed bed() {
+        return bed;
+    }
+
+    private Pose3d pose(int plot) {
+        return Bed.pose(plot, position(), getYRot(), getXRot());
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level() instanceof ServerLevel l) serverTick(l);
+        else clientTick();
+    }
+
+    private void clientTick() {
+        int plot = entityData.get(PLOT);
+        if (plot < 0) return;
+        if (bed == null) {
+            bed = new Bed(plot, getUUID(), pose(plot));
+            bed.drawn = t -> Bed.pose(plot, getPosition(t), getYRot(t), getXRot(t));
+        }
+        Beds.CLIENT.put(plot, bed);
+        bed.moveTo(pose(plot));
+    }
+
+    private void serverTick(ServerLevel l) {
+        Beds beds = Beds.of(l);
+        if (bed == null) {
+            bed = beds.add(getUUID(), this::pose);
+            entityData.set(PLOT, bed.plot);
+        }
+        if (bed.moveTo(pose(bed.plot))) beds.setDirty();
+        ChunkPos c = PlotGrid.chunk(bed.plot);
+        if (tickCount % 100 == 1) l.getChunkSource().addTicketWithRadius(TicketType.PORTAL, c, 2);
+        LevelChunk chunk = l.getChunkSource().getChunkNow(c.x(), c.z());
+        if (chunk == null) return;
+        BlockPos a = PlotGrid.anchor(bed.plot);
+        if (l.getBlockState(a).isAir())
+            for (BlockPos p : BlockPos.betweenClosed(a.offset(-PlotGrid.HALF_X, 0, -PlotGrid.HALF_Z), a.offset(PlotGrid.HALF_X, 0, PlotGrid.HALF_Z)))
+                l.setBlockAndUpdate(p, Blocks.SMOOTH_STONE.defaultBlockState());
+        for (ServerPlayer p : watching)
+            if (shown.add(p)) p.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, l.getLightEngine(), null, null));
+    }
+
+    /** Has this player this plot (ChunkMapMixin)? */
+    static boolean shows(ServerPlayer p, int cx, int cz) {
+        for (Bed b : Beds.all(p.level()))
+            if (PlotGrid.chunk(b.plot).equals(new ChunkPos(cx, cz)) && p.level().getEntity(b.getUniqueId()) instanceof TrailerBed t) return t.shown.contains(p);
+        return false;
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer p) {
+        super.startSeenByPlayer(p);
+        watching.add(p);
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer p) {
+        super.stopSeenByPlayer(p);
+        watching.remove(p);
+        if (shown.remove(p) && bed != null) p.connection.send(new ClientboundForgetLevelChunkPacket(PlotGrid.chunk(bed.plot)));
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        if (level().isClientSide() && bed != null) Beds.CLIENT.remove(bed.plot, bed);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder b) {
+        b.define(PLOT, -1);
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel l, DamageSource s, float damage) {
+        return false;
+    }
+
+    @Override
+    protected void readAdditionalSaveData(ValueInput in) {
+    }
+
+    @Override
+    protected void addAdditionalSaveData(ValueOutput out) {
+    }
+}

@@ -83,6 +83,7 @@ public final class ElnClient {
             e.registerEntityRenderer(ElnRegistry.ELECTRIC_BIKE_ENTITY.get(), mods.eln.client.entity.BikeRenderer::new);
             e.registerEntityRenderer(ElnRegistry.TERRAIN_BIKE_ENTITY.get(), ctx -> new mods.eln.client.entity.BikeRenderer(ctx, true));
             e.registerEntityRenderer(mods.eln.robotics.Robotics.ROBOT_BOGIE.get(), mods.eln.client.entity.RobotBogieRenderer::new);
+            e.registerEntityRenderer(mods.eln.bed.TrailerBed.TYPE.get(), mods.eln.client.entity.TrailerBedRenderer::new);
             e.registerEntityRenderer(ElnRegistry.QUADCOPTER_ENTITY.get(), mods.eln.client.entity.QuadRenderer::new);
             e.registerEntityRenderer(ElnRegistry.QUAD_BIKE_ENTITY.get(), mods.eln.client.entity.QuadBikeRenderer::new);
             // the Tank Minecarts: vanilla's minecart, their tank as its display block (TankCartLoadBlock), as a chest minecart's chest

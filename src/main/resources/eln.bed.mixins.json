@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "package": "mods.eln.bed.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": ["ChunkMapMixin", "EntityMixin", "PlayerMixin", "ServerPlayerGameModeMixin"],
+  "client": ["ClientChunkCacheMixin", "LocalPlayerPickMixin", "MultiPlayerGameModeMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

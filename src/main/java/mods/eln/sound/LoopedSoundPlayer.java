@@ -50,12 +50,18 @@ public final class LoopedSoundPlayer {
             this.owner = owner;
             this.looping = true;
             this.delay = 0;
-            this.x = loop.getCoord().x + 0.5;
-            this.y = loop.getCoord().y + 0.5;
-            this.z = loop.getCoord().z + 0.5;
+            place();
             this.attenuation = loop.getAttenuation() == LoopedSound.Attenuation.NONE ? Attenuation.NONE : Attenuation.LINEAR;
             this.volume = 0;
             tick();
+        }
+
+        /** Where it sounds; a machine on a bed goes where that goes. */
+        private void place() {
+            var at = mods.eln.bed.BedCompanion.place(owner.getLevel(), loop.getCoord().x + 0.5, loop.getCoord().y + 0.5, loop.getCoord().z + 0.5);
+            x = at.x;
+            y = at.y;
+            z = at.z;
         }
 
         /** A loop fades in from near silence: the engine must not drop it at volume 0. */
@@ -70,6 +76,7 @@ public final class LoopedSoundPlayer {
                 stop();
                 return;
             }
+            place();
             float target = evicted ? 0f : Math.min(1f, Math.max(0f, loop.getVolume()));
             volume = ease(volume, target);
             if (evicted && volume < AUDIBLE) {
@@ -124,7 +131,7 @@ public final class LoopedSoundPlayer {
         List<NodeBlockEntity> owners = new ArrayList<>();
         for (NodeBlockEntity be : new ArrayList<>(NodeBlockEntity.clientList)) {
             if (be.isRemoved()) continue;
-            if (be.getBlockPos().distToCenterSqr(mc.player.position()) > RANGE_SQ) continue;
+            if (mc.player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(be.getBlockPos())) > RANGE_SQ) continue;
             for (LoopedSound loop : loops(be)) {
                 if (!loop.getActive()) continue;
                 found.add(loop);
@@ -134,7 +141,7 @@ public final class LoopedSoundPlayer {
         float[] heard = new float[found.size()];
         for (int i = 0; i < heard.length; i++) {
             LoopedSound loop = found.get(i);
-            double d = Math.sqrt(owners.get(i).getBlockPos().distToCenterSqr(mc.player.position()));
+            double d = Math.sqrt(mc.player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(owners.get(i).getBlockPos())));
             heard[i] = heard(loop.getVolume(), d, loop.getAttenuation() != LoopedSound.Attenuation.NONE);
         }
         java.util.Set<LoopedSound> keep = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());

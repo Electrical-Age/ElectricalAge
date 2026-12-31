@@ -59,6 +59,10 @@ config="${mod_id}.api.mixins.json"
 [[mixins]]
 config="${mod_id}.robotics.mixins.json"
 
+# Beds (required): blocks in a far plot are watched, reached and picked where their bed stands.
+[[mixins]]
+config="${mod_id}.bed.mixins.json"
+
 # Client look-only mixins (not required: if one can't apply, only that look is lost): a bike rider's legs on the pedals.
 [[mixins]]
 config="${mod_id}.client.mixins.json"
