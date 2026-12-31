@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
@@ -12,6 +13,7 @@ import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -34,9 +36,10 @@ import javax.crypto.spec.SecretKeySpec;
  * it (KEPT) or if it names something registered; any other, today's or a later device's, is replaced by a code (a
  * channel, a name, the energy meter's password). The same text gets the same code, so a transmitter still matches its
  * receiver. The codes are keyed with a secret that is thrown away with this object, so they can't be guessed back.
- * Items keep what they are and EA's own data on them, not names, book pages or contents.
+ * Items keep what they are and their own mod's data on them (EA's, or a mod's the report is about), not names, book
+ * pages or contents. Stasis's F7 report is cleaned with it too.
  */
-final class Privacy {
+public final class Privacy {
     /** Keys whose texts EA writes itself: nothing a player can type. */
     private static final Set<String> KEPT = Set.of("tag", "mode", "tier", "burnt", "sp", "species", "kind", "legacyCore", "FluidName");
     private static final Pattern KEPT_ENDINGS = Pattern.compile(".*(trip|lastTrip)");
@@ -59,13 +62,15 @@ final class Privacy {
     private static final int MAX_ARRAY = 4096;
 
     /** Is this block near what the report is about? Free text loses other places (somebody else's machines). */
-    interface Near {
+    public interface Near {
         boolean test(int x, int y, int z);
     }
 
     private final Near near;
     private final Mac mac;
     private final Predicate<String> registered;
+    /** Starts of the item components that are kept ("eln:"), cleaned like other saved data. */
+    private final List<String> components;
     /** Texts replaced so far, and their codes. */
     private final Map<String, String> codes = new HashMap<>();
     /** Those to look for inside other text, by their first word, longest first: a report can hold thousands. */
@@ -80,8 +85,9 @@ final class Privacy {
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}_]+");
     private static final Pattern COLOUR = Pattern.compile("\u00a7.");
 
-    /** registered: is this the id of an item, block or fluid? */
-    Privacy(Predicate<String> registered, Near near) {
+    /** registered: is this the id of an item, block or fluid? mods: whose data on items is kept, besides EA's. */
+    public Privacy(Predicate<String> registered, Near near, String... mods) {
+        components = java.util.stream.Stream.concat(java.util.stream.Stream.of("eln"), java.util.Arrays.stream(mods)).map(m -> m + ":").toList();
         this.near = near;
         this.registered = registered;
         byte[] key = new byte[32];
@@ -94,8 +100,14 @@ final class Privacy {
         }
     }
 
+    /** Is this the id of an item, block or fluid? */
+    public static boolean registered(String id) {
+        Identifier i = Identifier.tryParse(id);
+        return i != null && (BuiltInRegistries.ITEM.containsKey(i) || BuiltInRegistries.BLOCK.containsKey(i) || BuiltInRegistries.FLUID.containsKey(i));
+    }
+
     /** The code that stands for a text. */
-    String code(String text) {
+    public String code(String text) {
         String c = codes.get(text);
         if (c != null) return c;
         c = "~" + HexFormat.of().formatHex(mac.doFinal(text.getBytes(StandardCharsets.UTF_8)), 0, 5);
@@ -119,12 +131,12 @@ final class Privacy {
     }
 
     /** Players' names: replaced wherever scrub finds them. */
-    void names(Collection<String> names) {
+    public void names(Collection<String> names) {
         for (String n : names) if (n.length() >= 3) code(n);
     }
 
     /** A cleaned copy of a saved tag. */
-    CompoundTag clean(CompoundTag tag) {
+    public CompoundTag clean(CompoundTag tag) {
         if (isItem(tag)) return item(tag);
         CompoundTag out = new CompoundTag();
         for (String key : tag.keySet()) {
@@ -180,7 +192,7 @@ final class Privacy {
         for (String key : t.keySet()) if (t.get(key) instanceof NumericTag n) out.put(key, n.copy());   // (count, a list's slot)
         CompoundTag kept = new CompoundTag(), all = t.getCompoundOrEmpty("components");
         for (String key : all.keySet())
-            if (key.startsWith("eln:") || key.equals("minecraft:damage") || key.equals("minecraft:custom_data")) {
+            if (components.stream().anyMatch(key::startsWith) || key.equals("minecraft:damage") || key.equals("minecraft:custom_data")) {
                 Tag c = clean(key, all.get(key));
                 if (c instanceof CompoundTag data) data.remove("place");   // (a robot pendant's last sight of its robot)
                 if (c != null) kept.put(key, c);
@@ -196,7 +208,7 @@ final class Privacy {
     }
 
     /** Free text (a log line, a device's readout) without what was replaced elsewhere, addresses, ids and far places. */
-    String scrub(String s) {
+    public String scrub(String s) {
         s = COLOUR.matcher(s).replaceAll("");
         String whole = whole(s);
         if (whole != null) return whole;
@@ -254,7 +266,7 @@ final class Privacy {
     }
 
     /** The same for every text value in a JSON tree; keys stay. */
-    JsonElement scrub(JsonElement e) {
+    public JsonElement scrub(JsonElement e) {
         if (e instanceof JsonObject o) {
             JsonObject out = new JsonObject();
             for (var x : o.entrySet()) out.add(x.getKey(), scrub(x.getValue()));

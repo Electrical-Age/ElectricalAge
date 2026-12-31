@@ -91,6 +91,21 @@ class PrivacyTest {
     }
 
     @Test
+    void anotherModsDataOnItsItemsStaysIfTheReportIsAboutIt() {
+        CompoundTag item = new CompoundTag(), comps = new CompoundTag(), suit = new CompoundTag();
+        item.putString("id", "eln:wrench");
+        item.putInt("count", 1);
+        suit.putInt("charge", 5);
+        suit.putString("label", "for Bob");
+        comps.put("stasisdelvers:suit", suit);
+        item.put("components", comps);
+        assertTrue(privacy().clean(item).getCompoundOrEmpty("components").isEmpty());
+        CompoundTag kept = new Privacy(IDS::contains, (x, y, z) -> true, "stasisdelvers").clean(item).getCompoundOrEmpty("components").getCompoundOrEmpty("stasisdelvers:suit");
+        assertEquals(5, kept.getIntOr("charge", 0));
+        assertTrue(kept.getStringOr("label", "").startsWith("~"));
+    }
+
+    @Test
     void freeTextLosesNamesAddressesIdsAndFarPlaces() {
         Privacy p = privacy();
         p.names(List.of("Steve_1"));

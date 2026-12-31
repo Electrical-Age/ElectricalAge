@@ -14,6 +14,10 @@
 | `Upload` | one POST to the service (bugcatcher, format v1), answered with the report's ID |
 | `Limits` | per player: a report every 2 min, an upload every 10 min, 2 an hour, 5 a day; per server: 5 uploads an hour, 15 a day, failed ones included |
 
+Another mod can send EA's part along with its own report (Stasis's F7): `BugReports.wouldSend` says where it would go
+(null: nothing of EA's nearby, or uploads are off), `BugReports.sendWith` gathers and uploads it under the same limits, without
+a word in chat. The other mod asks its player first. Both reports hold the same code (`with` in `report.json`).
+
 ## What is in the zip
 
 | File | Holds |

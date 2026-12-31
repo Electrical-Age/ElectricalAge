@@ -15,20 +15,20 @@ import java.util.regex.Pattern;
 /**
  * Sends a report to the bug report service (bugcatcher, format v1): one POST of the zip, answered with the report's ID.
  * No redirect is followed and nothing is tried twice. Of an answer only the status, a sane Retry-After and an ID of the
- * right form are used.
+ * right form are used. Stasis's F7 report is sent with it too.
  */
-final class Upload {
+public final class Upload {
     private Upload() {
     }
 
     private static final Pattern ID = Pattern.compile("[A-Z]{2,8}-[2-9A-HJKMNP-Z]{8}");
 
     /** The ID the report got, or why there is none: the HTTP status (0: no answer) and how long to wait (s; 0: unknown). */
-    record Result(String id, int status, long retryAfter) {
+    public record Result(String id, int status, long retryAfter) {
     }
 
     /** The service's address, if it is one a report may be sent to: https, or this machine (tests). */
-    static URI address(String url) {
+    public static URI address(String url) {
         try {
             URI u = new URI(url.trim());
             if (u.getHost() == null || u.getUserInfo() != null) return null;
@@ -40,7 +40,7 @@ final class Upload {
     }
 
     /** Blocks until the service has answered in full or the time is up (off the server thread). */
-    static Result send(URI to, byte[] zip, String version, String commit, Duration timeout) {
+    public static Result send(URI to, byte[] zip, String version, String commit, Duration timeout) {
         HttpRequest q = HttpRequest.newBuilder(to).timeout(timeout).version(HttpClient.Version.HTTP_1_1)
             .header("Content-Type", "application/zip")
             .header("X-Report-Version", headerText(version)).header("X-Report-Commit", headerText(commit))

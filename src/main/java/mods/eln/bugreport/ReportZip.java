@@ -22,7 +22,7 @@ public final class ReportZip {
     }
 
     /** The upload service takes no more (its limit is 8 MB). */
-    static final int MAX_ZIP = 7_500_000;
+    public static final int MAX_ZIP = 7_500_000;
     /** The folder keeps this many reports, and this much. */
     static final int KEEP = 20;
     static final long KEEP_BYTES = 64L << 20;

@@ -58,7 +58,7 @@ public final class BugReportCases implements TestCase {
         BlockPos at = c.at(2, 1, 1);
         c.check("the meter took its password", PASSWORD.equals(TestContext.field(meter, "password")), "");
         try {
-            Collector col = new Collector(new Collector.Request(c.level(), at, at, "it hums"), List.of());
+            Collector col = new Collector(new Collector.Request(c.level(), at, at, "it hums", "c0de"), List.of());
             int ticks = 1;
             while (!col.tick()) ticks++;
             Map<String, byte[]> files = ReportZip.read(ReportZip.pack(col.files(), ReportZip.MAX_ZIP));
@@ -67,6 +67,10 @@ public final class BugReportCases implements TestCase {
             String report = text(files, "report.json");
             c.check("no part failed", !report.contains(" failed"), report.substring(report.lastIndexOf("\"notes\"")));
             c.check("what the player wrote is in", report.contains("it hums"), "");
+            c.check("and the code of the report it goes with", report.contains("\"with\": \"c0de\""), "");
+            c.check("there is something to report on here", col.anything(), "");
+            BlockPos high = at.above(200);
+            c.check("nothing far above", !new Collector(new Collector.Request(c.level(), high, high, "", ""), List.of()).anything(), "");
             CompoundTag nodes = NbtIo.readCompressed(new ByteArrayInputStream(files.get("nodes.nbt")), NbtAccounter.unlimitedHeap());
             String saved = nodes.toString();
             c.check("the meter is saved, its password as a code", saved.contains("password:\"~"), "");

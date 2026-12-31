@@ -27,7 +27,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -68,8 +67,9 @@ final class Collector {
     /** Records of trouble this near count even if their network has been rebuilt since. */
     private static final int SPIKE_RADIUS = 32;
 
-    /** What is asked: the place, where the player stands, and what they wrote. */
-    record Request(ServerLevel level, BlockPos anchor, BlockPos from, String said) {
+    /** What is asked: the place, where the player stands, what they wrote, and the code of another mod's report this one
+     *  goes with ("" if none). */
+    record Request(ServerLevel level, BlockPos anchor, BlockPos from, String said, String with) {
     }
 
     private interface Part {
@@ -100,7 +100,7 @@ final class Collector {
     Collector(Request q, Collection<String> players) {
         this.q = q;
         server = q.level.getServer();
-        privacy = new Privacy(Collector::registered, (x, y, z) -> within(x, y, z, 2 * RADIUS));
+        privacy = new Privacy(Privacy::registered, (x, y, z) -> within(x, y, z, 2 * RADIUS));
         privacy.names(players);
         jobs.add(new Job("report", this::about));
         jobs.add(new Job("nodes", this::nodes));
@@ -112,13 +112,19 @@ final class Collector {
         jobs.add(new Job("errors", () -> free.put("errors.txt", String.join("\n", ErrorLog.INSTANCE.lines()))));
     }
 
-    private static boolean registered(String id) {
-        Identifier i = Identifier.tryParse(id);
-        return i != null && (BuiltInRegistries.ITEM.containsKey(i) || BuiltInRegistries.BLOCK.containsKey(i) || BuiltInRegistries.FLUID.containsKey(i));
-    }
-
     private boolean within(int x, int y, int z, int r) {
         return Math.abs(x - q.anchor.getX()) <= r && Math.abs(y - q.anchor.getY()) <= r && Math.abs(z - q.anchor.getZ()) <= r;
+    }
+
+    /** Is there anything of EA's to report on? */
+    boolean anything() {
+        for (NodeBase n : NodeManager.instance.getNodes()) if (inArea(n)) return true;
+        return !near().isEmpty();
+    }
+
+    private List<Entity> near() {
+        return q.level.getEntities((Entity) null, new AABB(q.anchor).inflate(RADIUS),
+            e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals(Eln.MODID));
     }
 
     private boolean inArea(NodeBase n) {
@@ -163,6 +169,7 @@ final class Collector {
         report.addProperty("format", "eln-bugreport 1");
         report.addProperty("time", Instant.now().toString());
         report.addProperty("said", q.said);
+        if (!q.with.isEmpty()) report.addProperty("with", q.with);
         report.addProperty("version", BugReports.version());
         report.addProperty("commit", BuildInfo.COMMIT);
         report.addProperty("dimension", q.level.dimension().identifier().toString());
@@ -257,8 +264,7 @@ final class Collector {
     }
 
     private void entities() {
-        List<Entity> in = q.level.getEntities((Entity) null, new AABB(q.anchor).inflate(RADIUS),
-            e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals(Eln.MODID));
+        List<Entity> in = near();
         for (Entity e : in.subList(0, Math.min(MAX_ENTITIES, in.size()))) {
             if (e.getCustomName() != null) privacy.names(List.of(e.getCustomName().getString()));
             devices.add(Describe.entity(e).toJson());

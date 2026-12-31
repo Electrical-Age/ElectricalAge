@@ -17,6 +17,7 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -41,6 +42,7 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * /eln bugreport [what went wrong] (anyone; Baughn 2026-12-29): gathers what a maintainer needs about EA's machines
@@ -75,7 +77,17 @@ public final class BugReports {
         Collector collecting;
         CommandSourceStack asker;
         UUID askerId;
+        /** For a report that is sent as soon as it is packed (sendWith); else null. */
+        Linked linked;
         boolean packing;
+    }
+
+    /** What became of a report sent with another mod's: its ID, or why there is none. */
+    public record Sent(String id, String problem) {
+    }
+
+    /** Where a report sent with another mod's goes, and who hears how it went. */
+    private record Linked(URI to, Consumer<Sent> then) {
     }
 
     private static volatile Session now = new Session();
@@ -118,11 +130,50 @@ public final class BugReports {
         long wait = now.limits.collect(id(src), ms());
         if (wait > 0) return fail(src, I18N.tr("Please wait %1$ before making another bug report.", duration(wait)));
         BlockPos from = BlockPos.containing(src.getPosition());
-        now.collecting = new Collector(new Collector.Request(src.getLevel(), anchor(src, from), from, said(said)), now.players);
+        now.collecting = new Collector(new Collector.Request(src.getLevel(), anchor(src, from), from, said(said), ""), now.players);
         now.asker = src;
         now.askerId = id(src);
+        now.linked = null;
         tell(src, Component.literal(I18N.tr("Collecting Electrical Age bug report...")));
         return 1;
+    }
+
+    /**
+     * Where EA's part of another mod's report would go (the host, for the player to agree to): null if uploads are off or
+     * nothing of EA's is near this place.
+     */
+    public static String wouldSend(ServerLevel level, BlockPos at) {
+        URI to = upload ? Upload.address(url) : null;
+        return to != null && new Collector(new Collector.Request(level, at, at, "", ""), Set.of()).anything() ? to.getHost() : null;
+    }
+
+    /**
+     * Gather and upload EA's part of another mod's report (Stasis's F7), whose player has agreed to both. with: the code
+     * both reports hold. The limits are those of /eln bugreport; nothing is said in chat: then hears how it went, on the
+     * server thread (never, if the server stops first).
+     */
+    public static void sendWith(ServerPlayer p, ServerLevel level, BlockPos at, String said, String with, Consumer<Sent> then) {
+        Session s = now;
+        UUID who = p.getUUID();
+        URI to = upload ? Upload.address(url) : null;
+        if (to == null) {
+            then.accept(new Sent(null, I18N.tr("automatic upload is off")));
+            return;
+        }
+        if (s.collecting != null || s.packing) {
+            then.accept(new Sent(null, I18N.tr("another report is being collected")));
+            return;
+        }
+        long wait = s.limits.collect(who, ms());
+        if (wait == 0) wait = s.limits.upload(who, ms());
+        if (wait > 0) {
+            then.accept(new Sent(null, I18N.tr("too many reports recently; try again in %1$", duration(wait))));
+            return;
+        }
+        s.collecting = new Collector(new Collector.Request(level, at, p.blockPosition(), said(said), with), s.players);
+        s.asker = p.createCommandSourceStack();
+        s.askerId = who;
+        s.linked = new Linked(to, then);
     }
 
     /** The block a player looks at (a multiblock's part stands for its machine), else where they are. */
@@ -147,7 +198,9 @@ public final class BugReports {
         Collector done = s.collecting;
         CommandSourceStack src = s.asker;
         UUID who = s.askerId;
+        Linked linked = s.linked;
         s.collecting = null;
+        s.linked = null;
         s.asker = null;
         s.packing = true;
         Path dir = src.getServer().getServerDirectory().resolve(FOLDER);
@@ -166,14 +219,25 @@ public final class BugReports {
             Path f = file;
             back(src, s, () -> {
                 s.packing = false;
-                if (f == null) fail(src, I18N.tr("Bug report failed: could not save the report."));
+                if (linked != null) {
+                    if (f != null) upload(src, s, who, new Pending(z, shown(src, f), linked.to, done.said()), r ->
+                        linked.then.accept(new Sent(r.id(), r.id() != null ? null : why(r, linked.to))));
+                    else {
+                        s.limits.uploaded(who, ms(), false);
+                        linked.then.accept(new Sent(null, I18N.tr("could not save the report")));
+                    }
+                } else if (f == null) fail(src, I18N.tr("Bug report failed: could not save the report."));
                 else offer(src, who, z, f, done.said());
             });
         });
     }
 
+    private static String shown(CommandSourceStack src, Path file) {
+        return trusted(src) ? file.toAbsolutePath().normalize().toString() : FOLDER + "/" + file.getFileName();
+    }
+
     private static void offer(CommandSourceStack src, UUID who, byte[] zip, Path file, String said) {
-        String shown = trusted(src) ? file.toAbsolutePath().normalize().toString() : FOLDER + "/" + file.getFileName();
+        String shown = shown(src, file);
         URI to = upload ? Upload.address(url) : null;
         if (to == null) {
             if (upload) Eln.LOG.warn("bugreport.url is not an https address: bug reports are only saved");
@@ -213,7 +277,16 @@ public final class BugReports {
         if (wait > 0) return fail(src, I18N.tr("Too many bug reports were sent recently; please wait %1$ before uploading another.", duration(wait)));
         Pending p = now.limits.take(token, who, ms());
         tell(src, Component.literal(I18N.tr("Uploading...")));
-        Session s = now;
+        upload(src, now, who, p, r -> {
+            if (r.id() != null) sent(src, r.id(), p.said);
+            else fail(src, trusted(src) ? I18N.tr("Upload failed (%1$). Saved to %2$.", why(r, p.to), p.file)
+                : I18N.tr("Upload failed (%1$). Saved on the server as %2$; ask a server admin for the file.", why(r, p.to), p.file));
+        });
+        return 1;
+    }
+
+    /** Send a report whose upload the limits have let begin; then runs on the server thread. */
+    private static void upload(CommandSourceStack src, Session s, UUID who, Pending p, Consumer<Upload.Result> then) {
         background(() -> {
             Upload.Result got;
             try {
@@ -226,12 +299,9 @@ public final class BugReports {
             Eln.LOG.info("bug report {}: upload status {}, id {}", p.file, r.status(), r.id());
             back(src, s, () -> {
                 s.limits.uploaded(who, ms(), r.id() != null);
-                if (r.id() != null) sent(src, r.id(), p.said);
-                else fail(src, trusted(src) ? I18N.tr("Upload failed (%1$). Saved to %2$.", why(r, p.to), p.file)
-                    : I18N.tr("Upload failed (%1$). Saved on the server as %2$; ask a server admin for the file.", why(r, p.to), p.file));
+                then.accept(r);
             });
         });
-        return 1;
     }
 
     /** Back on the server thread, if that server still runs (a stopped one would run it right here). */
@@ -260,7 +330,8 @@ public final class BugReports {
         return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    private static String why(Upload.Result r, URI to) {
+    /** Why an upload brought no ID, for its player. */
+    public static String why(Upload.Result r, URI to) {
         return switch (r.status()) {
             case 0, 408 -> I18N.tr("could not reach %1$", to.getHost());
             case 413 -> I18N.tr("report too large");
