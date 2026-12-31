@@ -1312,7 +1312,7 @@ public final class CablePlacer {
         // (the player's own reach, a little slack for the eye moving between client and server: the server takes a click
         // up to a block past it, which a client only sends with more reach than the server gives; AdventurAgent's clicks
         // past reach still laid with a block's slack)
-        return box.contains(hit) && p.getEyePosition().distanceTo(hit) <= p.blockInteractionRange() + REACH_SLACK;
+        return box.contains(hit) && mods.eln.bed.BedView.near(p.level(), hit, p.getEyePosition()).distanceTo(hit) <= p.blockInteractionRange() + REACH_SLACK;
     }
 
     /** Blocks past the player's reach a click may be (client and server eyes differ by a tick's movement). */

@@ -2074,7 +2074,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
      */
     public static net.minecraft.world.phys.Vec3 eyeOf(Player player) {
         return player instanceof net.minecraft.server.level.ServerPlayer sp && !(sp instanceof net.neoforged.neoforge.common.util.FakePlayer)
-            ? sp.getEyePosition() : null;
+            ? mods.eln.bed.BedView.eye(sp) : null;
     }
 
     /** The device whose own box holds the block-local point, or the part whose does (a part first); nothing nearby

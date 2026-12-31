@@ -653,7 +653,7 @@ public class ToolbagItem extends Item implements PipeTool {
                 RoutePlacer.use(p, level, start.pos(), start.face(), s, start.hit(), start.eye(), false, true);
                 if (same) RoutePlacer.addWaypoints(p.getUUID(), old.waypoints);
                 plan = RoutePlacer.plan(p.getUUID());
-                why = plan == null ? null : RoutePlacer.lapse(plan, level.getGameTime(), true, true, p.position());
+                why = plan == null ? null : RoutePlacer.lapse(plan, level.getGameTime(), true, true, RoutePlacer.from(plan, p));
             }
             if (plan == null || why != null) {   // (it can't start there: a note says why; or it would lapse on the next tick)
                 RoutePlacer.drop(p.getUUID());

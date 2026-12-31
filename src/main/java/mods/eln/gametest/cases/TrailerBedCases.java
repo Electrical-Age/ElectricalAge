@@ -91,6 +91,18 @@ public final class TrailerBedCases {
             if (c.level().getBlockState(source.below()).isAir()) source = cable.relative(m.front.toEnumFacing());
             c.placeSix(Wp10aCases.LV_CABLE, cable);
             c.setVolts((ElectricalSourceElement) c.placeSix(Ids.six("Electrical Source"), source), 50);
+            BlockPos k = a.offset(-1, 0, 2), k2 = a.offset(0, 0, 2);
+            c.forgetRoutes(p);
+            c.withPlayerAt(p, really.add(1.5, 0, 0.5), YAW, 0, () -> c.holding(mods.eln.node.voxel.CableKitItem.kit(4,
+                new mods.eln.node.voxel.CableSpec(6, mods.eln.node.voxel.CableSpec.preset(4).colour()), 64), q -> {
+                    c.rightClick(q, k, Direction.UP, Vec3.atCenterOf(k).add(0, 0.5, 0));
+                    c.check("a kit's route starts on the deck", mods.eln.node.voxel.RoutePlacer.active(q.getUUID()), "");
+                    c.rightClick(q, k2, Direction.UP, Vec3.atCenterOf(k2).add(0, 0.5, 0));
+                    c.rightClick(q, k2, Direction.UP, Vec3.atCenterOf(k2).add(0, 0.5, 0));   // (the same spot again: the route ends there)
+                    return null;
+                }));
+            c.check("... and lays cable there", c.voxelAt(k.above()) != null || c.voxelAt(k2.above()) != null, c.level().getBlockState(k.above()) + "");
+            c.forgetRoutes(p);
             m.getInventory().setItem(m.inSlotId, new ItemStack(Items.COPPER_INGOT));
             m.getInventory().setChanged();
         }

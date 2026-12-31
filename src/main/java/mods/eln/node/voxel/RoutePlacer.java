@@ -387,11 +387,17 @@ public final class RoutePlacer {
         return null;
     }
 
+    /** Where the player is for this route: on a bed, as its blocks see them. */
+    static Vec3 from(Plan plan, net.minecraft.world.entity.player.Player p) {
+        CableRouter.End last = plan.last();
+        return mods.eln.bed.BedView.near(p.level(), new Vec3(last.x() / 16.0, last.y() / 16.0, last.z() / 16.0), p.position());
+    }
+
     /** Each player tick (KitPreview): drop a route that lapsed, and say why. */
     static void checkLapse(ServerPlayer p, long now) {
         Plan plan = PLANS.get(p.getUUID());
         if (plan == null) return;
-        String why = lapse(plan, now, plan.laidBy(KitSupply.held(p)), plan.dim == p.level().dimension(), p.position());
+        String why = lapse(plan, now, plan.laidBy(KitSupply.held(p)), plan.dim == p.level().dimension(), from(plan, p));
         if (why == null) return;
         end(p.getUUID());
         KitPreview.tell(p, mods.eln.i18n.I18N.tr("%1$ route cancelled (%2$)", plan.kind.title(), why));
@@ -443,7 +449,7 @@ public final class RoutePlacer {
             plan = null;
         }
         boolean other = plan != null && (plan.tier != tier || !java.util.Objects.equals(plan.spec, spec));
-        boolean lapsed = plan != null && lapse(plan, now, true, plan.dim == level.dimension(), player.position()) != null;
+        boolean lapsed = plan != null && lapse(plan, now, true, plan.dim == level.dimension(), from(plan, player)) != null;
         if (plan != null && (other || lapsed)) {
             end(id);
             if (other) player.sendOverlayMessage(Component.literal(mods.eln.i18n.I18N.tr("%1$ route cancelled", k.title())));
