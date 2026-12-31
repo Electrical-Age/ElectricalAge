@@ -112,6 +112,16 @@ public final class TrailerBedCases {
                 ItemStack out = m.getInventory().getItem(m.outSlotId);
                 c.check("it ground the ingot", out.getItem() == Eln.findItemStack("Copper Dust").getItem(), out + " in " + m.getInventory().getItem(m.inSlotId));
             } else c.check("the macerator is still there", false, "");
+            // the same bed with its old entity's id, as a client has it after a reconnect
+            TrailerBed again = TrailerBed.TYPE.get().create(c.level(), EntitySpawnReason.LOAD);
+            again.setId(bed.getId());
+            again.setUUID(java.util.UUID.randomUUID());
+            again.snapTo(bed.position(), YAW, PITCH);
+            again.onAddedToLevel();
+            TrailerBed.followAll(c.level());
+            c.check("an entity with an old one's id gets its bed too", again.bed() != null, "");
+            again.onRemovedFromLevel();
+            TrailerBed.followAll(c.level());
             bed.discard();
         }
     }

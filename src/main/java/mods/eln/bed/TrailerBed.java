@@ -48,7 +48,8 @@ public final class TrailerBed extends Entity {
     private final Set<ServerPlayer> watching = new HashSet<>(), shown = new HashSet<>();
     private @Nullable Bed bed;
     private boolean ticket;
-    private static final Set<TrailerBed> LOADED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** (Not a set: entities are equal by their id, and after a reconnect a bed's new entity has its old one's.) */
+    private static final java.util.List<TrailerBed> LOADED = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public TrailerBed(EntityType<? extends TrailerBed> type, Level level) {
         super(type, level);
@@ -59,8 +60,18 @@ public final class TrailerBed extends Entity {
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
-            for (TrailerBed b : LOADED) if (b.level() == e.getLevel()) b.follow();
+            followAll(e.getLevel());
         });
+        // (a client that leaves a server doesn't take its entities out of the level first)
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.level.LevelEvent.Unload.class, e -> {
+            LOADED.removeIf(b -> b.level() == e.getLevel());
+            if (e.getLevel().isClientSide()) Beds.CLIENT.clear();
+        });
+    }
+
+    /** Each tick of a level (and GameTests). */
+    public static void followAll(Level l) {
+        for (TrailerBed b : LOADED) if (b.level() == l) b.follow();
     }
 
     /** Its bed, once it has one. */
@@ -138,7 +149,7 @@ public final class TrailerBed extends Entity {
     @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
-        LOADED.remove(this);
+        LOADED.removeIf(b -> b == this);
         if (level().isClientSide() && bed != null) Beds.CLIENT.remove(bed.plot, bed);
     }
 
