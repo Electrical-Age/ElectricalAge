@@ -112,6 +112,10 @@ public class ElnLang extends LanguageProvider {
         add("gui.eln.quad_bike.module.crafting.tooltip", "Crafting table");
         add("gui.eln.quad_bike.module.seat.tooltip", "Second seat");
         add("gui.eln.quad_bike.module.frame.tooltip", "Frame module");
+        add("message.eln.trailer.gone", "This trailer is gone");
+        add("message.eln.trailer.moving", "Park the trailer first");
+        add("message.eln.trailer.claimed", "You can't use a trailer in this claim");
+        add("message.eln.trailer.not_here", "That can't go on a trailer");
         add("message.eln.quad_bike.no_fuel", "No fuel");
         add("message.eln.quad_bike.choked", "Fuel too heavy");
         add("message.eln.quad_bike.drowned", "Water too deep");

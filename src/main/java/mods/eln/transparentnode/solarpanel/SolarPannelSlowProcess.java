@@ -1,6 +1,9 @@
 package mods.eln.transparentnode.solarpanel;
 
 
+import mods.eln.bed.BedCompanion;
+import mods.eln.bed.PlotGrid;
+import mods.eln.bed.Plots;
 import mods.eln.ghost.GhostBlock;
 import mods.eln.misc.Coordonate;
 import mods.eln.misc.Utils;
@@ -76,7 +79,7 @@ public class SolarPannelSlowProcess implements IProcess {
 
         if (light == 0) return 0;
         // (EA's machines run in unloaded chunks too: nothing to look through there, so what was overhead when last loaded)
-        if (!world.hasChunkAt(BlockPos.containing(glass()))) return light * roof;
+        if (!world.hasChunkAt(BlockPos.containing(sky(glass())))) return light * roof;
         return light * clearness(world, Math.cos(solarAlpha), Math.sin(solarAlpha));
     }
 
@@ -88,7 +91,7 @@ public class SolarPannelSlowProcess implements IProcess {
     private void refreshRoof(double time) {
         roofCounter -= time;
         Coordonate c = solarPannel.node.coordonate;
-        if (roofCounter > 0 || !c.getWorldExist() || !c.world().hasChunkAt(BlockPos.containing(glass()))) return;
+        if (roofCounter > 0 || !c.getWorldExist() || !c.world().hasChunkAt(BlockPos.containing(sky(glass())))) return;
         roofCounter = 5;
         roof = clearness(c.world(), 0, 1);
     }
@@ -100,12 +103,22 @@ public class SolarPannelSlowProcess implements IProcess {
             .add(solarPannel.front.rotateFromXN(new Vec3(d.solarOffsetX, d.solarOffsetY, d.solarOffsetZ)));
     }
 
+    /** Where that is in the world, if the panel is on a trailer (else `glass` itself). */
+    private Vec3 sky(Vec3 glass) {
+        return PlotGrid.contains(glass.x, glass.z) ? BedCompanion.place(solarPannel.node.coordonate.world(), glass.x, glass.y, glass.z) : glass;
+    }
+
     /** The share of the sunlight that reaches the panel's glass from direction (xD, yD), yD not below 0: a block at a time
      *  along the steeper axis, up to the top of the world or the first unloaded chunk. */
     double clearness(Level world, double xD, double yD) {
-        Vec3 from = glass();
+        Vec3 glass = glass(), from = sky(glass);
         double x = from.x, y = from.y, z = from.z, step = Math.max(Math.abs(xD), yD), clear = 1;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        // (on a trailer: what stands over it on the deck, then the sky where the trailer is)
+        if (from != glass) for (int up = 1; up <= PlotGrid.HEIGHT; up++) {
+            var s = world.getBlockState(at.set(glass.x, glass.y + up, glass.z));
+            if (!Plots.isOurs(s)) clear *= clearness(s);
+        }
         while (clear > 0 && y <= world.getMaxY() + 1 && world.hasChunkAt(at.set(x, y, z))) { // 1.7.10 chunkExists = loaded
             clear *= clearness(world.getBlockState(at));
             x += xD / step;

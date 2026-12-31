@@ -4,6 +4,7 @@ import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.companion.SubLevelAccess;
 import dev.ryanhcode.sable.companion.impl.DefaultSableCompanion;
 import dev.ryanhcode.sable.companion.math.BoundingBox3dc;
+import mods.eln.misc.Coordonate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Position;
 import net.minecraft.world.entity.Entity;
@@ -29,6 +30,13 @@ public final class BedCompanion extends DefaultSableCompanion {
     public static BlockPos place(Level l, BlockPos p) {
         return SableCompanion.INSTANCE.isInPlotGrid(l, p.getX() >> 4, p.getZ() >> 4)
             ? BlockPos.containing(place(l, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5)) : p;
+    }
+
+    /** This device's place, or, if it is on a bed, the block it really stands in (for what it feels: weather, wind, warmth). */
+    public static Coordonate place(Coordonate c) {
+        if (!PlotGrid.contains(c.x, c.z) || !c.getWorldExist()) return c;
+        BlockPos p = place(c.world(), c.pos());
+        return new Coordonate(p.getX(), p.getY(), p.getZ(), c.dimention);
     }
 
     @Override

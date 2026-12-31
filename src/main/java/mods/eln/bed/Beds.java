@@ -24,16 +24,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * know where they stand then too. A client has those whose entities it sees.
  */
 public final class Beds extends SavedData {
-    private record Saved(int plot, UUID id, Pose3d pose) {
+    private record Saved(int plot, UUID id, Pose3d pose, java.util.Optional<UUID> owner) {
         static final Codec<Saved> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("plot").forGetter(Saved::plot),
             UUIDUtil.CODEC.fieldOf("id").forGetter(Saved::id),
-            Pose3d.CODEC.fieldOf("pose").forGetter(Saved::pose)
+            Pose3d.CODEC.fieldOf("pose").forGetter(Saved::pose),
+            UUIDUtil.CODEC.optionalFieldOf("owner").forGetter(Saved::owner)
         ).apply(i, Saved::new));
     }
 
     static final Codec<Beds> CODEC = RecordCodecBuilder.create(i -> i.group(
-        Saved.CODEC.listOf().fieldOf("beds").forGetter(b -> b.beds.values().stream().map(x -> new Saved(x.plot, x.getUniqueId(), new Pose3d(x.logicalPose()))).toList()),
+        Saved.CODEC.listOf().fieldOf("beds").forGetter(b -> b.beds.values().stream().map(x -> new Saved(x.plot, x.getUniqueId(), new Pose3d(x.logicalPose()), java.util.Optional.ofNullable(x.owner))).toList()),
         Codec.INT.fieldOf("next").forGetter(b -> b.next)
     ).apply(i, Beds::new));
 
@@ -50,7 +51,11 @@ public final class Beds extends SavedData {
     }
 
     private Beds(List<Saved> saved, int next) {
-        for (Saved s : saved) beds.put(s.plot, new Bed(s.plot, s.id, s.pose));
+        for (Saved s : saved) {
+            Bed b = new Bed(s.plot, s.id, s.pose);
+            b.owner = s.owner.orElse(null);
+            beds.put(s.plot, b);
+        }
         this.next = next;
     }
 
@@ -58,12 +63,32 @@ public final class Beds extends SavedData {
         return l.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    Bed add(UUID id, java.util.function.IntFunction<Pose3d> pose) {
+    @Nullable Bed get(UUID id) {
         for (Bed b : beds.values()) if (b.getUniqueId().equals(id)) return b;
+        return null;
+    }
+
+    /** The bed of this trailer, a new one if it has none (null: there is no free plot left). */
+    @Nullable Bed add(ServerLevel l, UUID id, @Nullable UUID owner, java.util.function.IntFunction<Pose3d> pose) {
+        Bed had = get(id);
+        if (had != null) return had;
+        // (after a crash the plots may be ahead of this list: one that already holds something isn't given out again)
+        while (next < PlotGrid.COUNT && (beds.containsKey(next) || !Plots.untouched(l, next))) next++;
+        if (next >= PlotGrid.COUNT) return null;
         Bed b = new Bed(next, id, pose.apply(next));
+        b.owner = owner;
         beds.put(next++, b);
+        Plots.build(l, b.plot);
         setDirty();
         return b;
+    }
+
+    /** Give up an empty bed (Plots.isEmpty): its floor and edges go. */
+    void remove(ServerLevel l, Bed b) {
+        if (beds.remove(b.plot, b)) {
+            Plots.clear(l, b.plot);
+            setDirty();
+        }
     }
 
     static @Nullable Bed at(Level l, int cx, int cz) {

@@ -1,0 +1,127 @@
+{
+  "values": [
+    "#minecraft:beds",
+    "#minecraft:saplings",
+    "#minecraft:boats",
+    "#minecraft:chest_boats",
+    "minecraft:respawn_anchor",
+    "minecraft:lodestone",
+    "minecraft:end_crystal",
+    "minecraft:ender_eye",
+    "minecraft:end_portal_frame",
+    "minecraft:flint_and_steel",
+    "minecraft:fire_charge",
+    "minecraft:tnt",
+    "minecraft:piston",
+    "minecraft:sticky_piston",
+    "minecraft:water_bucket",
+    "minecraft:lava_bucket",
+    "minecraft:powder_snow_bucket",
+    "minecraft:cod_bucket",
+    "minecraft:salmon_bucket",
+    "minecraft:tropical_fish_bucket",
+    "minecraft:pufferfish_bucket",
+    "minecraft:axolotl_bucket",
+    "minecraft:tadpole_bucket",
+    "minecraft:ice",
+    "minecraft:item_frame",
+    "minecraft:glow_item_frame",
+    "minecraft:painting",
+    "minecraft:armor_stand",
+    "minecraft:minecart",
+    "minecraft:chest_minecart",
+    "minecraft:furnace_minecart",
+    "minecraft:hopper_minecart",
+    "minecraft:tnt_minecart",
+    "minecraft:command_block_minecart",
+    "minecraft:bamboo",
+    "minecraft:chorus_flower",
+    "minecraft:red_mushroom",
+    "minecraft:brown_mushroom",
+    "minecraft:lead",
+    "eln:auto_miner",
+    "eln:ground_radar",
+    "eln:ground_radar_with_goggles",
+    "eln:utility_pole",
+    "eln:utility_pole_w_dc_dc_converter",
+    "eln:robot_rail",
+    "eln:rail_dock",
+    "eln:rail_feeder",
+    "eln:robot_bogie",
+    "eln:tank_loading_station",
+    "eln:iron_tank_minecart",
+    "eln:alloy_tank_minecart",
+    "eln:iron_pressure_tank_car",
+    "eln:alloy_pressure_tank_car",
+    "eln:electric_bike",
+    "eln:terrain_bike",
+    "eln:quad_bike",
+    "eln:quadcopter",
+    "eln:crude_oil_bucket",
+    "eln:heavyoil_bucket",
+    "eln:diesel_bucket",
+    "eln:gasoline_bucket",
+    "eln:residue_bucket",
+    "eln:latex_bucket",
+    {
+      "id": "stasisdelvers:stasis_tower",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:stasis_tower_segment",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:lance_core",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:temporal_accelerator",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:chronal_accelerator",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:chronal_damper",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:wild_resonator",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:rift_quern",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:field_wagon_dock",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:stilled_water",
+      "required": false
+    },
+    {
+      "id": "stasisdelvers:stilled_lava",
+      "required": false
+    },
+    {
+      "id": "#waystones:waystones",
+      "required": false
+    },
+    {
+      "id": "#waystones:sharestones",
+      "required": false
+    },
+    {
+      "id": "#waystones:portstones",
+      "required": false
+    },
+    {
+      "id": "waystones:warp_plate",
+      "required": false
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import dev.ryanhcode.sable.companion.SableCompanion;
 import dev.ryanhcode.sable.companion.math.BoundingBox3d;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import mods.eln.bed.Bed;
+import mods.eln.bed.BedCompanion;
 import mods.eln.bed.PlotGrid;
 import mods.eln.bed.TrailerBed;
 import net.minecraft.client.Minecraft;
@@ -21,6 +22,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,6 +47,29 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
         final List<BlockEntityRenderState> devices = new ArrayList<>();
         @Nullable VoxelShape outline;
         BlockPos outlined = BlockPos.ZERO;
+    }
+
+    /** A plain block on the deck, lit as the place where it really is, or by the lamps beside it there. */
+    private static final class OnDeck extends MovingBlockRenderState {
+        private final int sky, block;
+        private final net.minecraft.world.level.Level level;
+
+        OnDeck(BlockPos place, net.minecraft.world.level.Level l) {
+            level = l;
+            lightEngine = l.getLightEngine();
+            sky = l.getBrightness(LightLayer.SKY, place);
+            block = l.getBrightness(LightLayer.BLOCK, place);
+        }
+
+        @Override
+        public int getBrightness(LightLayer layer, BlockPos p) {
+            return layer == LightLayer.SKY ? sky : Math.max(block, level.getBrightness(LightLayer.BLOCK, p));
+        }
+
+        @Override
+        public int getRawBrightness(BlockPos p, int darkening) {
+            return Math.max(getBrightness(LightLayer.BLOCK, p), sky - darkening);
+        }
     }
 
     public TrailerBedRenderer(EntityRendererProvider.Context ctx) {
@@ -79,7 +104,7 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
 
     @Override
     protected AABB getBoundingBoxForCulling(TrailerBed e, float partial) {
-        return super.getBoundingBoxForCulling(e, partial).inflate(PlotGrid.HALF_Z + PlotGrid.HEIGHT + 1);
+        return super.getBoundingBoxForCulling(e, partial).inflate(PlotGrid.MAX_Z + PlotGrid.HEIGHT + 2);
     }
 
     @Override
@@ -97,18 +122,17 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
         Minecraft mc = Minecraft.getInstance();
         Vec3 camera = pose.transformPositionInverse(mc.gameRenderer.mainCamera().position());
         var l = mc.level;
-        for (BlockPos p : PlotGrid.blocks(bed.plot)) {
+        for (BlockPos p : PlotGrid.room(bed.plot)) {
             BlockState b = l.getBlockState(p);
             if (b.isAir()) continue;
             BlockPos at = p.immutable();
             if (b.getRenderShape() == RenderShape.MODEL) {
-                MovingBlockRenderState m = new MovingBlockRenderState();
+                MovingBlockRenderState m = new OnDeck(BedCompanion.place(l, at), l);
                 m.randomSeedPos = at;
                 m.blockPos = at;
                 m.blockState = b;
                 m.biome = l.getBiome(e.blockPosition());
                 m.cardinalLighting = l.cardinalLighting();
-                m.lightEngine = l.getLightEngine();
                 m.modelData = l.getModelData(at);
                 s.blocks.add(m);
             }
@@ -132,7 +156,7 @@ public class TrailerBedRenderer extends EntityRenderer<TrailerBed, TrailerBedRen
     }
 
     private static void at(PoseStack pose, State s, BlockPos p) {
-        pose.translate(p.getX() - s.anchor.getX() - 0.5, p.getY() - s.anchor.getY(), p.getZ() - s.anchor.getZ() - 0.5);
+        pose.translate(p.getX() - s.anchor.getX() - 0.5, p.getY() - s.anchor.getY() - 1, p.getZ() - s.anchor.getZ() - (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0);
     }
 
     @Override

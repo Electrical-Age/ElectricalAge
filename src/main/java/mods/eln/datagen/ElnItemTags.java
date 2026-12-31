@@ -70,6 +70,31 @@ public class ElnItemTags extends ItemTagsProvider {
         armourEnchantable(net.minecraft.tags.ItemTags.CHEST_ARMOR_ENCHANTABLE, "e_coal_chestplate");
         armourEnchantable(net.minecraft.tags.ItemTags.LEG_ARMOR_ENCHANTABLE, "e_coal_leggings");
         armourEnchantable(net.minecraft.tags.ItemTags.FOOT_ARMOR_ENCHANTABLE, "e_coal_boots");
+        notOnTrailers();
+    }
+
+    /** What isn't used on a trailer's deck (BedRules): it would act on the plot the deck's blocks really stand in, or place an entity there. */
+    private void notOnTrailers() {
+        var t = tag(mods.eln.bed.BedRules.NOT_ON_TRAILERS);
+        for (var in : List.of(net.minecraft.tags.ItemTags.BEDS, net.minecraft.tags.ItemTags.SAPLINGS, net.minecraft.tags.ItemTags.BOATS, net.minecraft.tags.ItemTags.CHEST_BOATS)) t.addTag(in);
+        for (String id : ("respawn_anchor lodestone end_crystal ender_eye end_portal_frame flint_and_steel fire_charge tnt piston sticky_piston water_bucket lava_bucket powder_snow_bucket "
+            + "cod_bucket salmon_bucket tropical_fish_bucket pufferfish_bucket axolotl_bucket tadpole_bucket ice item_frame glow_item_frame painting armor_stand minecart chest_minecart "
+            + "furnace_minecart hopper_minecart tnt_minecart command_block_minecart bamboo chorus_flower red_mushroom brown_mushroom lead").split(" ")) t.add(vanilla(id));
+        for (String id : ("auto_miner ground_radar ground_radar_with_goggles utility_pole utility_pole_w_dc_dc_converter robot_rail rail_dock rail_feeder robot_bogie tank_loading_station "
+            + "iron_tank_minecart alloy_tank_minecart iron_pressure_tank_car alloy_pressure_tank_car electric_bike terrain_bike quad_bike quadcopter "
+            + "crude_oil_bucket heavyoil_bucket diesel_bucket gasoline_bucket residue_bucket latex_bucket").split(" ")) {
+            var k = Identifier.fromNamespaceAndPath("eln", id);
+            if (!BuiltInRegistries.ITEM.containsKey(k)) throw new IllegalStateException("not_on_trailers: no item " + k);
+            t.add(ResourceKey.create(Registries.ITEM, k));
+        }
+        for (String id : ("stasis_tower stasis_tower_segment lance_core temporal_accelerator chronal_accelerator chronal_damper wild_resonator rift_quern field_wagon_dock stilled_water stilled_lava").split(" "))
+            t.addOptional(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("stasisdelvers", id)));
+        for (String kind : List.of("waystones", "sharestones", "portstones")) t.addOptionalTag(itemTag("waystones", kind));
+        t.addOptional(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("waystones", "warp_plate")));
+    }
+
+    private static ResourceKey<Item> vanilla(String id) {
+        return ResourceKey.create(Registries.ITEM, Identifier.withDefaultNamespace(id));
     }
 
     void armourEnchantable(TagKey<Item> slot, String path) {

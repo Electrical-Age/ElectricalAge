@@ -2,7 +2,7 @@
   "required": true,
   "package": "mods.eln.bed.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["ChunkMapMixin", "EntityMixin", "PlayerMixin", "ServerPlayerGameModeMixin", "WorldBorderMixin"],
-  "client": ["ClientChunkCacheMixin", "LocalPlayerPickMixin", "MultiPlayerGameModeMixin"],
+  "mixins": ["ChunkMapMixin", "ChunkStatusTasksMixin", "ContainerOpenersCounterMixin", "EntityMixin", "PlayerListMixin", "PlayerMixin", "ServerLevelMixin", "ServerPlayerGameModeMixin", "WorldBorderMixin"],
+  "client": ["ClientChunkCacheMixin", "ClientLevelMixin", "LocalPlayerPickMixin", "MultiPlayerGameModeMixin", "ParticleEngineMixin", "ParticleMixin"],
   "injectors": { "defaultRequire": 1 }
 }

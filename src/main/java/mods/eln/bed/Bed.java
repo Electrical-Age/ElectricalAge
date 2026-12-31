@@ -19,6 +19,12 @@ public final class Bed implements ClientSubLevelAccess {
     public final int plot;
     private final UUID id;
     private Pose3d pose, last;
+    /** Whose it is: they may use it in anyone's claim. */
+    @Nullable UUID owner;
+    /** May its blocks be used and changed: only while it stands (server; not saved, its trailer says so each tick). */
+    private boolean open = true;
+    /** Who used it since it was last closed (server): their screens close when it does. */
+    final java.util.Set<UUID> users = new java.util.HashSet<>();
     /** The client's: its entity's pose at this part of a tick. */
     @Nullable Function<Float, Pose3d> drawn;
 
@@ -29,10 +35,25 @@ public final class Bed implements ClientSubLevelAccess {
         this.last = pose;
     }
 
+    /** The pose of a deck whose middle, on top of its floor, is here. */
     static Pose3d pose(int plot, Vec3 at, float yaw, float pitch) {
         BlockPos a = PlotGrid.anchor(plot);
         return new Pose3d(new Vector3d(at.x, at.y, at.z), new Quaterniond().rotateY(Math.toRadians(-yaw)).rotateX(Math.toRadians(pitch)),
-            new Vector3d(a.getX() + 0.5, a.getY(), a.getZ() + 0.5), new Vector3d(1));
+            new Vector3d(a.getX() + 0.5, a.getY() + 1, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0), new Vector3d(1));
+    }
+
+    public boolean isOpen() {
+        return open;
+    }
+
+    /** Its trailer stands (or drives off: then the screens of its blocks close). */
+    public void setOpen(net.minecraft.server.level.ServerLevel l, boolean to) {
+        if (open && !to) {
+            for (UUID u : users)
+                if (l.getServer().getPlayerList().getPlayer(u) instanceof net.minecraft.server.level.ServerPlayer p && p.containerMenu != p.inventoryMenu) p.closeContainer();
+            users.clear();
+        }
+        open = to;
     }
 
     /** Whether it moved. */
@@ -64,7 +85,7 @@ public final class Bed implements ClientSubLevelAccess {
 
     @Override
     public BoundingBox3dc boundingBox() {
-        double r = Math.sqrt(Math.pow(PlotGrid.HALF_X + 1, 2) + Math.pow(PlotGrid.HALF_Z + 1, 2)), h = PlotGrid.HEIGHT + 1;
+        double r = Math.hypot(PlotGrid.HALF_X + 1, PlotGrid.MAX_Z + 2), h = PlotGrid.HEIGHT + 1;
         var p = pose.position();
         return new BoundingBox3d(p.x - r - h, p.y - r, p.z - r - h, p.x + r + h, p.y + r + h, p.z + r + h);
     }

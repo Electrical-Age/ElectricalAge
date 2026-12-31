@@ -55,7 +55,8 @@ public final class Ambient {
     }
 
     /** Ambient at pos, in C. */
-    public static double celsius(Level level, BlockPos pos) {
+    public static double celsius(Level level, BlockPos where) {
+        BlockPos pos = mods.eln.bed.BedCompanion.place(level, where);
         Double fixed = fixedC;
         if (fixed != null) return fixed;
         if (level instanceof net.minecraft.server.level.ServerLevel && !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {

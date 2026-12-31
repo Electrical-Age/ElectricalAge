@@ -104,11 +104,11 @@ public final class WorldCompat {
 
     /** Combined (sky, block) light at the position. */
     public static int getBlockLightValue(Level world, int x, int y, int z) {
-        return world.getMaxLocalRawBrightness(pos(x, y, z));
+        return world.getMaxLocalRawBrightness(mods.eln.bed.BedCompanion.place(world, pos(x, y, z)));
     }
 
     public static int getSavedLightValue(Level world, LightLayer type, int x, int y, int z) {
-        return world.getBrightness(type, pos(x, y, z));
+        return world.getBrightness(type, mods.eln.bed.BedCompanion.place(world, pos(x, y, z)));
     }
 
     public static void setLightValue(Level world, LightLayer type, int x, int y, int z, int value) {

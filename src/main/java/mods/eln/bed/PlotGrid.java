@@ -8,12 +8,12 @@ import net.minecraft.world.level.ChunkPos;
  * the world, so asking whether a place is in a plot costs two comparisons.
  */
 public final class PlotGrid {
-    /** The grid's first chunk, x and z; chunks between plots; plots in a row. */
-    private static final int ORIGIN = 1_280_000, SPACING = 8, ROW = 1024;
+    /** The grid's first chunk, x and z (Sable's own plots start at +1,280,000: ours keep out of them, or it would hide them from a converter); chunks between plots; plots in a row. */
+    private static final int ORIGIN = -1_280_000, SPACING = 8, ROW = 1024;
     /** The deck's height: over any land. */
     public static final int DECK_Y = 256;
-    /** The deck reaches this far from its middle block, and what stands on it this high. */
-    public static final int HALF_X = 1, HALF_Z = 2, HEIGHT = 3;
+    /** The deck: 3 wide and 4 long (the front at MAX_Z), from its anchor block; what stands on it is up to HEIGHT high. */
+    public static final int HALF_X = 1, MIN_Z = -2, MAX_Z = 1, HEIGHT = 3;
 
     private PlotGrid() {
     }
@@ -39,15 +39,34 @@ public final class PlotGrid {
         return new ChunkPos(ORIGIN + plot % ROW * SPACING, ORIGIN + plot / ROW * SPACING);
     }
 
-    /** The deck's middle block. */
+    /** How many plots there are. */
+    public static final int COUNT = ROW * ROW;
+
+    /** The floor's block just behind and under the deck's middle. */
     public static BlockPos anchor(int plot) {
         ChunkPos c = chunk(plot);
         return new BlockPos((c.x() << 4) + 8, DECK_Y, (c.z() << 4) + 8);
     }
 
-    /** The deck and the room over it. */
-    public static Iterable<BlockPos> blocks(int plot) {
+    /** The room on the deck: what a trailer carries is here. */
+    public static Iterable<BlockPos> room(int plot) {
         BlockPos a = anchor(plot);
-        return BlockPos.betweenClosed(a.offset(-HALF_X, 0, -HALF_Z), a.offset(HALF_X, HEIGHT, HALF_Z));
+        return BlockPos.betweenClosed(a.offset(-HALF_X, 1, MIN_Z), a.offset(HALF_X, HEIGHT, MAX_Z));
+    }
+
+    /** The room, the floor under it and the edges round it. */
+    public static Iterable<BlockPos> shell(int plot) {
+        BlockPos a = anchor(plot);
+        return BlockPos.betweenClosed(a.offset(-HALF_X - 1, 0, MIN_Z - 1), a.offset(HALF_X + 1, HEIGHT + 1, MAX_Z + 1));
+    }
+
+    public static boolean inRoom(BlockPos p) {
+        BlockPos o = p.subtract(anchor(plotOf(p.getX() >> 4, p.getZ() >> 4)));
+        return o.getY() > 0 && inFloor(o) && o.getY() <= HEIGHT;
+    }
+
+    /** Is this place, from the anchor, over (or in) the floor? */
+    public static boolean inFloor(BlockPos o) {
+        return Math.abs(o.getX()) <= HALF_X && o.getZ() >= MIN_Z && o.getZ() <= MAX_Z;
     }
 }

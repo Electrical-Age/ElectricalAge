@@ -2,7 +2,6 @@ package mods.eln.bed;
 
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import mods.eln.Eln;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -20,7 +19,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -43,6 +41,9 @@ public final class TrailerBed extends Entity {
             .clientTrackingRange(6).updateInterval(2)
             .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Eln.MODID, "trailer_bed"))));
 
+    private static final DeferredRegister<TicketType> TICKETS = DeferredRegister.create(Registries.TICKET_TYPE, Eln.MODID);
+    /** Keeps a plot's chunk ticking while its trailer is loaded: a little longer than it is renewed. */
+    private static final DeferredHolder<TicketType, TicketType> TICKET = TICKETS.register("plot", () -> new TicketType(60, TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION));
     private static final EntityDataAccessor<Integer> PLOT = SynchedEntityData.defineId(TrailerBed.class, EntityDataSerializers.INT);
     /** Players who see the bed, and those of them who have its plot. */
     private final Set<ServerPlayer> watching = new HashSet<>(), shown = new HashSet<>();
@@ -59,6 +60,9 @@ public final class TrailerBed extends Entity {
 
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
+        TICKETS.register(modBus);
+        Plots.register(modBus);
+        PlotArrivals.register();
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
             followAll(e.getLevel());
         });
@@ -72,6 +76,7 @@ public final class TrailerBed extends Entity {
     /** Each tick of a level (and GameTests). */
     public static void followAll(Level l) {
         for (TrailerBed b : LOADED) if (b.level() == l) b.follow();
+        if (l instanceof ServerLevel s) PlotArrivals.putOut(s);
     }
 
     /** Its bed, once it has one. */
@@ -109,19 +114,17 @@ public final class TrailerBed extends Entity {
     private void serverTick(ServerLevel l) {
         Beds beds = Beds.of(l);
         if (bed == null) {
-            bed = beds.add(getUUID(), this::pose);
+            bed = beds.add(l, getUUID(), null, this::pose);
+            if (bed == null) return;
             entityData.set(PLOT, bed.plot);
         }
         if (bed.moveTo(pose(bed.plot))) beds.setDirty();
         ChunkPos c = PlotGrid.chunk(bed.plot);
-        if (l.getGameTime() % 100 == 0 || !ticket) l.getChunkSource().addTicketWithRadius(TicketType.PORTAL, c, 2);
+        if (l.getGameTime() % 20 == 0 || !ticket) l.getChunkSource().addTicketWithRadius(TICKET.get(), c, 1);
         ticket = true;
         LevelChunk chunk = l.getChunkSource().getChunkNow(c.x(), c.z());
         if (chunk == null) return;
-        BlockPos a = PlotGrid.anchor(bed.plot);
-        if (l.getBlockState(a).isAir())
-            for (BlockPos p : BlockPos.betweenClosed(a.offset(-PlotGrid.HALF_X, 0, -PlotGrid.HALF_Z), a.offset(PlotGrid.HALF_X, 0, PlotGrid.HALF_Z)))
-                l.setBlockAndUpdate(p, Blocks.SMOOTH_STONE.defaultBlockState());
+        Plots.build(l, bed.plot);
         for (ServerPlayer p : watching)
             if (shown.add(p)) p.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, l.getLightEngine(), null, null));
     }

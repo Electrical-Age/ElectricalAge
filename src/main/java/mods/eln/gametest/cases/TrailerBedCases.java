@@ -4,6 +4,7 @@ import mods.eln.Eln;
 import mods.eln.bed.Bed;
 import mods.eln.bed.BedCompanion;
 import mods.eln.bed.PlotGrid;
+import mods.eln.bed.Plots;
 import mods.eln.bed.TrailerBed;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
@@ -27,6 +28,7 @@ public final class TrailerBedCases {
 
     public static void addTo(List<TestCase> l) {
         l.add(new MaceratorOnBed());
+        l.add(new SafeBed());
     }
 
     static final class MaceratorOnBed implements TestCase {
@@ -62,10 +64,10 @@ public final class TrailerBedCases {
         private void place(TestContext c) {
             Bed b = bed.bed();
             BlockPos a = PlotGrid.anchor(b.plot);
-            c.check("a deck", c.level().getBlockState(a).is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE), c.level().getBlockState(a) + "");
+            c.check("a floor", c.level().getBlockState(a).is(Plots.FLOOR.get()), c.level().getBlockState(a) + "");
             on = a.above();
             Vec3 top = Vec3.atBottomCenterOf(on), really = BedCompanion.place(c.level(), top.x, top.y, top.z);
-            c.check("its middle's top is a block along its own up", Math.abs(really.distanceTo(bed.position()) - 1) < 1e-6 && really.y < bed.getY() + 1, really + " " + bed.position());
+            c.check("beside the deck's middle, on its top", Math.abs(really.distanceTo(bed.position()) - 0.5) < 1e-6, really + " " + bed.position());
             Vec3 back = b.logicalPose().transformPositionInverse(really);
             c.check("... and back", back.distanceTo(top) < 1e-5, back + " " + top);
             var p = c.player();
@@ -88,10 +90,10 @@ public final class TrailerBedCases {
             c.check("it faces the player on the deck", m.front == mods.eln.misc.Direction.ZN, m.front + "");
             BlockPos cable = on.relative(m.front.left().toEnumFacing()), source = cable.relative(m.front.left().toEnumFacing());
             // (the deck is three wide: the source goes behind the cable instead)
-            if (c.level().getBlockState(source.below()).isAir()) source = cable.relative(m.front.toEnumFacing());
+            if (!PlotGrid.inRoom(source)) source = cable.relative(m.front.toEnumFacing());
             c.placeSix(Wp10aCases.LV_CABLE, cable);
             c.setVolts((ElectricalSourceElement) c.placeSix(Ids.six("Electrical Source"), source), 50);
-            BlockPos k = a.offset(-1, 0, 2), k2 = a.offset(0, 0, 2);
+            BlockPos k = a.offset(-1, 0, PlotGrid.MIN_Z), k2 = a.offset(0, 0, PlotGrid.MIN_Z);
             c.forgetRoutes(p);
             c.withPlayerAt(p, really.add(1.5, 0, 0.5), YAW, 0, () -> c.holding(mods.eln.node.voxel.CableKitItem.kit(4,
                 new mods.eln.node.voxel.CableSpec(6, mods.eln.node.voxel.CableSpec.preset(4).colour()), 64), q -> {
@@ -122,6 +124,107 @@ public final class TrailerBedCases {
             c.check("an entity with an old one's id gets its bed too", again.bed() != null, "");
             again.onRemovedFromLevel();
             TrailerBed.followAll(c.level());
+            bed.discard();
+        }
+    }
+
+    /** What keeps a load, and the world round it, safe: the plot's bounds, what comes out of it, and what may not go in. */
+    static final class SafeBed implements TestCase {
+        TrailerBed bed;
+        BlockPos a;
+        int items;
+
+        public String name() {
+            return "trailer bed keeps its load safe";
+        }
+
+        public int width() {
+            return 6;
+        }
+
+        public int ticks() {
+            return 120;
+        }
+
+        private static List<net.minecraft.world.entity.item.ItemEntity> items(TestContext c, Vec3 at) {
+            return c.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(5));
+        }
+
+        public void build(TestContext c) {
+            bed = TrailerBed.TYPE.get().create(c.level(), EntitySpawnReason.COMMAND);
+            Vec3 at = Vec3.atBottomCenterOf(c.at(3, 1, 1));
+            bed.snapTo(at.x, at.y, at.z, 50, 0);
+            c.level().addFreshEntity(bed);
+            c.after(5, () -> {
+                var chunk = PlotGrid.chunk(bed.bed().plot);
+                c.level().getChunk(chunk.x(), chunk.z());
+                a = PlotGrid.anchor(bed.bed().plot);
+            });
+            c.after(20, () -> use(c));
+        }
+
+        private void use(TestContext c) {
+            var l = c.level();
+            Bed b = bed.bed();
+            c.check("no land in the plot", l.getBlockState(a.below()).isAir() && l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) == l.getMinY(),
+                l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, a.getX() + 5, a.getZ() + 5) + "");
+            c.check("empty", Plots.isEmpty(l, b.plot) && Plots.untouched(l, b.plot), "");
+            int floor = 0, edge = 0;
+            for (BlockPos p : PlotGrid.shell(b.plot)) {
+                if (l.getBlockState(p).is(Plots.FLOOR.get())) floor++;
+                if (l.getBlockState(p).is(Plots.EDGE.get())) edge++;
+            }
+            c.check("a 3 x 4 floor in edges on every side but below", floor == 12 && edge == 5 * 6 * 5 - 12 - 36, floor + " " + edge);
+            var p = c.player();
+            BlockPos side = a.offset(PlotGrid.HALF_X, 1, 0), chest = a.offset(0, 1, 0);
+            c.withPlayerAt(p, bed.position().add(0, 0, 2), 180, 0, () -> {
+                c.holding(new ItemStack(Items.STONE), q -> c.rightClick(q, side.below(), Direction.UP, Vec3.atBottomCenterOf(side)));
+                c.check("stone on the deck", l.getBlockState(side).is(net.minecraft.world.level.block.Blocks.STONE), l.getBlockState(side) + "");
+                c.check("no longer empty", !Plots.isEmpty(l, b.plot) && !Plots.untouched(l, b.plot), "");
+                c.holding(new ItemStack(Items.STONE), q -> c.rightClick(q, side, Direction.EAST, Vec3.atCenterOf(side).add(0.5, 0, 0)));
+                c.check("none past its edge", l.getBlockState(side.east()).is(Plots.EDGE.get()), l.getBlockState(side.east()) + "");
+                c.holding(new ItemStack(Items.WATER_BUCKET), q -> c.rightClick(q, side, Direction.UP, Vec3.atCenterOf(side).add(0, 0.5, 0)));
+                c.holding(new ItemStack(Items.TNT), q -> c.rightClick(q, side, Direction.UP, Vec3.atCenterOf(side).add(0, 0.5, 0)));
+                c.check("no TNT on it", l.getBlockState(side.above()).isAir(), l.getBlockState(side.above()) + "");
+                b.setOpen(l, false);
+                c.holding(new ItemStack(Items.STONE), q -> c.rightClick(q, side, Direction.UP, Vec3.atCenterOf(side).add(0, 0.5, 0)));
+                c.check("nor anything on the move", l.getBlockState(side.above()).isAir(), "");
+                b.setOpen(l, true);
+            });
+            // a full chest broken: its things come out at the trailer
+            l.setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+            if (l.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity e) e.setItem(3, new ItemStack(Items.DIAMOND, 5));
+            l.destroyBlock(chest, true);
+            for (var e : items(c, bed.position())) if (e.getItem().is(Items.DIAMOND) || e.getItem().is(Items.CHEST)) items += e.getItem().getCount();
+            c.check("the chest and its diamonds at the trailer", items == 6, items + "");
+            c.check("... and none in the plot", items(c, Vec3.atCenterOf(chest)).isEmpty(), items(c, Vec3.atCenterOf(chest)) + "");
+            // sand with nothing under it, and lit TNT
+            l.setBlockAndUpdate(chest.above(), net.minecraft.world.level.block.Blocks.SAND.defaultBlockState());
+            c.check("no lit TNT", !l.addFreshEntity(new net.minecraft.world.entity.item.PrimedTnt(l, chest.getX(), chest.getY(), chest.getZ(), null)), "");
+            // what a device feels is where the trailer stands
+            BlockPos real = BedCompanion.place(l, side);
+            c.check("... beside the trailer", real.closerToCenterThan(bed.position(), 4), real + "");
+            c.check("its warmth", mods.eln.sim.Ambient.celsius(l, side) == mods.eln.sim.Ambient.celsius(l, real), "");
+            var had = mods.eln.misc.Utils.windSource;
+            BlockPos[] asked = new BlockPos[1];
+            mods.eln.misc.Utils.windSource = (w, q) -> {
+                asked[0] = q;
+                return 7;
+            };
+            try {
+                mods.eln.misc.Utils.getWind(new Coordonate(side, l), 0);
+            } finally {
+                mods.eln.misc.Utils.windSource = had;
+            }
+            c.check("its wind", real.equals(asked[0]), asked[0] + "");
+        }
+
+        public void measure(TestContext c) {
+            boolean sand = items(c, bed.position()).stream().anyMatch(e -> e.getItem().is(Items.SAND));
+            c.check("falling sand came out as an item", sand && c.level().getBlockState(a.offset(0, 2, 0)).isAir(), c.level().getBlockState(a.offset(0, 1, 0)) + "");
+            for (var e : items(c, bed.position())) e.discard();
+            for (BlockPos p : PlotGrid.room(bed.bed().plot)) c.level().removeBlock(p, false);
+            c.check("empty again", Plots.isEmpty(c.level(), bed.bed().plot), "");
             bed.discard();
         }
     }

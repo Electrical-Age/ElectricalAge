@@ -401,7 +401,7 @@ public class Utils {
 
     private static float @org.jspecify.annotations.Nullable [] daylightAt(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos pos) {
         var src = daylightSource;
-        return src == null || world.isClientSide() ? null : src.apply(world, pos);
+        return src == null || world.isClientSide() ? null : src.apply(world, mods.eln.bed.BedCompanion.place(world, pos));
     }
 
     /** The EA descriptor behind a stack (1.12: of a damage sub-item), else the Item itself; null for empty stacks. */
@@ -427,6 +427,7 @@ public class Utils {
      * Watershed's wind map), scaled by height as EA's own wind, else EA's global wind at that height.
      */
     public static double getWind(Coordonate c, int dy) {
+        c = mods.eln.bed.BedCompanion.place(c);
         var src = windSource;
         int y = c.y + dy;
         if (src != null && c.getWorldExist()) {
@@ -707,7 +708,8 @@ public class Utils {
 
     /** {rain, thunder} 0..1 over pos's 16-block column (Baughn: EA's solar panels see Watershed's showers): the weather
      *  source's there, at most COLUMN_TICKS old, else the world's rain and thunder levels. */
-    public static double[] weatherAt(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos pos) {
+    public static double[] weatherAt(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos where) {
+        var pos = mods.eln.bed.BedCompanion.place(world, where);
         var src = weatherSource;
         if (src != null) {
             // (every panel asks twice a slow tick, and the source's lookup is not cheap; showers move slower than that)
@@ -724,7 +726,8 @@ public class Utils {
      * height (Watershed's wind is a map over x and z, the same at any height), and EA's height scaling is still each
      * caller's own. Without a source, getWind's own answer.
      */
-    public static double windNear(Coordonate c, int dy) {
+    public static double windNear(Coordonate at, int dy) {
+        Coordonate c = mods.eln.bed.BedCompanion.place(at);
         var src = windSource;
         if (src == null || !c.getWorldExist()) return getWind(c, dy);
         var world = c.world();

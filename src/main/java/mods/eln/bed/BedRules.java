@@ -1,0 +1,45 @@
+package mods.eln.bed;
+
+import mods.eln.Eln;
+import mods.eln.compat.Claims;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
+
+/** Who may use the blocks on a trailer, when, and what may be put there. Asked on the server, before a click on one does anything. */
+public final class BedRules {
+    private BedRules() {
+    }
+
+    /** What isn't used on a trailer: what would act on the far-off plot instead of the place where the trailer stands. */
+    public static final TagKey<Item> NOT_ON_TRAILERS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Eln.MODID, "not_on_trailers"));
+
+    private static Component no(String why) {
+        return Component.translatable("message.eln.trailer." + why);
+    }
+
+    /** Why this player may not click this block of a plot, or null: they may (with this in hand; breaking it, or using it). */
+    public static @Nullable Component refuses(ServerPlayer p, BlockPos pos, ItemStack held, InteractionHand hand, Direction side, boolean breaking) {
+        ServerLevel l = p.level();
+        Bed b = Beds.at(l, pos.getX() >> 4, pos.getZ() >> 4);
+        if (b == null) return no("gone");
+        if (!b.isOpen()) return no("moving");
+        if (!p.getUUID().equals(b.owner)) {
+            // as if the block stood where the trailer does
+            BlockPos at = BedCompanion.place(l, pos);
+            if (l.getServer().isUnderSpawnProtection(l, at, p) || !l.mayInteract(p, at) || Claims.forbids(p, hand, held, l, at, side, breaking)) return no("claimed");
+        }
+        if (!breaking && held.is(NOT_ON_TRAILERS)) return no("not_here");
+        b.users.add(p.getUUID());
+        return null;
+    }
+}
