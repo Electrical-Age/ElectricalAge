@@ -14,6 +14,7 @@ import mods.eln.node.transparent.TransparentNodeEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
@@ -48,11 +49,11 @@ public class PowerPostDescriptor extends TransparentNodeDescriptor implements Fr
     }
 
     /** In a trailer's headboard it is the box in the model (TrailerParts.headboard), at the deck's edge. */
-    private static final VoxelShape SOCKET = Block.box(3.4, 0, 0, 12.6, 10, 5);
+    private static final VoxelShape SOCKET = Block.box(3.4, 0, 0, 12.6, 10, 5), SOCKET_IN_BOARD = Shapes.or(SOCKET, Plots.HEADBOARD);
 
     @Override
     public @Nullable VoxelShape shapeAt(TransparentNodeEntity e, boolean collision) {
-        return PlotGrid.contains(e.getBlockPos()) ? SOCKET : null;
+        return PlotGrid.contains(e.getBlockPos()) ? collision ? SOCKET_IN_BOARD : SOCKET : null;
     }
 
     /** What holds a trailer's socket is the headboard. */

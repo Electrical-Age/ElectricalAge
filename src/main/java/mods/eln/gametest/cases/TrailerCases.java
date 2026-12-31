@@ -305,6 +305,9 @@ public final class TrailerCases {
             e.setPos(at(1, 0.5, 3));
             for (int i = 0; i < 20; i++) e.move(net.minecraft.world.entity.MoverType.SELF, at(0, 0, -0.1).subtract(at(0, 0, 0)));
             c.check("the headboard is solid beside its socket", Math.abs(on(e.position()).z - 2 - 3.6 / 16 - half) < 1e-3, on(e.position()) + "");
+            e.setPos(at(0, 0.7, 3));
+            for (int i = 0; i < 20; i++) e.move(net.minecraft.world.entity.MoverType.SELF, at(0, 0, -0.1).subtract(at(0, 0, 0)));
+            c.check("... and over it", Math.abs(on(e.position()).z - 2 - 3.6 / 16 - half) < 1e-3, on(e.position()) + "");
             // on the deck: up on a slab, and not through a block
             l.setBlockAndUpdate(a.offset(0, 1, 0), Blocks.STONE_SLAB.defaultBlockState());
             for (int y = 1; y < 3; y++) l.setBlockAndUpdate(a.offset(0, y, 1), Blocks.STONE.defaultBlockState());
@@ -515,6 +518,13 @@ public final class TrailerCases {
             c.check("hitched", t.hitched() && q.trailer() == t, "");
             q.discard();
             c.check("a bike that is gone lets its trailer go", !t.hitched(), "");
+            // parked behind a bike that stands a block higher
+            for (int x = 5; x < 8; x++) for (int z = 20; z < 23; z++) l.setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            QuadBike high = QuadBikeCases.spawn(c, c.at(6, 2, 21));
+            Trailer behind = TrailerBedCases.spawn(c, c.at(6, 1, 16), high.getYRot());
+            behind.hitch(high);
+            c.check("on its legs it stands as high as its bike", behind.standing() && Math.abs(behind.getY() - high.getY()) < 1e-3, behind.getY() + " " + high.getY());
+            high.discard();
             // the list of beds lost in a crash: the trailer knows its plot, but doesn't take another's
             Trailer back = loaded(c, PlotGrid.COUNT - 3, true), other = loaded(c, a.carried().bed().plot, true), copy = loaded(c, PlotGrid.COUNT - 4, false);
             mods.eln.bed.CarriedBed.followAll(l);
@@ -522,7 +532,7 @@ public final class TrailerCases {
             c.check("... but not one that is another's", other.carried().bed().plot != a.carried().bed().plot, "");
             c.check("... and a copy of one doesn't get it", copy.carried().bed().plot != PlotGrid.COUNT - 4, "");
             for (Trailer x : List.of(back, other, copy)) x.carried().giveUp();   // (the world may be used again)
-            for (Entity e : List.of(t, a, b, low, below, back, other, copy)) e.discard();
+            for (Entity e : List.of(t, a, b, low, below, back, other, copy, behind)) e.discard();
         }
 
         /** One loaded from a's data, with this plot saved as its own or as the one it was copied from's. */

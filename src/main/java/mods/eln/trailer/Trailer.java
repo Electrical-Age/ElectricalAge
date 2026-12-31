@@ -249,7 +249,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         Vec3 ball = ball(q.position(), q.getYRot()), at = hangs(ball, yaw, -getXRot(), getY());
         double ground = Double.NaN;
         for (int side = -1; side <= 1; side++) {
-            double g = Ground.at(level(), at.x + side * 1.3 * Towing.dirZ(yaw), at.z - side * 1.3 * Towing.dirX(yaw), getY() + 1.3, getY() - fall - 0.5);
+            double g = Ground.at(this, at.x + side * 1.3 * Towing.dirZ(yaw), at.z - side * 1.3 * Towing.dirX(yaw), getY() + 1.3, getY() - fall - 0.5);
             if (!Double.isNaN(g) && !(g <= ground)) ground = g;
         }
         fall = (fall + GRAVITY) * 0.98;
@@ -300,10 +300,10 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     /** The ground at this place on its frame (to the right, forward; blocks), a little over `from` down to three blocks under it. */
     private double ground(double right, double ahead, double from) {
         double yaw = getYRot(), fx = Towing.dirX(yaw), fz = Towing.dirZ(yaw);   // (its right is (-fz, fx))
-        return Ground.at(level(), getX() + ahead * fx - right * fz, getZ() + ahead * fz + right * fx, from + MAX_LIFT, from - 3);
+        return Ground.at(this, getX() + ahead * fx - right * fz, getZ() + ahead * fz + right * fx, from + MAX_LIFT, from - 3);
     }
 
-    /** Down on its legs, level, just over the highest ground under it: whether they can. Where it stands well already it stays, unless afresh. */
+    /** Down on its legs, level, just over the highest ground under it or as high as its bike stands: whether they can. Where it stands well already it stays, unless afresh. */
     private boolean park(ServerLevel l, boolean afresh) {
         AABB b = getBoundingBox();
         if (!l.hasChunksAt(Mth.floor(b.minX), Mth.floor(b.minZ), Mth.floor(b.maxX), Mth.floor(b.maxZ))) return standing();
@@ -312,7 +312,9 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         boolean stands = !Double.isNaN(u.leg);
         if (stands && (afresh || !standing() || u.frame > y + over + 1e-3 || u.wheels > y + 1e-3 || y - u.leg > reach + 1e-3)) {
             y = Double.isNaN(u.wheels) ? u.frame - over : Math.max(u.wheels, u.frame - over);
-            stands = y - u.leg <= reach && y <= getY() + MAX_LIFT;
+            // (its bike stands higher: up to that on its legs, for the coupler to stay on the ball)
+            if (bike() instanceof QuadBike q) y = Math.max(y, Math.min(q.getY(), Math.min(u.leg + reach, getY() + MAX_LIFT)));
+            stands = y - u.leg <= reach + 1e-6 && y <= getY() + MAX_LIFT;
         }
         if (stands) {
             setXRot(0);

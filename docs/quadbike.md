@@ -108,7 +108,8 @@ trailers except by `BedCarrier`, so another vehicle can carry a bed.
   through what it clips. 6 b/s (`towingSpeed`).
 - **It moves in the level's tick, not its own** (`CarriedBed.followAll`), as a mod that stops time cancels an entity's.
 - **Parked** (nobody drives) it stands level on its legs, up to 1.25 blocks up. Only then can the deck be used, and only then is it
-  solid. Where the legs don't reach, the deck is shut. Hitched and raised by what is under it, its drawbar stands over the ball.
+  solid. Behind a bike that stands higher it stands as high as that, if its legs reach. Where they don't reach the ground, the deck
+  is shut. Raised by what is under it, or too low for its legs, its drawbar stands over or under the ball until the next ride.
 - **Power:** the headboard is solid (`Plots.BOARD`), and its socket is a Vehicle Power Post in the plot's edge, before the middle of the front row. The hitched bike
   feeds it, also while driving, instead of a post nearby. It is put back if it is blown up, and a burnt one is replaced on
   hitching up.
