@@ -54,8 +54,6 @@
     "eln:tank_loading_station",
     "eln:iron_tank_minecart",
     "eln:alloy_tank_minecart",
-    "eln:iron_pressure_tank_car",
-    "eln:alloy_pressure_tank_car",
     "eln:electric_bike",
     "eln:terrain_bike",
     "eln:quad_bike",
@@ -68,6 +66,14 @@
     "eln:gasoline_bucket",
     "eln:residue_bucket",
     "eln:latex_bucket",
+    {
+      "id": "eln:iron_pressure_tank_car",
+      "required": false
+    },
+    {
+      "id": "eln:alloy_pressure_tank_car",
+      "required": false
+    },
     {
       "id": "stasisdelvers:stasis_tower",
       "required": false

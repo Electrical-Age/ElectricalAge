@@ -81,12 +81,14 @@ public class ElnItemTags extends ItemTagsProvider {
             + "cod_bucket salmon_bucket tropical_fish_bucket pufferfish_bucket axolotl_bucket tadpole_bucket ice item_frame glow_item_frame painting armor_stand minecart chest_minecart "
             + "furnace_minecart hopper_minecart tnt_minecart command_block_minecart bamboo chorus_flower red_mushroom brown_mushroom lead").split(" ")) t.add(vanilla(id));
         for (String id : ("auto_miner ground_radar ground_radar_with_goggles utility_pole utility_pole_w_dc_dc_converter robot_rail rail_dock rail_feeder robot_bogie tank_loading_station "
-            + "iron_tank_minecart alloy_tank_minecart iron_pressure_tank_car alloy_pressure_tank_car electric_bike terrain_bike quad_bike quad_bike_trailer quadcopter vehicle_power_post "
+            + "iron_tank_minecart alloy_tank_minecart electric_bike terrain_bike quad_bike quad_bike_trailer quadcopter vehicle_power_post "
             + "crude_oil_bucket heavyoil_bucket diesel_bucket gasoline_bucket residue_bucket latex_bucket").split(" ")) {
             var k = Identifier.fromNamespaceAndPath("eln", id);
             if (!BuiltInRegistries.ITEM.containsKey(k)) throw new IllegalStateException("not_on_trailers: no item " + k);
             t.add(ResourceKey.create(Registries.ITEM, k));
         }
+        // (these two exist only with trainmod; one missing required entry would empty the whole tag)
+        for (String id : List.of("iron_pressure_tank_car", "alloy_pressure_tank_car")) t.addOptional(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("eln", id)));
         for (String id : ("stasis_tower stasis_tower_segment lance_core temporal_accelerator chronal_accelerator chronal_damper wild_resonator rift_quern field_wagon_dock stilled_water stilled_lava").split(" "))
             t.addOptional(ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("stasisdelvers", id)));
         for (String kind : List.of("waystones", "sharestones", "portstones")) t.addOptionalTag(itemTag("waystones", kind));
