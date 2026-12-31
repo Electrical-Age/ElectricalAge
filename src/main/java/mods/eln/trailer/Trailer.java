@@ -565,13 +565,17 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     protected void addAdditionalSaveData(ValueOutput out) {
         super.addAdditionalSaveData(out);
         if (bikeId != null) out.store("bike", UUIDUtil.CODEC, bikeId);
+        // (whose and where too: a copy of this entity, or this one in another level, has no claim to the plot)
         out.putInt("plot", bed.plot());
+        out.store("plot_of", UUIDUtil.CODEC, getUUID());
+        out.store("plot_in", Level.RESOURCE_KEY_CODEC, level().dimension());
     }
 
     @Override
     protected void readAdditionalSaveData(ValueInput in) {
         super.readAdditionalSaveData(in);
         bikeId = in.read("bike", UUIDUtil.CODEC).orElse(null);
-        bed.had(in.getIntOr("plot", -1));
+        boolean its = in.read("plot_of", UUIDUtil.CODEC).filter(getUUID()::equals).isPresent() && in.read("plot_in", Level.RESOURCE_KEY_CODEC).filter(level().dimension()::equals).isPresent();
+        bed.had(its ? in.getIntOr("plot", -1) : -1);
     }
 }

@@ -149,11 +149,14 @@ public final class SolidDecks {
         return false;
     }
 
+    /** How far a client may be off about where a deck stands, blocks: it works that out from the bike as it sees it. */
+    private static final double OFF = 0.03;
+
     /** Does a move from one box to another end in a deck's block that it wasn't in (server: what a client says of itself)? */
     public static boolean entered(Entity e, AABB from, AABB to) {
         Level l = e.level();
         for (Deck d : decks)
-            if (d.level == l && d.near(to, 0, 0, 0) && !l.noBlockCollision(e, d.in(to).deflate(1e-3)) && l.noBlockCollision(e, d.in(from).deflate(1e-3))) return true;
+            if (d.level == l && d.near(to, 0, 0, 0) && !l.noBlockCollision(e, d.in(to).deflate(OFF)) && l.noBlockCollision(e, d.in(from).deflate(OFF))) return true;
         return false;
     }
 

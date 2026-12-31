@@ -509,19 +509,24 @@ public final class TrailerCases {
             q.discard();
             c.check("a bike that is gone lets its trailer go", !t.hitched(), "");
             // the list of beds lost in a crash: the trailer knows its plot, but doesn't take another's
-            Trailer back = loaded(c, PlotGrid.COUNT - 3), other = loaded(c, a.carried().bed().plot);
+            Trailer back = loaded(c, PlotGrid.COUNT - 3, true), other = loaded(c, a.carried().bed().plot, true), copy = loaded(c, PlotGrid.COUNT - 4, false);
             mods.eln.bed.CarriedBed.followAll(l);
             c.check("a trailer whose bed isn't listed gets its plot back", back.carried().bed().plot == PlotGrid.COUNT - 3, back.carried().bed().plot + "");
             c.check("... but not one that is another's", other.carried().bed().plot != a.carried().bed().plot, "");
-            for (Entity e : List.of(t, a, b, low, below, back, other)) e.discard();
+            c.check("... and a copy of one doesn't get it", copy.carried().bed().plot != PlotGrid.COUNT - 4, "");
+            for (Trailer x : List.of(back, other, copy)) x.carried().giveUp();   // (the world may be used again)
+            for (Entity e : List.of(t, a, b, low, below, back, other, copy)) e.discard();
         }
 
-        private Trailer loaded(TestContext c, int plot) {
+        /** One loaded from a's data, with this plot saved as its own or as the one it was copied from's. */
+        private Trailer loaded(TestContext c, int plot, boolean its) {
             Trailer x = ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get().create(c.level(), EntitySpawnReason.LOAD);
             var tag = c.saved(a);
+            java.util.UUID id = java.util.UUID.randomUUID();
             tag.putInt("plot", plot);
+            tag.store("UUID", net.minecraft.core.UUIDUtil.CODEC, id);
+            if (its) tag.store("plot_of", net.minecraft.core.UUIDUtil.CODEC, id);
             c.load(x, tag);
-            x.setUUID(java.util.UUID.randomUUID());
             c.level().addFreshEntity(x);
             return x;
         }
