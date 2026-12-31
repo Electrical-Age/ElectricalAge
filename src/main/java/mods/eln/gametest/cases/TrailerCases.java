@@ -38,6 +38,7 @@ public final class TrailerCases {
     public static void addTo(List<TestCase> l) {
         l.add(new Towed());
         l.add(new Falling());
+        l.add(new Ashore());
         l.add(new Parked());
         l.add(new SolidDeck());
         l.add(new PoweredDeck());
@@ -83,6 +84,49 @@ public final class TrailerCases {
             e.interact(q, InteractionHand.MAIN_HAND, Vec3.ZERO);
             return null;
         }));
+    }
+
+    /** Driven over an edge, past an island and out of the world with its bike, a trailer is back on the land it came from, room for a bike before it. */
+    static final class Ashore extends Case {
+        private static final int EDGE = 17;
+        Trailer t;
+        QuadBike q;
+        Player p;
+
+        public String id() {
+            return "trailer_back_from_the_void";
+        }
+
+        public int ticks() {
+            return 100;
+        }
+
+        public void build(TestContext c) {
+            for (int x = 7; x < 16; x++) for (int z = 0; z < EDGE; z++) c.level().setBlockAndUpdate(c.at(x, 5, z), Blocks.STONE.defaultBlockState());
+            for (int x = 8; x < 15; x++) for (int z = EDGE - 1; z < 22; z++) c.level().setBlockAndUpdate(c.at(x, 2, z), Blocks.STONE.defaultBlockState());
+            t = TrailerBedCases.spawn(c, c.at(11, 6, 3), 0);
+            q = QuadBikeCases.spawn(c, c.at(11, 6, 8));
+            c.after(10, () -> {
+                t.hitch(q);
+                p = c.mockPlayer("trailer", "edge", q, 2);
+                p.startRiding(q);
+            });
+            double end = c.at(0, 0, EDGE).getZ() + 2;
+            for (int i = 11; i < 85; i++) c.after(i, () -> {
+                q.setPos(q.getZ() < end ? q.position().add(0, 0, 0.25) : q.position().add(0, q.getY() > c.at(0, 3, 0).getY() + 0.2 ? -0.2 : 0, 0));
+            });
+            c.after(88, () -> q.setPos(q.position().with(Direction.Axis.Y, c.level().getMinY() - 10)));
+        }
+
+        public void measure(TestContext c) {
+            c.check("back on its land with its deck open", !t.hitched() && t.standing() && t.getY() == c.at(0, 6, 0).getY(), t.hitched() + " " + t.standing() + " " + (t.getY() - c.at(0, 6, 0).getY()));
+            double room = c.at(0, 0, EDGE).getZ() - coupler(t).z;
+            c.check("... a bike can stand before it", room > 1, room + "");
+            p.stopRiding();
+            p.discard();
+            t.discard();
+            q.discard();
+        }
     }
 
     /** Nothing under it, a trailer comes down: with its bike, whose driver got off in the air, or alone. */

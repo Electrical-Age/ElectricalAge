@@ -87,7 +87,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     private double bikeX = Double.NaN, bikeY, bikeZ, bikeYaw;
     /** Server: for how many ticks its bike hasn't moved. */
     private int still;
-    /** Server: where it last stood or rolled on ground, and its heading there. */
+    /** Server: where it last stood, or could have with its bike on the ground before it, and its heading there. */
     private @Nullable Vec3 ashore;
     private float ashoreYaw;
     private @Nullable Player drove;
@@ -271,10 +271,6 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         setYRot(yaw);
         setXRot((float) -tilt);
         setPos(hangs(ball, yaw, tilt, held));
-        if (held >= ground - 1e-3) {   // (false for NaN; not what it is dragged down through)
-            ashore = position();
-            ashoreYaw = yaw;
-        }
     }
 
     /** What is under a parked trailer: the highest under its frame, where its wheels stand, the lowest under a leg (NaN: nothing). */
@@ -349,12 +345,16 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
 
     /** Does this bike stand on something? */
     private static boolean isDown(QuadBike q) {
-        return q.onGround() || !q.level().noBlockCollision(q, q.getBoundingBox().move(0, -0.1, 0));
+        return q.onGround() || onBlocks(q);
+    }
+
+    private static boolean onBlocks(QuadBike q) {
+        return !q.level().noBlockCollision(q, q.getBoundingBox().move(0, -0.1, 0));
     }
 
     /** Not on its legs, and its bike without a driver still falls or rolls, or it does itself? (A bike in the air for a second without falling is held there.) */
     private boolean goesOn(QuadBike q) {
-        return !standing() && (fall > 0 || still < 1 || still < 20 && !isDown(q));
+        return !standing() && (fall > 0 || still < 10 || still < 20 && !isDown(q));
     }
 
     /** What it would stand on without its legs: the height of that, or NaN: nothing within three blocks. */
@@ -396,12 +396,6 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     }
 
     private void serverCarry(ServerLevel l, @Nullable QuadBike q) {
-        if (q != null) {
-            if (q.position().distanceTo(position()) > L + Towing.BALL + MAX_LIFT + LOST) {
-                letGo();
-                q = null;
-            } else entityData.set(DATA_BIKE, q.getId());
-        }
         if (q != null && ashore != null && q.getY() < l.getMinY() - 4) {   // (into the void: it doesn't go with it)
             letGo();
             q = null;
@@ -409,6 +403,12 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
             setPos(ashore);
             entityData.set(DATA_TOWED, false);
             park(l, true);
+        }
+        if (q != null) {
+            if (q.position().distanceTo(position()) > L + Towing.BALL + MAX_LIFT + LOST) {
+                letGo();
+                q = null;
+            } else entityData.set(DATA_BIKE, q.getId());
         }
         still = q == null || !(q.position().distanceTo(new Vec3(bikeX, bikeY, bikeZ)) <= 0.005) ? 0 : still + 1;   // (false for NaN)
         Player p = q != null && q.getControllingPassenger() instanceof Player d ? d : null;
@@ -428,6 +428,10 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
                 swing = 0;
             }
             hang(q, yaw);
+            if ((l.getGameTime() + getId()) % 10 == 0 && fall == 0 && Math.abs(getXRot()) < MAX_TILT - 5 && onBlocks(q) && fitsHere()) {
+                ashore = position();
+                ashoreYaw = yaw;
+            }
         } else if (towed() || !parked) {
             parked = true;
             boolean afresh = towed();
