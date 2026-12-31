@@ -47,6 +47,8 @@ public final class TrailerBed extends Entity {
     /** Players who see the bed, and those of them who have its plot. */
     private final Set<ServerPlayer> watching = new HashSet<>(), shown = new HashSet<>();
     private @Nullable Bed bed;
+    private boolean ticket;
+    private static final Set<TrailerBed> LOADED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public TrailerBed(EntityType<? extends TrailerBed> type, Level level) {
         super(type, level);
@@ -56,6 +58,9 @@ public final class TrailerBed extends Entity {
 
     public static void register(IEventBus modBus) {
         TYPES.register(modBus);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.tick.LevelTickEvent.Post.class, e -> {
+            for (TrailerBed b : LOADED) if (b.level() == e.getLevel()) b.follow();
+        });
     }
 
     /** Its bed, once it has one. */
@@ -67,11 +72,16 @@ public final class TrailerBed extends Entity {
         return Bed.pose(plot, position(), getYRot(), getXRot());
     }
 
-    @Override
-    public void tick() {
-        super.tick();
+    /** Each tick of its level, not its own: a mod that stops an entity's time must not lose its blocks their place. */
+    private void follow() {
         if (level() instanceof ServerLevel l) serverTick(l);
         else clientTick();
+    }
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        LOADED.add(this);
     }
 
     private void clientTick() {
@@ -93,7 +103,8 @@ public final class TrailerBed extends Entity {
         }
         if (bed.moveTo(pose(bed.plot))) beds.setDirty();
         ChunkPos c = PlotGrid.chunk(bed.plot);
-        if (tickCount % 100 == 1) l.getChunkSource().addTicketWithRadius(TicketType.PORTAL, c, 2);
+        if (l.getGameTime() % 100 == 0 || !ticket) l.getChunkSource().addTicketWithRadius(TicketType.PORTAL, c, 2);
+        ticket = true;
         LevelChunk chunk = l.getChunkSource().getChunkNow(c.x(), c.z());
         if (chunk == null) return;
         BlockPos a = PlotGrid.anchor(bed.plot);
@@ -127,6 +138,7 @@ public final class TrailerBed extends Entity {
     @Override
     public void onRemovedFromLevel() {
         super.onRemovedFromLevel();
+        LOADED.remove(this);
         if (level().isClientSide() && bed != null) Beds.CLIENT.remove(bed.plot, bed);
     }
 
