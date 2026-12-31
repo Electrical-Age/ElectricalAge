@@ -215,7 +215,7 @@ public class CableAirTest {
         assertNull(r.error);
         CableHang.Laid hung = null;
         long us = Long.MAX_VALUE;
-        for (int rep = 0; rep < 12; rep++) {   // (warm; the best of a dozen, as other builds share the machine)
+        for (int rep = 0; rep < 12; rep++) {   // (warm, about 6 ms; the best of a dozen, as other builds share the machine: up to 25 ms seen beside them)
             long t0 = System.nanoTime();
             hung = CableHang.laid(sp, LV, r.steps);
             us = Math.min(us, (System.nanoTime() - t0) / 1000);
@@ -231,7 +231,7 @@ public class CableAirTest {
         // deeper and deeper from each edge to the middle (no lift, no kink near the edges)
         for (double x = 48; x < 56; x += 1) assertTrue(yAtX(h, x + 1) <= yAtX(h, x) + 0.02, "steadily deeper from the west edge at " + x + ":" + ys);
         for (double x = 64; x > 56; x -= 1) assertTrue(yAtX(h, x - 1) <= yAtX(h, x) + 0.02, "steadily deeper from the east edge at " + x + ":" + ys);
-        assertTrue(us < 20_000, "warm, " + us + " us");
+        assertTrue(us < 60_000, "warm, " + us + " us");
         for (int i = 0; i < h.pts().size(); i++)
             assertFalse(CableHang.blocked(sp, h.pts().get(i), h.nrm().get(i)), "a node inside a block: " + java.util.Arrays.toString(h.pts().get(i)));
         int drawn = 0;

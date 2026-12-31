@@ -121,7 +121,8 @@ public final class TrailerCases {
         public void measure(TestContext c) {
             c.check("back on its land with its deck open", !t.hitched() && t.standing() && t.getY() == c.at(0, 6, 0).getY(), t.hitched() + " " + t.standing() + " " + (t.getY() - c.at(0, 6, 0).getY()));
             double room = c.at(0, 0, EDGE).getZ() - coupler(t).z;
-            c.check("... a bike can stand before it", room > 1, room + "");
+            // (where its bike last stood, if only with its hind edge, up to ten ticks back: 0.49 to about 3 blocks)
+            c.check("... a bike can stand before it", room > mods.eln.trailer.Towing.BALL - QuadBike.WIDTH / 2 - 0.01, room + "");
             p.stopRiding();
             p.discard();
             t.discard();
