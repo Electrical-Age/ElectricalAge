@@ -84,7 +84,12 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     /** Server: what the driver's client last said its heading is (NaN: nothing new), and how much it may have swung since. */
     private double said = Double.NaN, swing;
     /** Server: the bike's place and heading a tick ago, and a player to tell why the deck can't be used. */
-    private double bikeX = Double.NaN, bikeZ, bikeYaw;
+    private double bikeX = Double.NaN, bikeY, bikeZ, bikeYaw;
+    /** Server: for how many ticks its bike hasn't moved. */
+    private int still;
+    /** Server: where it last stood or rolled on ground, and its heading there. */
+    private @Nullable Vec3 ashore;
+    private float ashoreYaw;
     private @Nullable Player drove;
     /** The place, heading and tilt a tick ago, and whether it was drawn from the bike then (client). */
     private Vec3 posO = Vec3.ZERO, posNow = Vec3.ZERO;
@@ -175,6 +180,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     public void letGo() {
         if (level().isClientSide() || bikeId == null) return;
         bikeId = null;
+        fall = 0;
         entityData.set(DATA_BIKE, -1);
         playSound(SoundEvents.CHAIN_BREAK, 0.8f, 0.8f);
     }
@@ -257,6 +263,8 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         if (y <= ground) {   // (false for NaN)
             y = Math.min(ground, getY() + CLIMB);
             fall = 0;
+            ashore = at.with(net.minecraft.core.Direction.Axis.Y, ground);
+            ashoreYaw = yaw;
         }
         // no further up or down than the drawbar lets it: it is dragged through what is in the way
         double coupler = q.getY() + TrailerShape.HITCH_Y / 16.0 - AXLE, held = Math.clamp(y, coupler - couplerUp(MAX_TILT), coupler - couplerUp(-MAX_TILT));
@@ -320,34 +328,46 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         double up = q != null && isDown(q) ? Math.min(q.getY(), Math.min(u.leg + reach, y + MAX_LIFT)) : Double.NaN;
         if (stands && (afresh || up > y + 1e-3 || !standing() || u.frame > y + over + 1e-3 || u.wheels > y + 1e-3 || y - u.leg > reach + 1e-3)) {
             y = Double.isNaN(u.wheels) ? u.frame - over : Math.max(u.wheels, u.frame - over);
-            if (up > y) y = up;   // (false for NaN)
+            if (up > y) {   // (false for NaN; not into what is above the ground it sees from here)
+                Under v = under(up);
+                if (!(v.frame > up + over + 1e-3 || v.wheels > up + 1e-3)) y = up;
+            }
             stands = y - u.leg <= reach + 1e-6 && y <= getY() + MAX_LIFT;
         }
         if (stands) {
             setXRot(0);
             setPos(getX(), y, getZ());
+            fall = 0;
+            ashore = position();
+            ashoreYaw = getYRot();
         } else setPos(was);
         entityData.set(DATA_STANDING, stands);
         return stands;
     }
 
-    /** Does this bike stand on something (or swim), rather than fall? */
+    /** Does this bike stand on something? */
     private static boolean isDown(QuadBike q) {
-        return q.onGround() || q.isInLiquid() || !q.level().noBlockCollision(q, q.getBoundingBox().move(0, -0.1, 0));
+        return q.onGround() || !q.level().noBlockCollision(q, q.getBoundingBox().move(0, -0.1, 0));
     }
 
-    /** Is a hitched bike without a driver still falling or rolling? */
+    /** Not on its legs, and its bike without a driver still falls or rolls, or it does itself? (A bike in the air for a second without falling is held there.) */
     private boolean goesOn(QuadBike q) {
-        return towed() && (!isDown(q) || !Double.isNaN(bikeX) && Math.hypot(q.getX() - bikeX, q.getZ() - bikeZ) > 0.005);
+        return !standing() && (fall > 0 || still < 1 || still < 20 && !isDown(q));
+    }
+
+    /** What it would stand on without its legs: the height of that, or NaN: nothing within three blocks. */
+    private double support() {
+        Under u = under(getY());
+        double frame = u.frame - TrailerShape.CLEARANCE / 16.0;
+        return Double.isNaN(u.wheels) ? frame : Math.max(u.wheels, frame);
     }
 
     /** Alone with nothing under it, it falls; where there is no ground at all it stays. */
     private void drop(ServerLevel l) {
         AABB b = getBoundingBox();
         if (!l.hasChunksAt(Mth.floor(b.minX), Mth.floor(b.minZ), Mth.floor(b.maxX), Mth.floor(b.maxZ))) return;
-        Under u = under(getY());
-        double on = Double.isNaN(u.wheels) ? u.frame - TrailerShape.CLEARANCE / 16.0 : Math.max(u.wheels, u.frame - TrailerShape.CLEARANCE / 16.0);
-        if (on >= getY() - 1e-3 || fall == 0 && Double.isNaN(Ground.at(this, getX(), getZ(), getY(), l.getMinY()))) {
+        double on = support();
+        if (on >= getY() - 1e-3 || Double.isNaN(on) && Double.isNaN(Ground.at(this, getX(), getZ(), getY(), l.getMinY()))) {
             fall = 0;
             return;
         }
@@ -380,6 +400,15 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
                 q = null;
             } else entityData.set(DATA_BIKE, q.getId());
         }
+        if (q != null && ashore != null && q.getY() < l.getMinY() - 4) {   // (into the void: it doesn't go with it)
+            letGo();
+            q = null;
+            setYRot(ashoreYaw);
+            setPos(ashore);
+            entityData.set(DATA_TOWED, false);
+            park(l, true);
+        }
+        still = q == null || !(q.position().distanceTo(new Vec3(bikeX, bikeY, bikeZ)) <= 0.005) ? 0 : still + 1;   // (false for NaN)
         Player p = q != null && q.getControllingPassenger() instanceof Player d ? d : null;
         if (p != null || q != null && goesOn(q)) {
             if (!towed()) {
@@ -406,12 +435,13 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
             drove = null;
         } else if (bikeId == null && !standing() && fall != 0) drop(l);
         else if ((l.getGameTime() + getId()) % LOOK_EVERY == 0 && !park(l, false)) {
-            if (q != null) hang(q, getYRot());   // (what it stood on is gone)
+            if (q != null) fall = support() >= getY() - 1e-3 ? 0 : 1e-3;   // (what it stood on is gone: goesOn)
             else if (bikeId == null) drop(l);
         }
         if (q == null) bikeX = Double.NaN;
         else {
             bikeX = q.getX();
+            bikeY = q.getY();
             bikeZ = q.getZ();
             bikeYaw = q.getYRot();
         }

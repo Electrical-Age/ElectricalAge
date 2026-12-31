@@ -85,12 +85,12 @@ public final class TrailerCases {
         }));
     }
 
-    /** Hitched by a click on its drawbar, towed round a bend and up a step, its load on it; its deck is shut meanwhile, and open once the driver is off. */
     /** Nothing under it, a trailer comes down: with its bike, whose driver got off in the air, or alone. */
     static final class Falling extends Case {
-        Trailer t, alone;
-        QuadBike q;
+        Trailer t, alone, over;
+        QuadBike q, high;
         double off;
+        int shut;
 
         public String id() {
             return "trailer_comes_down";
@@ -104,6 +104,15 @@ public final class TrailerCases {
             q = QuadBikeCases.spawn(c, c.at(6, 1, 12));
             t = TrailerBedCases.spawn(c, c.at(6, 1, 7), 0);
             alone = TrailerBedCases.spawn(c, c.at(16, 5, 8), 0);
+            // over a wall, which would be in its way as high as its bike
+            for (int x = 16; x < 19; x++) for (int z = 20; z < 23; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            high = QuadBikeCases.spawn(c, c.at(17, 2, 21));
+            over = TrailerBedCases.spawn(c, c.at(17, 1, 16), 0);
+            c.after(10, () -> {
+                for (int y = 1; y < 3; y++) c.level().setBlockAndUpdate(c.at(17, y, 16), Blocks.STONE.defaultBlockState());
+                over.hitch(high);
+            });
+            for (int i = 12; i < 95; i++) c.after(i, () -> shut += over.standing() ? 0 : 1);
             c.after(10, () -> {
                 t.hitch(q);
                 Player p = c.mockPlayer("trailer", "jumper", q, 2);
@@ -124,10 +133,22 @@ public final class TrailerCases {
             c.check("the trailer too, on its legs, its coupler on the ball", t.standing() && !t.towed() && t.getY() == y && coupler(t).distanceTo(ball(q)) < 0.02, t.standing() + " " + (t.getY() - y) + " " + coupler(t).distanceTo(ball(q)));
             c.check("... all the way", off < 0.5, off + "");
             c.check("one without a bike comes down as well", alone.standing() && alone.getY() == y && alone.carried().bed().isOpen(), alone.getY() - y + "");
-            for (Entity e : List.of(t, q, alone)) e.discard();
+            c.check("it stays on its legs over a wall", shut == 0, shut + "");
+            // the bike out of the world (through the test world's ground, on which the trailer is left)
+            Player p = c.mockPlayer("trailer", "faller", q, 2);
+            p.startRiding(q);
+            for (int i = 0; i < 400 && t.hitched(); i++) {
+                q.setPos(q.position().add(0, -2, 0));
+                mods.eln.bed.CarriedBed.followAll(c.level());
+            }
+            c.check("it doesn't follow its bike into the void", !t.hitched() && t.standing() && t.getY() >= c.level().getMinY() && q.getY() < c.level().getMinY(), t.hitched() + " " + (t.getY() - y) + " " + q.getY());
+            p.stopRiding();
+            p.discard();
+            for (Entity e : List.of(t, q, alone, over, high)) e.discard();
         }
     }
 
+    /** Hitched by a click on its drawbar, towed round a bend and up a step, its load on it; its deck is shut meanwhile, and open once the driver is off. */
     static final class Towed extends Case {
         Trailer t;
         QuadBike q;
