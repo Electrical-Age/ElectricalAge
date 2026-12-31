@@ -37,6 +37,7 @@ public final class TrailerCases {
 
     public static void addTo(List<TestCase> l) {
         l.add(new Towed());
+        l.add(new Falling());
         l.add(new Parked());
         l.add(new SolidDeck());
         l.add(new PoweredDeck());
@@ -85,6 +86,48 @@ public final class TrailerCases {
     }
 
     /** Hitched by a click on its drawbar, towed round a bend and up a step, its load on it; its deck is shut meanwhile, and open once the driver is off. */
+    /** Nothing under it, a trailer comes down: with its bike, whose driver got off in the air, or alone. */
+    static final class Falling extends Case {
+        Trailer t, alone;
+        QuadBike q;
+        double off;
+
+        public String id() {
+            return "trailer_comes_down";
+        }
+
+        public int ticks() {
+            return 100;
+        }
+
+        public void build(TestContext c) {
+            q = QuadBikeCases.spawn(c, c.at(6, 1, 12));
+            t = TrailerBedCases.spawn(c, c.at(6, 1, 7), 0);
+            alone = TrailerBedCases.spawn(c, c.at(16, 5, 8), 0);
+            c.after(10, () -> {
+                t.hitch(q);
+                Player p = c.mockPlayer("trailer", "jumper", q, 2);
+                p.startRiding(q);
+                mods.eln.bed.CarriedBed.followAll(c.level());
+                q.setPos(q.position().add(0, 5, 0.5));
+                mods.eln.bed.CarriedBed.followAll(c.level());
+                c.check("up in the air with it", t.towed() && t.getY() > c.at(0, 2, 0).getY(), t.getY() + "");
+                p.stopRiding();
+                p.discard();
+            });
+            for (int i = 12; i < 60; i++) c.after(i, () -> off = Math.max(off, t.towed() ? coupler(t).distanceTo(ball(q)) : 0));
+        }
+
+        public void measure(TestContext c) {
+            double y = c.at(0, 1, 0).getY();
+            c.check("the bike is down", q.getY() == y, q.getY() - y + "");
+            c.check("the trailer too, on its legs, its coupler on the ball", t.standing() && !t.towed() && t.getY() == y && coupler(t).distanceTo(ball(q)) < 0.02, t.standing() + " " + (t.getY() - y) + " " + coupler(t).distanceTo(ball(q)));
+            c.check("... all the way", off < 0.5, off + "");
+            c.check("one without a bike comes down as well", alone.standing() && alone.getY() == y && alone.carried().bed().isOpen(), alone.getY() - y + "");
+            for (Entity e : List.of(t, q, alone)) e.discard();
+        }
+    }
+
     static final class Towed extends Case {
         Trailer t;
         QuadBike q;

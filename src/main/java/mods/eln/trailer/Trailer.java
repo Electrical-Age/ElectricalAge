@@ -306,12 +306,18 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     /** Down on its legs, level, just over the highest ground under it or as high as its bike stands: whether they can. Where it stands well already it stays, unless afresh. */
     private boolean park(ServerLevel l, boolean afresh) {
         AABB b = getBoundingBox();
+        Vec3 was = position();
+        QuadBike q = bike();
         if (!l.hasChunksAt(Mth.floor(b.minX), Mth.floor(b.minZ), Mth.floor(b.maxX), Mth.floor(b.maxZ))) return standing();
+        if (afresh && q != null) {   // (level, its coupler is a little further from its middle)
+            Vec3 at = hangs(ball(q.position(), q.getYRot()), getYRot(), 0, getY());
+            setPos(at);
+        }
         Under u = under(getY());
         double over = TrailerShape.CLEARANCE / 16.0, reach = TrailerShape.LEG_REACH / 16.0, y = getY();
         boolean stands = !Double.isNaN(u.leg);
         // (its bike stands higher: up to that on its legs, for the coupler to stay on the ball)
-        double up = bike() instanceof QuadBike q && !l.noBlockCollision(q, q.getBoundingBox().move(0, -0.1, 0)) ? Math.min(q.getY(), Math.min(u.leg + reach, y + MAX_LIFT)) : Double.NaN;
+        double up = q != null && isDown(q) ? Math.min(q.getY(), Math.min(u.leg + reach, y + MAX_LIFT)) : Double.NaN;
         if (stands && (afresh || up > y + 1e-3 || !standing() || u.frame > y + over + 1e-3 || u.wheels > y + 1e-3 || y - u.leg > reach + 1e-3)) {
             y = Double.isNaN(u.wheels) ? u.frame - over : Math.max(u.wheels, u.frame - over);
             if (up > y) y = up;   // (false for NaN)
@@ -320,9 +326,39 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         if (stands) {
             setXRot(0);
             setPos(getX(), y, getZ());
-        }
+        } else setPos(was);
         entityData.set(DATA_STANDING, stands);
         return stands;
+    }
+
+    /** Does this bike stand on something (or swim), rather than fall? */
+    private static boolean isDown(QuadBike q) {
+        return q.onGround() || q.isInLiquid() || !q.level().noBlockCollision(q, q.getBoundingBox().move(0, -0.1, 0));
+    }
+
+    /** Is a hitched bike without a driver still falling or rolling? */
+    private boolean goesOn(QuadBike q) {
+        return towed() && (!isDown(q) || !Double.isNaN(bikeX) && Math.hypot(q.getX() - bikeX, q.getZ() - bikeZ) > 0.005);
+    }
+
+    /** Alone with nothing under it, it falls; where there is no ground at all it stays. */
+    private void drop(ServerLevel l) {
+        AABB b = getBoundingBox();
+        if (!l.hasChunksAt(Mth.floor(b.minX), Mth.floor(b.minZ), Mth.floor(b.maxX), Mth.floor(b.maxZ))) return;
+        Under u = under(getY());
+        double on = Double.isNaN(u.wheels) ? u.frame - TrailerShape.CLEARANCE / 16.0 : Math.max(u.wheels, u.frame - TrailerShape.CLEARANCE / 16.0);
+        if (on >= getY() - 1e-3 || fall == 0 && Double.isNaN(Ground.at(this, getX(), getZ(), getY(), l.getMinY()))) {
+            fall = 0;
+            return;
+        }
+        fall = Math.min(2, (fall + GRAVITY) * 0.98);   // (under looks three blocks down)
+        double y = getY() - fall;
+        if (y <= on) {   // (false for NaN)
+            y = on;
+            fall = 0;
+        }
+        setPos(getX(), y, getZ());
+        if (fall == 0) park(l, true);
     }
 
     @Override
@@ -344,14 +380,15 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
                 q = null;
             } else entityData.set(DATA_BIKE, q.getId());
         }
-        if (q != null && q.getControllingPassenger() instanceof Player p) {
+        Player p = q != null && q.getControllingPassenger() instanceof Player d ? d : null;
+        if (p != null || q != null && goesOn(q)) {
             if (!towed()) {
                 entityData.set(DATA_TOWED, true);
                 entityData.set(DATA_STANDING, false);
                 fall = swing = 0;
                 said = Double.NaN;
             }
-            drove = p;
+            if (p != null) drove = p;
             if (!Double.isNaN(bikeX)) swing = Math.min(90, swing + Towing.swing(Math.hypot(q.getX() - bikeX, q.getZ() - bikeZ), Mth.wrapDegrees(q.getYRot() - bikeYaw)));
             float yaw = getYRot();
             if (!Double.isNaN(said)) {
@@ -363,10 +400,15 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         } else if (towed() || !parked) {
             parked = true;
             boolean afresh = towed();
+            fall = 0;
             entityData.set(DATA_TOWED, false);
             if (!park(l, afresh) && drove != null) drove.sendOverlayMessage(Component.translatable("message.eln.trailer.uneven"));
             drove = null;
-        } else if ((l.getGameTime() + getId()) % LOOK_EVERY == 0) park(l, false);
+        } else if (bikeId == null && !standing() && fall != 0) drop(l);
+        else if ((l.getGameTime() + getId()) % LOOK_EVERY == 0 && !park(l, false)) {
+            if (q != null) hang(q, getYRot());   // (what it stood on is gone)
+            else if (bikeId == null) drop(l);
+        }
         if (q == null) bikeX = Double.NaN;
         else {
             bikeX = q.getX();
