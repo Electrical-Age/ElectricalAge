@@ -210,7 +210,7 @@ public final class TrailerBedCases {
                 if (l.getBlockState(p).is(Plots.FLOOR.get())) floor++;
                 if (l.getBlockState(p).is(Plots.EDGE.get())) edge++;
             }
-            c.check("a 3 x 4 floor in edges on every side but below", floor == 12 && edge == 5 * 6 * 5 - 12 - 36, floor + " " + edge);
+            c.check("a 3 x 4 floor in edges on every side but below, and the socket", floor == 12 && edge == 5 * 6 * 5 - 12 - 36 - 1 && !l.getBlockState(mods.eln.trailer.HeadboardSocket.at(b.plot)).isAir(), floor + " " + edge);
             var p = c.player();
             BlockPos side = a.offset(PlotGrid.HALF_X, 1, 0), chest = a.offset(0, 1, 0);
             c.withPlayerAt(p, bed.position().add(0, 0, 2), 180, 0, () -> {

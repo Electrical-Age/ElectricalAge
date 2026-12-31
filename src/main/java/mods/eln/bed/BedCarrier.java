@@ -12,6 +12,9 @@ public interface BedCarrier {
     /** Does it stand still and level: may its deck be used and walked on? */
     boolean standing();
 
+    /** Why its deck is shut when it isn't standing (message.eln.trailer.*). */
+    String shut();
+
     /** Where its deck is (Bed.pose), at this part of a tick on a client; 1 on a server. */
     Pose3d deck(int plot, float partial);
 }

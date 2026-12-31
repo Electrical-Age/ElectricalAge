@@ -2,6 +2,7 @@ package mods.eln.quadbike;
 
 import mods.eln.api.element.ElementMachine;
 import mods.eln.api.element.Machines;
+import mods.eln.bed.PlotGrid;
 import mods.eln.compat.jade.ProbeLines;
 import mods.eln.fluid.FluidPlacement;
 import mods.eln.i18n.I18N;
@@ -18,6 +19,7 @@ import mods.eln.sim.ElectricalLoad;
 import mods.eln.sim.ThermalLoad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -43,6 +45,24 @@ public class PowerPostElement extends TransparentNodeElement implements MachineP
     public PowerPostElement(TransparentNode node, TransparentNodeDescriptor d) {
         super(node, d);
         machine = Machines.forElement(this, PowerPostDescriptor.spec());
+    }
+
+    // ---- in a trailer
+
+    /** Is it the socket in a trailer's headboard (HeadboardSocket), not a post of its own? */
+    public boolean isSocket() {
+        return PlotGrid.contains(pos());
+    }
+
+    /** A trailer's part drops nothing. */
+    @Override
+    public ItemStack getDropItemStack() {
+        return isSocket() ? ItemStack.EMPTY : super.getDropItemStack();
+    }
+
+    @Override
+    public Direction[] fronts() {
+        return isSocket() ? new Direction[]{front} : FluidPlacement.horizontal();
     }
 
     // ---- the vehicle's side
@@ -89,7 +109,7 @@ public class PowerPostElement extends TransparentNodeElement implements MachineP
     }
 
     /** The vehicle's energy for this tick (J, 0 when it has none; it stays connected); what the post took. */
-    double give(Entity v, double joules) {
+    public double give(Entity v, double joules) {
         vehicle = v;
         heard = v.level().getGameTime();
         if (machine.bufferJoules() <= machine.bufferCapacityJoules() / 2) filling = true;

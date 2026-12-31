@@ -39,7 +39,8 @@ public final class BedRules {
         ServerLevel l = p.level();
         Bed b = Beds.at(l, pos.getX() >> 4, pos.getZ() >> 4);
         if (b == null) return no("gone");
-        if (!b.isOpen()) return no("moving");
+        if (!b.isOpen()) return no(l.getEntity(b.getUniqueId()) instanceof BedCarrier c ? c.shut() : "gone");
+        if (breaking && !PlotGrid.inRoom(pos)) return no("part");
         // as if the block stood where the trailer does
         Component out = keepsOut(p, b.owner, BedCompanion.place(l, pos), held, hand, side, breaking);
         if (out != null) return out;

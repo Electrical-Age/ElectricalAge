@@ -128,6 +128,7 @@ public class ElnLang extends LanguageProvider {
         add("message.eln.trailer.loaded", "Clear the deck first");
         add("message.eln.trailer.gone", "This trailer is gone");
         add("message.eln.trailer.moving", "Park the trailer first");
+        add("message.eln.trailer.part", "That's part of the trailer");
         add("message.eln.trailer.claimed", "You can't use a trailer in this claim");
         add("message.eln.trailer.not_here", "That can't go on a trailer");
         add("message.eln.quad_bike.no_fuel", "No fuel");

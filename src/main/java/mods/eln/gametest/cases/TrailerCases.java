@@ -1,13 +1,20 @@
 package mods.eln.gametest.cases;
 
+import mods.eln.Eln;
+import mods.eln.bed.BedRules;
 import mods.eln.bed.PlotGrid;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
+import mods.eln.node.transparent.TransparentNode;
+import mods.eln.node.transparent.TransparentNodeItem;
+import mods.eln.quadbike.PowerPostElement;
 import mods.eln.quadbike.QuadBike;
 import mods.eln.registry.ElnRegistry;
+import mods.eln.trailer.HeadboardSocket;
 import mods.eln.trailer.Towing;
 import mods.eln.trailer.Trailer;
 import mods.eln.trailer.TrailerShape;
+import mods.eln.transparentnode.electricalmachine.ElectricalMachineElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
@@ -32,6 +39,7 @@ public final class TrailerCases {
         l.add(new Towed());
         l.add(new Parked());
         l.add(new SolidDeck());
+        l.add(new PoweredDeck());
     }
 
     abstract static class Case implements TestCase {
@@ -334,6 +342,101 @@ public final class TrailerCases {
             gone.move(net.minecraft.world.entity.MoverType.SELF, new Vec3(0, -3, 0));
             c.check("without the trailer there is no deck", Math.abs(gone.getY() - t.getY()) < 1e-3, on(gone.position()) + "");
             gone.discard();
+        }
+    }
+
+    /** The headboard's socket feeds the deck from the engine of the bike in front, parked and driving; it is part of the trailer. */
+    static final class PoweredDeck extends Case {
+        Trailer t;
+        QuadBike q;
+        Player driver;
+        ElectricalMachineElement mill;
+        BlockPos socket, cable;
+        double before;
+        int ran;
+
+        public String id() {
+            return "trailer_powers_its_deck";
+        }
+
+        public int ticks() {
+            return 490;
+        }
+
+        private PowerPostElement post(TestContext c) {
+            return c.nodeAt(socket) instanceof TransparentNode n && n.element instanceof PowerPostElement p ? p : null;
+        }
+
+        public void build(TestContext c) {
+            t = TrailerBedCases.spawn(c, c.at(12, 1, 6), 0);
+            q = QuadBikeCases.spawn(c, c.at(12, 1, 11));
+            c.after(20, () -> {
+                var l = c.level();
+                socket = HeadboardSocket.at(t.carried().bed().plot);
+                cable = socket.north();
+                c.check("a socket before the front row", post(c) != null && PlotGrid.inRoom(cable) && !PlotGrid.inRoom(socket), l.getBlockState(socket) + "");
+                c.check("it doesn't count as a load", t.carried().isEmpty(), "");
+                c.placeSix(Wp10aCases.LV_CABLE, cable);
+                // a macerator beside the cable, its power side to it
+                var mills = (TransparentNodeItem) Eln.transparentNodeItem.getDescriptor(33 << 6).newItemStack(1).getItem();
+                for (var f : mods.eln.fluid.FluidPlacement.horizontal())
+                    if (cable.east().relative(f.left().toEnumFacing()).equals(cable)) mills.set(l, cable.east(), f);
+                mill = (ElectricalMachineElement) ((TransparentNode) c.nodeAt(cable.east())).element;
+                mill.getInventory().setItem(mill.inSlotId, new ItemStack(Items.COPPER_INGOT, 8));
+                mill.getInventory().setChanged();
+                t.hitch(q);
+            });
+            c.after(50, () -> {
+                c.check("no fuel, no power", post(c).machine.volts() < 1 && !q.engineRunning(), post(c).machine.volts() + " V");
+                QuadBikeCases.gasoline(q, 2);
+            });
+            c.after(110, () -> {
+                c.check("parked, the engine feeds the deck", q.engineRunning() && post(c).machine.volts() > 45 && post(c).machine.amps() > 1, post(c).machine.volts() + " V, " + post(c).machine.amps() + " A");
+                c.check("... by the trailer's own lead", q.pluggedInto().isEmpty(), q.pluggedInto() + "");
+                driver = c.mockPlayer("trailer", "driver", q, 2);
+                driver.startRiding(q);
+                before = post(c).machine.joulesGiven();
+            });
+            for (int i = 0; i < 60; i++) c.after(112 + i, () -> {
+                Towing.Rig r = Towing.drive(new Towing.Rig(q.getX(), q.getZ(), q.getYRot(), t.heading()), 0.08, 10);
+                q.setYRot((float) r.yaw());
+                q.setPos(r.x(), q.getY(), r.z());
+                t.headed((float) r.trailer());
+                if (t.towed() && post(c).machine.volts() > 45) ran++;
+            });
+            c.after(173, () -> {
+                double watts = (post(c).machine.joulesGiven() - before) / (63 / 20.0);
+                c.check("... and driving", ran > 55 && watts > 100 && watts < 410, ran + " ticks, " + watts + " W");
+                driver.stopRiding();
+            });
+            c.after(420, () -> {
+                ItemStack out = mill.getInventory().getItem(mill.outSlotId);
+                c.check("it ground copper on the way", out.getItem() == Eln.findItemStack("Copper Dust").getItem(), out + "");
+                t.letGo();
+            });
+        }
+
+        public void measure(TestContext c) {
+            var l = c.level();
+            c.check("unhitched, the deck is dead", post(c).machine.volts() < 10, post(c).machine.volts() + " V");
+            var p = c.player();
+            c.withPlayerAt(p, t.position().add(2, 0, 0), 90, 0, () -> {
+                c.check("nobody takes the socket out", BedRules.refuses(p, socket, ItemStack.EMPTY, InteractionHand.MAIN_HAND, Direction.UP, true) != null, "");
+                c.check("... or anything but the load", BedRules.refuses(p, cable.below(), ItemStack.EMPTY, InteractionHand.MAIN_HAND, Direction.UP, true) != null
+                    && BedRules.refuses(p, cable, ItemStack.EMPTY, InteractionHand.MAIN_HAND, Direction.UP, true) == null, "");
+                c.check("a click on it is allowed", BedRules.refuses(p, socket, ItemStack.EMPTY, InteractionHand.MAIN_HAND, Direction.UP, false) == null, "");
+            });
+            c.check("no wrench turns it", !mods.eln.fluid.FluidPlacement.turn(post(c)), "");
+            l.destroyBlock(socket, true);
+            c.check("it drops nothing", l.getEntitiesOfClass(ItemEntity.class, t.getBoundingBox().inflate(3)).isEmpty(), "");
+            mods.eln.bed.CarriedBed.followAll(l);
+            c.check("... and is put back", post(c) != null, l.getBlockState(socket) + "");
+            l.removeBlock(cable.east(), false);
+            l.removeBlock(cable, false);
+            for (int i = 0; i < 20 && !t.isRemoved(); i++) t.hurtServer(l, l.damageSources().playerAttack(p), 5);
+            c.check("picked up, it leaves nothing in its plot", t.isRemoved() && l.getBlockState(socket).isAir() && c.nodeAt(socket) == null, t.isRemoved() + " " + l.getBlockState(socket));
+            l.getEntitiesOfClass(ItemEntity.class, t.getBoundingBox().inflate(3)).forEach(Entity::discard);
+            q.discard();
         }
     }
 }

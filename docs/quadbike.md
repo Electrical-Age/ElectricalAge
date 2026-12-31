@@ -80,3 +80,37 @@ Icons: `tools/quadbike/icon.py`. Riders sit in `RiderPose`'s QUAD pose. `QuadBik
 bikes' speedometer, the fuel, and how long it lasts; or why the engine won't run (`QuadBike.cantRun`, as on the screen).
 
 Tests: `QuadBikePhysicsTest`, `QuadBikeShapeTest`, GameTests `quadbike_*` (`gametest/cases/QuadBikeCases`).
+
+## The trailer
+
+Baughn 2026-12-31: a modelled trailer with "a few blocks of space that could be used to place machines on", freeform. It is an
+entity (`trailer/Trailer`) whose deck, 3 x 4 blocks and 3 high, holds real blocks. Those stand in a plot of their own far out in
+the same level (`bed/PlotGrid`) and are drawn, clicked, heard and walked on where the trailer is. Nothing in `bed/` knows of
+trailers except by `BedCarrier`, so another vehicle can carry a bed.
+
+| Part | Where |
+|---|---|
+| The bed: which plot, whose, where it stands; saved with the level | `Beds`, `Bed`, `CarriedBed` |
+| "Where is this really?", for sounds, weather, light, warmth, reach, claims | `BedCompanion`, which answers Sable Companion's questions for our beds |
+| Who may use a deck, when, and what may go on it (`#eln:not_on_trailers`) | `BedRules` |
+| Clicks and previews as the deck sees the player | `BedView` |
+| Walking on it | `SolidDecks` |
+| Hitch, towing, legs | `Trailer`, `Towing` (plain numbers), `TrailerHeading` (the driver's word) |
+| Power | `HeadboardSocket` |
+| Model and looks | `TrailerParts` (cad), `TrailerShape`, `client/entity/TrailerRenderer`, `DeckRenderer` |
+
+- **The load is never in the entity.** The bed is the one with the entity's UUID. `/kill` or a crash can lose the entity, not the
+  load: `/eln trailer list` shows such beds, `/eln trailer restore <number>` gives one a trailer again. A trailer is only broken up
+  by a player and with a clear deck.
+- **Towing:** it hangs on the bike's tow ball by one number, its heading, which the driver's client works out and the server
+  bounds. Ahead, the axle follows; backing up, the trailer leads and the bike follows. Up to 60 degrees to the bike. It goes
+  through what it clips. 6 b/s (`towingSpeed`).
+- **It moves in the level's tick, not its own** (`CarriedBed.followAll`), as a mod that stops time cancels an entity's.
+- **Parked** (nobody drives) it stands level on its legs, up to 1.25 blocks up. Only then can the deck be used, and only then is it
+  solid. Where the legs don't reach, the deck is shut. Hitched and raised by what is under it, its drawbar stands over the ball.
+- **Power:** the headboard's socket is a Vehicle Power Post in the plot's edge, before the middle of the front row. The hitched bike
+  feeds it, also while driving, instead of a post nearby. It is put back if it is blown up, and a burnt one is replaced on
+  hitching up.
+- **Entities don't ride along**, and none stay in a plot: drops come out at the trailer, the rest is stopped (`PlotArrivals`).
+
+Tests: `TowingTest`, `TrailerShapeTest`, GameTests `trailer_*`.

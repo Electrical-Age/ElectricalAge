@@ -4,12 +4,18 @@ import mods.eln.Eln;
 import mods.eln.api.MachineSpec;
 import mods.eln.api.RelativeFace;
 import mods.eln.api.Tier;
+import mods.eln.bed.PlotGrid;
+import mods.eln.bed.Plots;
 import mods.eln.client.ItemTooltips;
 import mods.eln.misc.Obj3D;
 import mods.eln.node.transparent.FrontDrawnRender;
 import mods.eln.node.transparent.TransparentNodeDescriptor;
+import mods.eln.node.transparent.TransparentNodeEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
@@ -39,6 +45,20 @@ public class PowerPostDescriptor extends TransparentNodeDescriptor implements Fr
         if (obj == null) return;
         var m = obj.getPart("main");
         if (m != null) m.draw();
+    }
+
+    /** In a trailer's headboard it is the box in the model (TrailerParts.headboard), at the deck's edge. */
+    private static final VoxelShape SOCKET = Block.box(3.4, 0, 0, 12.6, 10, 5);
+
+    @Override
+    public @Nullable VoxelShape shapeAt(TransparentNodeEntity e, boolean collision) {
+        return PlotGrid.contains(e.getBlockPos()) ? SOCKET : null;
+    }
+
+    /** What holds a trailer's socket is the headboard. */
+    @Override
+    public boolean isFloor(Block below) {
+        return below == Plots.EDGE.get() || super.isFloor(below);
     }
 
     @Override

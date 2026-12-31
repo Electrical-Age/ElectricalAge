@@ -88,7 +88,7 @@ public final class Plots {
         for (BlockPos p : PlotGrid.shell(plot)) {
             BlockPos o = p.subtract(a);
             boolean over = PlotGrid.inFloor(o);
-            if (over && o.getY() > 0 && o.getY() <= PlotGrid.HEIGHT) continue;
+            if (over && o.getY() > 0 && o.getY() <= PlotGrid.HEIGHT || !l.getBlockState(p).isAir()) continue;
             l.setBlock(p, (over && o.getY() == 0 ? FLOOR : EDGE).get().defaultBlockState(), Block.UPDATE_CLIENTS);
         }
     }

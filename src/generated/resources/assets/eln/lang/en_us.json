@@ -810,6 +810,7 @@
   "message.eln.trailer.moving": "Park the trailer first",
   "message.eln.trailer.no_bike": "Back a quad bike up to the drawbar first",
   "message.eln.trailer.not_here": "That can't go on a trailer",
+  "message.eln.trailer.part": "That's part of the trailer",
   "message.eln.trailer.uneven": "Too uneven here: the trailer can't stand level, so its deck is shut",
   "subtitles.eln.alarma": "Nuclear alarm wails",
   "subtitles.eln.arc_flash": "Arc flashes",

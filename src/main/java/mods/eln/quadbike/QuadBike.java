@@ -526,8 +526,13 @@ public class QuadBike extends RiddenVehicle {
 
     static final double DT = 1 / 20.0;
 
-    /** Parked by a Vehicle Power Post it plugs in, and gives the post what it takes of this much electricity (J); what that was. */
+    /** Its trailer's socket gets what it takes of this much electricity (J), or, parked, the Vehicle Power Post it plugs into; what that was. */
     private double feedPost(double left) {
+        PowerPostElement socket = trailer() instanceof Trailer t ? t.socket() : null;
+        if (socket != null) {
+            if (post != null) plug(null);
+            return socket.give(this, Math.min(left, PowerPostDescriptor.RATED_WATTS * DT));
+        }
         PowerPostElement at = !parked() ? null : post != null && post.holds(this) ? post : tickCount % 20 == 0 ? PowerPostElement.near(this) : null;
         if (at != post) plug(at);
         return at == null ? 0 : at.give(this, Math.min(left, PowerPostDescriptor.RATED_WATTS * DT));

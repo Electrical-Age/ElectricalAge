@@ -30,6 +30,18 @@ public class TransparentNodeItem extends Item implements IDescriptorItem {
         this.block = block;
     }
 
+    public Block block() {
+        return block.get();
+    }
+
+    /** Put the device here, facing this way, in place of whatever block is here: nobody places it. */
+    public void set(Level world, BlockPos at, Direction front) {
+        TransparentNode node = new TransparentNode();
+        node.onBlockPlacedBy(new Coordonate(at, world), front, null, new ItemStack(this));
+        world.setBlock(at, ((TransparentNodeBlock) block()).placedState(front, world, at), Block.UPDATE_ALL);
+        node.checkCanStay(true);
+    }
+
     @Override
     public Object getEaDescriptor() {
         return descriptor;

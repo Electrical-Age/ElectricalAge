@@ -5,6 +5,7 @@ import mods.eln.bed.Bed;
 import mods.eln.bed.BedCarrier;
 import mods.eln.bed.BedRules;
 import mods.eln.bed.CarriedBed;
+import mods.eln.quadbike.PowerPostElement;
 import mods.eln.quadbike.QuadBike;
 import mods.eln.registry.ElnRegistry;
 import mods.eln.vehicle.OwnedVehicle;
@@ -126,6 +127,16 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         return entityData.get(DATA_STANDING);
     }
 
+    @Override
+    public String shut() {
+        return towed() ? "moving" : "uneven";
+    }
+
+    /** What its bike feeds (server), or null: its plot isn't loaded yet. */
+    public @Nullable PowerPostElement socket() {
+        return level() instanceof ServerLevel l && bed.bed() instanceof Bed b ? HeadboardSocket.of(l, b.plot) : null;
+    }
+
     public boolean towed() {
         return entityData.get(DATA_TOWED);
     }
@@ -171,6 +182,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         Vec3 ball = ball(q.position(), q.getYRot());
         setPos(ball.x - L * Towing.dirX(getYRot()), getY(), ball.z - L * Towing.dirZ(getYRot()));
         park((ServerLevel) level(), true);
+        if (bed.bed() instanceof Bed b) HeadboardSocket.fit((ServerLevel) level(), b.plot, true);
         playSound(SoundEvents.CHAIN_PLACE, 0.8f, 0.8f);
     }
 
@@ -355,6 +367,7 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
         if (b != null) {
             b.ownedBy(owner());
             b.setOpen(l, standing());
+            HeadboardSocket.fit(l, b.plot, false);
         }
     }
 
@@ -488,7 +501,10 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     /** Broken up, its bed goes with it. Anything else that removes it (a command) leaves the load where it is (Beds). */
     @Override
     public void remove(RemovalReason reason) {
-        if (breaking && reason.shouldDestroy() && !isRemoved()) bed.giveUp();
+        if (breaking && reason.shouldDestroy() && !isRemoved()) {
+            if (level() instanceof ServerLevel l && bed.bed() instanceof Bed b) HeadboardSocket.takeOut(l, b.plot);
+            bed.giveUp();
+        }
         super.remove(reason);
     }
 
