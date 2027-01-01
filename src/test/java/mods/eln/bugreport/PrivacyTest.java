@@ -127,7 +127,7 @@ class PrivacyTest {
         JsonObject o = new JsonObject();
         o.addProperty("Channel", "ab");
         o.addProperty("n", 4);
-        assertFalse(p.scrub("Channel: \u00a7aab").endsWith("ab"));
+        assertEquals("Channel: " + p.code("ab"), p.scrub("Channel: \u00a7aab"));   // (whose code may end in "ab")
         p.code("my base");
         p.code("my base two");
         p.code("#1 fan!");

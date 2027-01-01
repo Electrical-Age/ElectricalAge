@@ -1675,7 +1675,7 @@ public final class OilCases {
                 case "mixed_fuel" -> {
                     // (by its flame's heat: what the burner's mass gives on lags it, Baughn 2026-11-11)
                     double drawn = a.getFuelBurntKg(), given = a.getFlameJ();
-                    String jade = a.getWaila().get(mods.eln.i18n.I18N.tr("Thermal power")), want = mods.eln.misc.Utils.plotPower("", a.heatPower());
+                    String jade = a.getWaila().get(mods.eln.i18n.I18N.tr("Thermal power")), want = mods.eln.api.Meters.watts(a.heatPower());
                     ctx.check("fuel furnace: Jade shows the power it fires at", want.equals(jade), jade + " against " + want);
                     ctx.check("fuel furnace: a gasoline and diesel mix burns", given > 0 && drawn > 0, given + " J from " + drawn + " kg");
                     ctx.check("fuel furnace: the mix's heating value lies between gasoline's and diesel's",
