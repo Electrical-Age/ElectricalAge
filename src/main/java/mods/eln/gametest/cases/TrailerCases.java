@@ -429,6 +429,14 @@ public final class TrailerCases {
             for (int i = 0; i < 20; i++) e.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
             now = on(e.position());
             c.check("up a slab, to the block behind it", Math.abs(now.y - 0.5) < 1e-3 && Math.abs(now.z - 1 + half) < 1e-3, now + "");
+            // a step that only rounding makes is none: pushed on, nobody climbs to the seam between the two blocks and hangs there
+            int up = 0, walks = 200;
+            for (int k = 0; k < walks; k++) {
+                e.setPos(at((k % 20 - 10) * 0.00371, 0.5, -0.4 + k * 0.00113));
+                for (int i = 0; i < 30; i++) e.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
+                if (Math.abs(on(e.position()).y - 0.5) > 1e-3) up++;
+            }
+            c.check("... and stays on the slab, wherever it comes from", up == 0, up + " of " + walks + " too high");
             // sneaking on it
             var p = c.player();
             c.withPlayerAt(p, at(1, 0, -1.2), 0, 0, () -> {
