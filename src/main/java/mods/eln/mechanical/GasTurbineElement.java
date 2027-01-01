@@ -491,7 +491,7 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
         if (!burning && rads < CUTOFF * RATED_RADS) return String.format(I18N.tr("Needs starter (>%.0f rad/s)"), CUTOFF * RATED_RADS);
         if (!burning) return I18N.tr("Fuel valve shut");
         if (fuel.power() <= 0) return I18N.tr("Off-spec fuel (no power)");
-        if (quality() < 0.995) return String.format(I18N.tr("Running (%.0f %% power)"), quality() * 100);
+        if (quality() < 0.995) return I18N.tr("Running (%1$ power)", Utils.plotPercent(quality()));
         if (manual()) return I18N.tr("Manual control (no governor)");
         return I18N.tr("Running");
     }
@@ -513,7 +513,7 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
         }
         FuelQuality.putFouling(info, foul, false);
         info.detail(I18N.tr("Exhaust"), exhaustPiped ? mods.eln.api.Meters.celsius(exhaust == null ? 0 : exhaust.T() - Water.T0) + ", " + I18N.tr("piped") : I18N.tr("Venting"));
-        info.detail(I18N.tr("Fuel valve"), tripped ? I18N.tr("Tripped (overspeed)") : String.format("%.0f %%%s", gate * 100, manual() ? " (" + I18N.tr("manual") + ")" : ""));
+        info.detail(I18N.tr("Fuel valve"), tripped ? I18N.tr("Tripped (overspeed)") : Utils.plotPercent(gate) + (manual() ? " (" + I18N.tr("manual") + ")" : ""));
         return info;
     }
 }

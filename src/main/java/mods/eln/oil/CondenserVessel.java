@@ -97,6 +97,12 @@ public final class CondenserVessel {
         this.curve = curve;
     }
 
+    /** Jade's Water level line of a vessel: its share of the level that floods it, its volume, and a warning over it. */
+    static String levelLine(FluidNode n, double share, double flood) {
+        return mods.eln.misc.Utils.plotPercent(share / flood) + " (" + EaUnits.volume(n.mLiquid() / EaUnits.KG_PER_MB_WATER) + ")"
+            + (share > flood ? " — " + mods.eln.i18n.I18N.tr("FLOODING") : "");
+    }
+
     /** Liquid as a share of the vessel. */
     public double floodShare() {
         return vessel == null ? 0 : vessel.mLiquid() / Water.RHO_L / vessel.volume;

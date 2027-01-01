@@ -256,7 +256,7 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
             source.setUmax(desc.maxU * omega);
             source.setP(omega > 0.05 ? 10 * pNom : 0);
             if (inlet.P() > SteamGeneratorDescriptor.BURST_PA)   // (the casing: Baughn, 25 bar for a small turbine)
-                new mods.eln.sim.process.destruct.Failure(SteamGeneratorElement.this).pressureVessel(() -> inlet.energy - inlet.mWater * Water.uLiquid(Water.TB))
+                new mods.eln.sim.process.destruct.Failure(SteamGeneratorElement.this).pressureVessel(() -> TankElement.flashEnergy(inlet))
                     .fail(mods.eln.sim.process.destruct.FailureCause.OVERPRESSURE, inlet.P());
             else if (omega > TRIP)
                 new mods.eln.sim.process.destruct.Failure(SteamGeneratorElement.this).rotating(() -> H * pNom * omega * omega)
@@ -513,14 +513,9 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         if (waterShare() > 0.01) info.headline(I18N.tr("Water in inlet"), Utils.plotPercent(waterShare()));
-        info.headline(I18N.tr("Power"), Utils.plotPower("", source.getEffectiveP()));
-        info.headline(I18N.tr("Speed"), Utils.plotPercent(omega));
-        if (inlet != null) {
-            String warn = inlet.P() > 0.85 * SteamGeneratorDescriptor.BURST_PA ? " (" + I18N.tr("near bursting") + ")" : "";
-            info.headline(I18N.tr("Inlet pressure"), EaUnits.pressureOf(inlet) + warn);
-        }
+        SteamValveControl.putTurbine(info, omega, Double.NaN, I18N.tr("Power"), source.getEffectiveP(), inlet, SteamGeneratorDescriptor.BURST_PA,
+            steamRate * EaUnits.KG_PER_MB_STEAM);
         info.detail(I18N.tr("Voltage"), Utils.plotVolt("", load.getU()));
-        info.detail(I18N.tr("Steam used"), EaUnits.steamGrams(steamRate) + "/s");
         if (condenser != null) info.detail(I18N.tr("Exhaust"), I18N.tr("Condenser (%1$)", EaUnits.barReading(condenser.vessel.P())));
         if (inlet != null) info.detail(I18N.tr("Pressure efficiency"), Utils.plotPercent(pressureEfficiency()));
         info.detail(I18N.tr("Steam valve"), Utils.plotPercent(Math.min(gate, limit)));

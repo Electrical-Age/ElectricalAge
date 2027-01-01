@@ -869,7 +869,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val level = node!!.coordonate.world()
         if (gasEscapingKgS > GAS_FIRE_KG_S && fire.level > 0 && --fireCheck <= 0) {
             fireCheck = 10
-            mods.eln.sim.process.destruct.Failure.ignite(level, node!!.coordonate.pos().above(), true)
+            mods.eln.sim.process.destruct.Failure.ignite(level, node!!.coordonate.pos().above(), node!!.coordonate.pos(), true)
         }
         val gauge = v.P() - mods.eln.sim.fluid.Water.P_ATM
         if (gauge > BURST_PA)
@@ -990,7 +990,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val waterAtBurner = v != null && atBurner == mods.eln.sim.fluid.SpeciesRegistry.WATER
         if (gasEscapingKgS > GAS_FIRE_KG_S) info.headline(I18N.tr("Relief"), I18N.tr("Venting fuel gas!"))
         if (waterAtBurner) info.headline(I18N.tr("Burner"), I18N.tr("Water at burner (fire out)"))
-        else mods.eln.sim.fluid.FuelQuality.putFouling(info, I18N.tr("Burner"), I18N.tr("%.0f %% coked (%.0f %% output)"), coke, true)
+        else mods.eln.sim.fluid.FuelQuality.putFouling(info, I18N.tr("Burner"), "%1$ coked (%2$ output)", coke, true)
         val air = airJade()
         val airStarved = airAskKgS > 0 && airRatio < 0.9
         if (air != null && airStarved) info.headline(I18N.tr("Air"), air)
@@ -1001,7 +1001,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
             info.headline(I18N.tr("Fuel"), if (mb < 0.5) I18N.tr("Empty") else mods.eln.sim.fluid.EaUnits.tank(mb, TANK_MB))
             if (mb >= 0.5) info.detail(I18N.tr("Contents"), mods.eln.sim.fluid.EaUnits.composition(v))
         }
-        if (!waterAtBurner) mods.eln.sim.fluid.FuelQuality.putFouling(info, I18N.tr("Burner"), I18N.tr("%.0f %% coked (%.0f %% output)"), coke, false)
+        if (!waterAtBurner) mods.eln.sim.fluid.FuelQuality.putFouling(info, I18N.tr("Burner"), "%1$ coked (%2$ output)", coke, false)
         if (air != null && !airStarved) info.detail(I18N.tr("Air"), air)
         info.detail(I18N.tr("Flue"), flue.jade())
         if (!mainSwitch && fittedW() > 0 && !isBurnt()) info.headlineFirst(I18N.tr("State"), I18N.tr("Switched off"))
@@ -1014,9 +1014,9 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val fn = flue.node
         val back = if (fn == null) 0.0 else mods.eln.fluid.FluidWorld.nodeFor(fn).P() - mods.eln.sim.fluid.Water.P_ATM
         return when {
-            airRatio < 0.9 && back > 0.5 * draughtPa -> String.format(I18N.tr("Starved (%.0f %%; flue %s)"), airRatio * 100,
+            airRatio < 0.9 && back > 0.5 * draughtPa -> I18N.tr("Starved (%1$; flue %2$)", Utils.plotPercent(airRatio),
                 if (back < 1e4) String.format("%.0f Pa", back) else String.format("%.2f bar", back / 1e5))
-            airRatio < 0.9 -> String.format(I18N.tr("Starved (%.0f %%)"), airRatio * 100)
+            airRatio < 0.9 -> I18N.tr("Starved (%1$)", Utils.plotPercent(airRatio))
             forcedKgS > 0.05 * airAskKgS -> String.format(I18N.tr("Forced %.1f + draught %.1f g/s (%.1f×)"), forcedKgS * 1000, draughtKgS * 1000, airFactor())
             else -> String.format(I18N.tr("Natural draught %.1f g/s"), draughtKgS * 1000)
         }

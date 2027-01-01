@@ -264,8 +264,7 @@ public class PlantCondenserElement extends TransparentNodeElement implements Flu
         info.headline(I18N.tr("State"), status());
         var n = v.vessel;
         if (n != null) {
-            info.headline(I18N.tr("Water level"), String.format("%.0f %% (%s)%s", v.floodShare() / PlantCondenserDescriptor.FLOOD * 100,
-                EaUnits.volume(n.mLiquid() / EaUnits.KG_PER_MB_WATER), v.floodShare() > PlantCondenserDescriptor.FLOOD ? " — " + I18N.tr("FLOODING") : ""));
+            info.headline(I18N.tr("Water level"), CondenserVessel.levelLine(n, v.floodShare(), PlantCondenserDescriptor.FLOOD));
             info.headline(I18N.tr("Pressure"), EaUnits.pressureLine(n));
             info.detail(I18N.tr("Contents"), EaUnits.composition(n));
         }

@@ -275,7 +275,7 @@ public class ShaftSteamTurbineElement extends SimpleShaftElement implements Flui
             drain(time);
             // failures
             if (inlet.P() > spec.burstPa)
-                new Failure(ShaftSteamTurbineElement.this).pressureVessel(() -> inlet.energy - inlet.mWater * Water.uLiquid(Water.TB))
+                new Failure(ShaftSteamTurbineElement.this).pressureVessel(() -> mods.eln.oil.TankElement.flashEnergy(inlet))
                     .fail(FailureCause.OVERPRESSURE, inlet.P());
             else if (!spec.wetBraking && rads > WATER_SPEED * RATED_RADS && wetShare() > WATER_MAX)
                 new Failure(ShaftSteamTurbineElement.this).fail(FailureCause.WATER, wetShare());
@@ -541,15 +541,8 @@ public class ShaftSteamTurbineElement extends SimpleShaftElement implements Flui
     public Map<String, String> getWaila() {
         var info = mods.eln.compat.jade.ProbeLines.of();
         info.headline(I18N.tr("State"), status());
-        info.headline(I18N.tr("Speed"), Utils.plotRads("", getShaft().getRads()));
-        info.headline(I18N.tr("Shaft power"), Utils.plotPower("", shaftW));
-        if (inlet != null) {
-            boolean highP = inlet.P() > 0.85 * spec.burstPa;
-            String pStr = EaUnits.pressureOf(inlet) + (highP ? " (" + I18N.tr("near bursting") + ")" : "");
-            if (highP) info.headline(I18N.tr("Inlet pressure"), pStr);
-            else info.detail(I18N.tr("Inlet pressure"), pStr);
-        }
-        info.detail(I18N.tr("Steam used"), String.format("%.1f g/s", steamKgPerS * 1000));
+        double rads = getShaft().getRads();
+        SteamValveControl.putTurbine(info, rads / RATED_RADS, rads, I18N.tr("Shaft power"), shaftW, inlet, spec.burstPa, steamKgPerS);
         info.detail(I18N.tr("Exhaust"), exhaustPiped ? EaUnits.barReading(exhaustPa()) + ", " + I18N.tr("piped") : I18N.tr("Venting"));
         if (inlet != null) info.detail(I18N.tr("Work per kg"), String.format("%.0f kJ/kg", jPerKg() / 1000));
         if (wetShare() > 0.01) info.detail(I18N.tr("Wet steam"), Utils.plotPercent(wetShare())

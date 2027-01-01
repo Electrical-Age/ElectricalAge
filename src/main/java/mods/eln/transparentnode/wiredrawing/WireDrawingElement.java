@@ -364,7 +364,7 @@ public class WireDrawingElement extends TransparentNodeElement implements mods.e
         return mods.eln.compat.jade.ProbeLines.of()
             .addAll(machine.wailaLines())
             .headline(I18N.tr("Making"), jobText(mode, mm2, tier, colour, amount))
-            .headline(I18N.tr("State"), statusText(status) + (running && done > 0 ? String.format(" (%.0f %%)", progress() * 100) : ""));
+            .headline(I18N.tr("State"), statusText(status) + (running && done > 0 ? " (" + Utils.plotPercent(progress()) + ")" : ""));
     }
 
     @Override

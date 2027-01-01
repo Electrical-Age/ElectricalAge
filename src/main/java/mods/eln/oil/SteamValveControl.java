@@ -1,12 +1,15 @@
 package mods.eln.oil;
 
+import mods.eln.api.Meters;
 import mods.eln.i18n.I18N;
 import mods.eln.misc.Utils;
 import mods.eln.network.ClientValues;
 import mods.eln.node.transparent.TransparentNodeElement;
 import mods.eln.node.transparent.TransparentNodeElementInventory;
+import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.nbt.NbtElectricalGateInput;
 import net.minecraft.nbt.CompoundTag;
+import org.jspecify.annotations.Nullable;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -91,6 +94,18 @@ public final class SteamValveControl {
     public void putControl(mods.eln.compat.jade.ProbeLines info, double limit) {
         info.detail(I18N.tr("Control"), controlExternal ? I18N.tr("External (%1$)", Utils.plotPercent(limit))
             : hasRegulator() ? String.format(I18N.tr("Regulator (%.1f bar)"), targetBar) : I18N.tr("Throttle (%1$)", Utils.plotPercent(throttle)));
+    }
+
+    /**
+     * The Jade lines every steam turbine has: speed (share of the rated one; rads: also in rad/s, NaN if it turns no
+     * shaft), its power under powerKey, the inlet's pressure with a warning near burstPa, and the steam it uses (kg/s).
+     */
+    public static void putTurbine(mods.eln.compat.jade.ProbeLines info, double share, double rads, String powerKey, double watts,
+                                  mods.eln.sim.fluid.@Nullable FluidNode inlet, double burstPa, double kgPerS) {
+        info.headline(I18N.tr("Speed"), Utils.plotPercent(share) + (Double.isNaN(rads) ? "" : " (" + Meters.of(rads, "rad/s") + ")"));
+        info.headline(powerKey, Meters.watts(watts));
+        if (inlet != null) info.headline(I18N.tr("Inlet pressure"), EaUnits.pressureOf(inlet) + (inlet.P() > 0.85 * burstPa ? " (" + I18N.tr("near bursting") + ")" : ""));
+        info.detail(I18N.tr("Steam used"), EaUnits.steamGrams(kgPerS / EaUnits.KG_PER_MB_STEAM) + "/s");
     }
 
     /** A screen event; true if it was one of these (the element then publishes). */

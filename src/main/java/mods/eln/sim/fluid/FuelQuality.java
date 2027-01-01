@@ -170,16 +170,16 @@ public final class FuelQuality {
 
     /** An engine's Fouling line in Jade ("12 % fouled (88 % power)"): see the general form. */
     public static void putFouling(mods.eln.compat.jade.ProbeLines info, double foul, boolean loud) {
-        putFouling(info, mods.eln.i18n.I18N.tr("Fouling"), mods.eln.i18n.I18N.tr("%.0f %% fouled (%.0f %% power)"), foul, loud);
+        putFouling(info, mods.eln.i18n.I18N.tr("Fouling"), "%1$ fouled (%2$ power)", foul, loud);
     }
 
     /**
-     * A fouling line under key, format taking the percent fouled and the percent left: a headline if it is past
+     * A fouling line under key, format (an I18N key) taking the percent fouled and the percent left: a headline if it is past
      * FOUL_LOUD, else a detail. Called twice, with loud where the headline goes and without where the detail goes.
      */
     public static void putFouling(mods.eln.compat.jade.ProbeLines info, String key, String format, double foul, boolean loud) {
         if (!(foul > FOUL_TRACE) || foul > FOUL_LOUD != loud) return;
-        String line = String.format(format, foul * 100, (1 - foul) * 100);
+        String line = mods.eln.i18n.I18N.tr(format, Utils.plotPercent(foul), Utils.plotPercent(1 - foul));
         if (loud) info.headline(key, line);
         else info.detail(key, line);
     }
@@ -216,9 +216,9 @@ public final class FuelQuality {
      */
     public static String describe(Rating r, double limit) {
         if (r.choked(limit)) return String.format(mods.eln.i18n.I18N.tr("chokes engine; coking %.3f, limit %.2f"), r.coking, limit);
-        StringBuilder s = new StringBuilder(String.format("%.0f %% in range", (1 - r.off()) * 100));
-        if (r.light > 0.0005) s.append(String.format(", %.0f %% too light", r.light * 100));
-        if (r.heavy > 0.0005) s.append(String.format(", %.0f %% too heavy", r.heavy * 100));
-        return s.append(String.format(": %.0f %% power", r.power() * 100)).toString();
+        StringBuilder s = new StringBuilder(Utils.plotPercent(1 - r.off()) + " in range");
+        if (r.light > 0.0005) s.append(", " + Utils.plotPercent(r.light) + " too light");
+        if (r.heavy > 0.0005) s.append(", " + Utils.plotPercent(r.heavy) + " too heavy");
+        return s.append(": " + Utils.plotPercent(r.power()) + " power").toString();
     }
 }

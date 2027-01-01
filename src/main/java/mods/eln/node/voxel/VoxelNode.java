@@ -1543,7 +1543,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 outlet = d;
                 break;
             }
-        if (outlet < 0) return "no room around the pipe there";
+        if (outlet < 0) return mods.eln.i18n.I18N.tr("no room around the pipe there");
         var v = new SafetyValvePart(best[0], best[1], best[2], outlet, pipe.bore(), Double.isNaN(setPa) ? firstSetPa(pipe, mode) : setPa, mode);
         return addFitted(v);
     }
@@ -2185,7 +2185,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
             }
             if (i >= 0 && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.CONTROL) {
                 player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(
-                    mods.eln.i18n.I18N.tr("Control valve: %1$ open", String.format("%.0f %%", v.opening() * 100))));
+                    mods.eln.i18n.I18N.tr("Control valve: %1$ open", mods.eln.misc.Utils.plotPercent(v.opening()))));
                 return true;
             }
             if (i >= 0 && parts.get(i) instanceof ValvePart v && v.mode == ValvePart.PRESSURE && player instanceof net.minecraft.server.level.ServerPlayer sp) {
@@ -5172,10 +5172,10 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 case ValvePart.PRESSURE -> mods.eln.i18n.I18N.tr("Pressure valve");
                 default -> mods.eln.i18n.I18N.tr("Valve");
             }, v.mode == ValvePart.ON_OFF ? (v.open ? mods.eln.i18n.I18N.tr("Open") : mods.eln.i18n.I18N.tr("Shut"))
-                : v.mode == ValvePart.PRESSURE ? String.format("%s %.1f bar%s, %.0f %% open",
+                : v.mode == ValvePart.PRESSURE ? String.format("%s %.1f bar%s, %s",
                     v.pmode == ValvePart.RELIEF ? mods.eln.i18n.I18N.tr("Relief") : mods.eln.i18n.I18N.tr("Reducing"),
-                    v.setPoint() / 1e5, v.signalled() ? " (" + mods.eln.i18n.I18N.tr("signal") + ")" : "", v.opening() * 100)
-                : String.format("%.0f %% open", v.opening() * 100));
+                    v.setPoint() / 1e5, v.signalled() ? " (" + mods.eln.i18n.I18N.tr("signal") + ")" : "", mods.eln.i18n.I18N.tr("%1$ open", mods.eln.misc.Utils.plotPercent(v.opening())))
+                : mods.eln.i18n.I18N.tr("%1$ open", mods.eln.misc.Utils.plotPercent(v.opening())));
         for (VoxelPart p : parts)
             if (p instanceof PipeSensorPart s) out.headline(sensorKeys.get(s), sensorLine(s));
         // a fitting from before the pins (Baughn 2026-12-02: to be replaced, or given its pin by the wrench or a route)

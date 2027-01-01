@@ -100,7 +100,7 @@ public class TankElement extends TransparentNodeElement implements FluidDevice, 
     }
 
     /**
-     * What n's contents set free flashing to 1 atm (J), of a tank or a tank vehicle: the blast of its burst. Their energy
+     * What n's contents set free flashing to 1 atm (J), of a tank, a tank vehicle, a boiler or a steam engine's inlet: the blast of its burst. Their energy
      * over what stays as liquid there: at its boiling point at the most, so cold liquid sets nothing free.
      */
     public static double flashEnergy(mods.eln.sim.fluid.FluidNode n) {

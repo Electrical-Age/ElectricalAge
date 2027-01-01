@@ -206,7 +206,8 @@ public final class SteamJet {
         }
         if (!self && !(flash && edge.burnKgS > FIRE_KG_S && flameNear(level, origin, step, len))) return;
         int n = Math.max(1, (int) Math.ceil(len));
-        for (int i = 0; i <= n; i++) mods.eln.sim.process.destruct.Failure.ignite(level, BlockPos.containing(origin.add(step.scale(len * i / n))), true);
+        BlockPos from = BlockPos.containing(origin.subtract(step.scale(0.05)));   // (the leaking block: origin may be on its face)
+        for (int i = 0; i <= n; i++) mods.eln.sim.process.destruct.Failure.ignite(level, BlockPos.containing(origin.add(step.scale(len * i / n))), from, true);
         AABB box = new AABB(origin, origin.add(step.scale(len))).inflate(0.35);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box)) e.igniteForSeconds(5);
     }

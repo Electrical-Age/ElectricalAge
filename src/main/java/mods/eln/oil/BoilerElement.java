@@ -207,10 +207,9 @@ public class BoilerElement extends TransparentNodeElement implements FluidDevice
         }
     }
 
-    /** What flashes if the vessel bursts now (J): its contents' energy over water at 100 C and air at the ambient. */
+    /** What flashes if the vessel bursts now (J), by the tanks' rule. */
     public double flashEnergy() {
-        var v = vessel;
-        return v == null ? 0 : Math.max(0, v.energy - v.mWater * Water.uLiquid(Water.TB) - v.mAir * Water.uAir(Water.T_AMBIENT));
+        return vessel == null ? 0 : TankElement.flashEnergy(vessel);
     }
 
     /** The explosion a burst would be now: by the flash energy, up to this boiler's cap (BoilerDescriptor.maxBoom). */

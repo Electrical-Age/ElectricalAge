@@ -3,6 +3,7 @@ package mods.eln.compat;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,8 +16,9 @@ import org.jspecify.annotations.Nullable;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.UUID;
 
-/** Open Parties and Claims, asked directly (it isn't on EA's compile path) about a click it doesn't see where it counts. */
+/** Open Parties and Claims, asked directly (it isn't on EA's compile path) about what it doesn't see where it counts: a click, a machine's fire. */
 public final class Claims {
     private Claims() {
     }
@@ -24,7 +26,13 @@ public final class Claims {
     private record Api(MethodHandle get, MethodHandle protection, MethodHandle interaction) {
     }
 
-    private static boolean looked;
+    /** The claims, one's owner, its settings, and the two of them its rule for fire's spread reads. */
+    private record FireApi(MethodHandle server, MethodHandle claims, MethodHandle at, MethodHandle owner, MethodHandle protection, MethodHandle config, MethodHandle setting,
+                           Object guarded, Object spreads) {
+    }
+
+    private static boolean looked, lookedFire;
+    private static @Nullable FireApi fire;
     private static @Nullable Api api;
 
     private static @Nullable Api api() {
@@ -41,6 +49,52 @@ public final class Claims {
             LogUtils.getLogger().error("Open Parties and Claims has changed: only their owners may use trailers", e);
         }
         return api;
+    }
+
+    private static @Nullable FireApi fireApi() {
+        if (lookedFire) return fire;
+        lookedFire = true;
+        try {
+            var lookup = MethodHandles.publicLookup();
+            String config = "xaero.pac.common.server.player.config.api.v2.";
+            Class<?> server = Class.forName("xaero.pac.common.server.api.OpenPACServerAPI"), claims = Class.forName("xaero.pac.common.server.claims.api.IServerClaimsManagerAPI"),
+                claim = Class.forName("xaero.pac.common.claims.player.api.IPlayerChunkClaimAPI"), protection = Class.forName("xaero.pac.common.server.claims.protection.api.IChunkProtectionAPI"),
+                settings = Class.forName(config + "IPlayerConfigAPI"), option = Class.forName(config + "IPlayerConfigOptionSpecAPI"), options = Class.forName(config + "PlayerConfigOptions");
+            fire = new FireApi(lookup.findStatic(server, "get", MethodType.methodType(server, MinecraftServer.class)),
+                lookup.findVirtual(server, "getServerClaimsManager", MethodType.methodType(claims)),
+                lookup.findVirtual(claims, "get", MethodType.methodType(claim, Identifier.class, BlockPos.class)),
+                lookup.findVirtual(claim, "getPlayerId", MethodType.methodType(UUID.class)),
+                lookup.findVirtual(server, "getChunkProtection", MethodType.methodType(protection)),
+                lookup.findVirtual(protection, "getConfig", MethodType.methodType(settings, claim, Identifier.class)),
+                lookup.findVirtual(settings, "getEffective", MethodType.methodType(Object.class, option)),
+                options.getField("PROTECT_CLAIMED_CHUNKS").get(null), options.getField("CLAIM_EXCEPTION_FIRE_SPREAD").get(null));
+        } catch (ReflectiveOperationException e) {
+            LogUtils.getLogger().error("Open Parties and Claims has changed: machines' accidents set no fire", e);
+        }
+        return fire;
+    }
+
+    /**
+     * Does the claim at pos keep out a fire that a machine at from sets there? Not one in the same player's claim (Baughn
+     * 2027-01-01: an accident burns in the claim the machine stands in); elsewhere, if that claim doesn't let fire spread.
+     * (Not by FireBlock's odds, as FuelBlock asks: an oil fire stands on bare stone, where those are 0.) If the mod can't
+     * be asked, yes.
+     */
+    public static boolean keepsFireOut(ServerLevel l, BlockPos pos, BlockPos from) {
+        if (!ModList.get().isLoaded("openpartiesandclaims")) return false;
+        FireApi a = fireApi();
+        if (a == null) return true;
+        try {
+            Object server = a.server.invoke(l.getServer()), claims = a.claims.invoke(server);
+            Identifier dim = l.dimension().identifier();
+            Object there = a.at.invoke(claims, dim, pos), here = a.at.invoke(claims, dim, from);
+            if (there != null && here != null && a.owner.invoke(there).equals(a.owner.invoke(here))) return false;
+            Object settings = a.config.invoke(a.protection.invoke(server), there, dim);
+            return (Boolean) a.setting.invoke(settings, a.guarded) && !(Boolean) a.setting.invoke(settings, a.spreads);
+        } catch (Throwable e) {
+            LogUtils.getLogger().error("Open Parties and Claims didn't answer", e);
+            return true;
+        }
     }
 
     /** Does the claim at pos keep this player from using (or breaking) a block there? If the mod can't be asked, yes. */

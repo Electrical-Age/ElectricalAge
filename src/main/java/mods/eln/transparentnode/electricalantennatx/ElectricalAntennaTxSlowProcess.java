@@ -85,7 +85,8 @@ public class ElectricalAntennaTxSlowProcess implements IProcess {
                 coordCpy.move(element.front.getInverse());
                 if (element.powerResistor.getP() > 50) {
                     if (WorldCompat.blockExists(coordCpy.world(), coordCpy.x, coordCpy.y, coordCpy.z)) {
-                        if (mods.eln.misc.Utils.isAirBlock(coordCpy.getBlock())) {
+                        if (mods.eln.misc.Utils.isAirBlock(coordCpy.getBlock()) && coordCpy.world() instanceof net.minecraft.server.level.ServerLevel l
+                            && !mods.eln.compat.Claims.keepsFireOut(l, coordCpy.pos(), element.node.coordonate.pos())) {
                             WorldCompat.setBlock(coordCpy.world(), coordCpy.x, coordCpy.y, coordCpy.z, Blocks.FIRE);
                         }
                     }

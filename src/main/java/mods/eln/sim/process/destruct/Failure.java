@@ -320,8 +320,8 @@ public class Failure implements IDestructable {
         }
 
         burnOut(w, pos, cause);
-        if (outcome == Outcome.BURN_FIRE || outcome == Outcome.ARC_FLASH) ignite(w, pos, false);
-        if (outcome == Outcome.BURN_FIRE_WIDE) ignite(w, pos, true);
+        if (outcome == Outcome.BURN_FIRE || outcome == Outcome.ARC_FLASH) ignite(w, pos, pos, false);
+        if (outcome == Outcome.BURN_FIRE_WIDE) ignite(w, pos, pos, true);
     }
 
     private void burnOut(Level w, BlockPos pos, FailureCause cause) {
@@ -340,8 +340,11 @@ public class Failure implements IDestructable {
         }
     }
 
-    /** Set fire to air next to the device where there's something to burn; wide = oil fire, burns even on stone. */
-    public static void ignite(Level w, BlockPos pos, boolean wide) {
+    /**
+     * Set fire to air round pos where there's something to burn, for the machine at from: not in somebody else's claim
+     * that keeps fire out (Claims.keepsFireOut). wide = oil fire, burns even on stone.
+     */
+    public static void ignite(Level w, BlockPos pos, BlockPos from, boolean wide) {
         for (BlockPos p : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, 1, 1))) {
             if (!w.isEmptyBlock(p)) continue;
             boolean fuel = wide && p.getY() >= pos.getY() && w.getBlockState(p.below()).isFaceSturdy(w, p.below(), Direction.UP);
@@ -354,7 +357,7 @@ public class Failure implements IDestructable {
                     }
                 }
             }
-            if (fuel) w.setBlock(p.immutable(), Blocks.FIRE.defaultBlockState(), 11);
+            if (fuel && w instanceof ServerLevel l && !mods.eln.compat.Claims.keepsFireOut(l, p, from)) w.setBlock(p.immutable(), Blocks.FIRE.defaultBlockState(), 11);
         }
     }
 

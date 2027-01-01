@@ -26,16 +26,21 @@ public final class ClaimsCases {
         for (var l : PourCases.Liquid.values()) if (l.burns > 0) cases.add(new Border(l));
         cases.add(new OwnersAct());
         cases.add(new TrailerInClaim());
+        cases.add(new MachineFire());
     }
 
     /** The chunk of p claimed for a player who isn't there. */
     static void claim(TestContext c, BlockPos p) {
+        claim(c, p, new UUID(1, 2));
+    }
+
+    static void claim(TestContext c, BlockPos p, UUID who) {
         try {
             Class<?> api = Class.forName("xaero.pac.common.server.api.OpenPACServerAPI");
             Object claims = api.getMethod("getServerClaimsManager").invoke(api.getMethod("get", net.minecraft.server.MinecraftServer.class).invoke(null, c.level().getServer()));
             Class.forName("xaero.pac.common.server.claims.api.IServerClaimsManagerAPI")
                 .getMethod("claim", net.minecraft.resources.Identifier.class, UUID.class, int.class, int.class, int.class, boolean.class)
-                .invoke(claims, c.level().dimension().identifier(), new UUID(1, 2), -1, p.getX() >> 4, p.getZ() >> 4, false);
+                .invoke(claims, c.level().dimension().identifier(), who, -1, p.getX() >> 4, p.getZ() >> 4, false);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -149,6 +154,65 @@ public final class ClaimsCases {
             c.check("the owner's machine in the claim", breaks(c, OWNER, in), "");
             c.check("a stranger's isn't let", !breaks(c, STRANGER, in), "");
             c.check("outside both are", breaks(c, OWNER, out) && breaks(c, STRANGER, out), "");
+        }
+    }
+
+    /** A machine's accident by a border of claims: its fire burns in the claim it stands in, and not in another's; from outside, only outside. */
+    static final class MachineFire implements TestCase {
+        public String id() {
+            return "claims_machine_fire";
+        }
+
+        public int width() {
+            return 58;
+        }
+
+        public int height() {
+            return 4;
+        }
+
+        public int depth() {
+            return 42;
+        }
+
+        public int floorDepth() {
+            return 42;
+        }
+
+        public boolean fires() {
+            return true;
+        }
+
+        public void build(TestContext c) {
+        }
+
+        /** Oil fire set round at by a machine there: flames west and east of x = border. */
+        private static String burns(TestContext c, BlockPos at, int border) {
+            mods.eln.sim.process.destruct.Failure.ignite(c.level(), at, at, true);
+            int west = 0, east = 0;
+            for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, 2, 2)))
+                if (c.level().getBlockState(p).is(Blocks.FIRE)) {
+                    if (p.getX() < border) west++;
+                    else east++;
+                    c.level().setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                }
+            return (west > 0) + " " + (east > 0);
+        }
+
+        public void measure(TestContext c) {
+            int border = (c.at(10, 0, 0).getX() + 15) & ~15, next = border + 16;
+            BlockPos in = new BlockPos(border, c.at(0, 1, 0).getY(), c.at(0, 0, 8).getZ()), other = new BlockPos(next, in.getY(), in.getZ());
+            claim(c, in);
+            claim(c, other, new UUID(3, 4));
+            String s = burns(c, in.west(), border);
+            c.check("a machine outside: fire outside, none in the claim", s.equals("true false"), s);
+            s = burns(c, in, border);
+            c.check("a machine in the claim: fire there, and outside", s.equals("true true"), s);
+            s = burns(c, other.west(), next);
+            c.check("a machine in the claim: none in the next one, somebody else's", s.equals("true false"), s);
+            claim(c, other);
+            s = burns(c, other.west(), next);
+            c.check("... unless that is the same player's", s.equals("true true"), s);
         }
     }
 
