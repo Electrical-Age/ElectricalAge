@@ -199,20 +199,48 @@ public final class ClaimsCases {
             return (west > 0) + " " + (east > 0);
         }
 
+        /** The chunks east of x for who, along the whole floor (it lies anywhere across chunk borders in z). */
+        private static void row(TestContext c, int x, UUID who) {
+            for (int z = 0; z <= 41; z++) claim(c, new BlockPos(x, 1, c.at(0, 0, z).getZ()), who);
+        }
+
+        /** Residue at p that a burst vessel at from spilled: does it light itself. */
+        private static boolean spill(TestContext c, BlockPos p, BlockPos from) {
+            var level = c.level();
+            if (from.equals(p)) {
+                var n = new mods.eln.sim.fluid.FluidNode(mods.eln.oil.TankDescriptor.bucketsVolume(10), 0, 1, false);
+                SpillCases.load(n, 690, 1e5, "eln:residue", 9);
+                Spill.Rests.anew(level);
+                new Spill(List.of(n)).pour(level, List.of(p));
+            } else {
+                level.setBlock(p, Oil.Cut.RESIDUE.block.get().defaultBlockState(), 2);
+                ((mods.eln.oil.FuelBlock) Oil.Cut.RESIDUE.block.get()).lightItself(level, p, from);
+            }
+            var round = BlockPos.betweenClosed(p.offset(-6, 0, -6), p.offset(6, 3, 6));
+            boolean lit = false;   // (looked at before any is cleared: a flame goes with the fuel under it)
+            for (BlockPos q : round) lit |= level.getBlockState(q).is(Blocks.FIRE);
+            for (BlockPos q : round) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            return lit;
+        }
+
         public void measure(TestContext c) {
             int border = (c.at(10, 0, 0).getX() + 15) & ~15, next = border + 16;
             BlockPos in = new BlockPos(border, c.at(0, 1, 0).getY(), c.at(0, 0, 8).getZ()), other = new BlockPos(next, in.getY(), in.getZ());
-            claim(c, in);
-            claim(c, other, new UUID(3, 4));
+            row(c, border, new UUID(1, 2));
+            row(c, next, new UUID(3, 4));
             String s = burns(c, in.west(), border);
             c.check("a machine outside: fire outside, none in the claim", s.equals("true false"), s);
             s = burns(c, in, border);
             c.check("a machine in the claim: fire there, and outside", s.equals("true true"), s);
             s = burns(c, other.west(), next);
             c.check("a machine in the claim: none in the next one, somebody else's", s.equals("true false"), s);
-            claim(c, other);
+            row(c, next, new UUID(1, 2));
             s = burns(c, other.west(), next);
             c.check("... unless that is the same player's", s.equals("true true"), s);
+            // hot residue from a burst vessel: its flames follow the same rule
+            c.check("a hot spill in the claim its vessel stood in: alight", spill(c, in.offset(8, 0, 14), in.offset(8, 0, 14)), "");
+            c.check("... from a vessel outside: not", !spill(c, in.offset(8, 0, 14), in.offset(-8, 0, 14)), "");
+            c.check("outside any: alight", spill(c, in.offset(-8, 0, 14), in.offset(-8, 0, 14)), "");
         }
     }
 

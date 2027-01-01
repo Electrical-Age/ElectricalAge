@@ -217,8 +217,8 @@ public final class FuelQuality {
     public static String describe(Rating r, double limit) {
         if (r.choked(limit)) return String.format(mods.eln.i18n.I18N.tr("chokes engine; coking %.3f, limit %.2f"), r.coking, limit);
         StringBuilder s = new StringBuilder(Utils.plotPercent(1 - r.off()) + " in range");
-        if (r.light > 0.0005) s.append(", " + Utils.plotPercent(r.light) + " too light");
-        if (r.heavy > 0.0005) s.append(", " + Utils.plotPercent(r.heavy) + " too heavy");
+        if (r.light >= 0.01) s.append(", " + Utils.plotPercent(r.light) + " too light");
+        if (r.heavy >= 0.01) s.append(", " + Utils.plotPercent(r.heavy) + " too heavy");
         return s.append(": " + Utils.plotPercent(r.power()) + " power").toString();
     }
 }

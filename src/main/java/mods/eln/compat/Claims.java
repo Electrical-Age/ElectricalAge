@@ -31,7 +31,7 @@ public final class Claims {
                            Object guarded, Object spreads) {
     }
 
-    private static boolean looked, lookedFire;
+    private static boolean looked, lookedFire, fireSaid;
     private static @Nullable FireApi fire;
     private static @Nullable Api api;
 
@@ -84,17 +84,37 @@ public final class Claims {
         if (!ModList.get().isLoaded("openpartiesandclaims")) return false;
         FireApi a = fireApi();
         if (a == null) return true;
+        if (sameClaim(l, pos, from)) return false;
         try {
-            Object server = a.server.invoke(l.getServer()), claims = a.claims.invoke(server);
+            Object server = a.server.invoke(l.getServer());
             Identifier dim = l.dimension().identifier();
-            Object there = a.at.invoke(claims, dim, pos), here = a.at.invoke(claims, dim, from);
-            if (there != null && here != null && a.owner.invoke(there).equals(a.owner.invoke(here))) return false;
-            Object settings = a.config.invoke(a.protection.invoke(server), there, dim);
+            Object settings = a.config.invoke(a.protection.invoke(server), a.at.invoke(a.claims.invoke(server), dim, pos), dim);
             return (Boolean) a.setting.invoke(settings, a.guarded) && !(Boolean) a.setting.invoke(settings, a.spreads);
         } catch (Throwable e) {
-            LogUtils.getLogger().error("Open Parties and Claims didn't answer", e);
+            fireFailed(e);
             return true;
         }
+    }
+
+    /** Are both in claims of one player's? */
+    public static boolean sameClaim(ServerLevel l, BlockPos p, BlockPos q) {
+        FireApi a = ModList.get().isLoaded("openpartiesandclaims") ? fireApi() : null;
+        if (a == null) return false;
+        try {
+            Object claims = a.claims.invoke(a.server.invoke(l.getServer()));
+            Identifier dim = l.dimension().identifier();
+            Object one = a.at.invoke(claims, dim, p), other = a.at.invoke(claims, dim, q);
+            return one != null && other != null && a.owner.invoke(one).equals(a.owner.invoke(other));
+        } catch (Throwable e) {
+            fireFailed(e);
+            return false;
+        }
+    }
+
+    /** (said once: a burning jet asks for every block of it) */
+    private static void fireFailed(Throwable e) {
+        if (!fireSaid) LogUtils.getLogger().error("Open Parties and Claims didn't answer about a fire", e);
+        fireSaid = true;
     }
 
     /** Does the claim at pos keep this player from using (or breaking) a block there? If the mod can't be asked, yes. */

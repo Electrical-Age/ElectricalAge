@@ -288,7 +288,7 @@ public final class Spill {
             // more of it, goes to the next)
             if (parts.isEmpty() || waits != null) {
                 int n = 0;
-                for (BlockPos p : hot) if (n % FLAME_EVERY != 0 || level.getBlockState(p).getBlock() instanceof FuelBlock b && b.lightItself(level, p)) n++;
+                for (BlockPos p : hot) if (n % FLAME_EVERY != 0 || level.getBlockState(p).getBlock() instanceof FuelBlock b && b.lightItself(level, p, cells.getFirst())) n++;
                 hot.clear();
             }
             return placed;

@@ -994,8 +994,8 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val air = airJade()
         val airStarved = airAskKgS > 0 && airRatio < 0.9
         if (air != null && airStarved) info.headline(I18N.tr("Air"), air)
-        info.headline(I18N.tr("Temperature"), Utils.plotCelsius("", thermalLoad.Tc))
-        info.headline(I18N.tr("Thermal power"), Utils.plotPower("", if (isBurnt()) 0.0 else actualHeatPower))
+        info.headline(I18N.tr("Temperature"), Utils.plotCelsius(thermalLoad.Tc))
+        info.headline(I18N.tr("Thermal power"), mods.eln.api.Meters.watts(if (isBurnt()) 0.0 else actualHeatPower))
         if (v != null) {
             val mb = fuelMb()
             info.headline(I18N.tr("Fuel"), if (mb < 0.5) I18N.tr("Empty") else mods.eln.sim.fluid.EaUnits.tank(mb, TANK_MB))

@@ -5104,7 +5104,7 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                         if (!b.inUse(c)) continue;
                         int w = b.writers(c);
                         String chKey = "  " + mods.eln.bus.BusChannel.label(c);
-                        String chVal = mods.eln.misc.Utils.plotVolt("", b.value(c) * mods.eln.Eln.SVU)
+                        String chVal = mods.eln.api.Meters.volts(b.value(c) * mods.eln.Eln.SVU)
                             + (w > 1 ? " from " + w + " writers" : w == 0 ? " unwritten" : "");
                         if (shownCh++ < 2) out.headline(chKey, chVal);
                         else if (details) out.detail(chKey, chVal);
@@ -5113,22 +5113,22 @@ public class VoxelNode extends mods.eln.node.six.SixNode implements FluidDevice 
                 }
                 if (k.load == null) {   // thermal cable
                     if (only != null) {
-                        out.headline(mods.eln.i18n.I18N.tr("Temperature"), mods.eln.misc.Utils.plotCelsius("", k.thermal.Tc));
-                        out.headline(mods.eln.i18n.I18N.tr("Thermal power"), mods.eln.misc.Utils.plotPower("", k.thermal.getPower()));
+                        out.headline(mods.eln.i18n.I18N.tr("Temperature"), mods.eln.misc.Utils.plotCelsius(k.thermal.Tc));
+                        out.headline(mods.eln.i18n.I18N.tr("Thermal power"), mods.eln.api.Meters.watts(k.thermal.getPower()));
                     } else {
-                        out.headline(key, k.name() + ": " + mods.eln.misc.Utils.plotCelsius("", k.thermal.Tc) + " " + mods.eln.misc.Utils.plotPower("", k.thermal.getPower()));
+                        out.headline(key, k.name() + ": " + mods.eln.misc.Utils.plotCelsius(k.thermal.Tc) + ", " + mods.eln.api.Meters.watts(k.thermal.getPower()));
                     }
                     continue;
                 }
                 if (only != null) {
-                    out.headline(mods.eln.i18n.I18N.tr("Voltage"), mods.eln.misc.Utils.plotVolt("", k.load.getU()));
-                    out.headline(mods.eln.i18n.I18N.tr("Current"), mods.eln.misc.Utils.plotAmpere("", k.load.getI()));
+                    out.headline(mods.eln.i18n.I18N.tr("Voltage"), mods.eln.api.Meters.volts(k.load.getU()));
+                    out.headline(mods.eln.i18n.I18N.tr("Current"), mods.eln.api.Meters.amps(k.load.getI()));
                 } else {
-                    out.headline(key, k.name() + ": " + mods.eln.misc.Utils.plotVolt("", k.load.getU()) + " " + mods.eln.misc.Utils.plotAmpere("", k.load.getI()));
+                    out.headline(key, k.name() + ": " + mods.eln.api.Meters.volts(k.load.getU()) + ", " + mods.eln.api.Meters.amps(k.load.getI()));
                 }
                 if (k.thermal != null) {
                     String tKey = only != null ? mods.eln.i18n.I18N.tr("Temperature") : key + " temperature";
-                    String tVal = mods.eln.misc.Utils.plotCelsius("", k.thermal.Tc);
+                    String tVal = mods.eln.misc.Utils.plotCelsius(k.thermal.Tc);
                     if (k.thermal.Tc >= 70.0) out.headline(tKey, tVal);
                     else if (details) out.detail(tKey, tVal);
                 }

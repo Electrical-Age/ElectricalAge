@@ -376,7 +376,7 @@ public class BoilerElement extends TransparentNodeElement implements FluidDevice
         int water = vessel != null ? (int) Math.floor(vessel.mLiquid() / EaUnits.KG_PER_MB_WATER) : tanks.water();
         // (no "overfull" past the gauge's mark: the vessel has room over it, and the word only alarmed players; Baughn 2026-12-09)
         info.headline(I18N.tr("Water"), mods.eln.sim.fluid.EaUnits.tank(water, desc.waterMb));
-        info.headline(I18N.tr("Temperature"), Utils.plotCelsius("", thermal.Tc));
+        info.headline(I18N.tr("Temperature"), Utils.plotCelsius(thermal.Tc));
         if (vessel != null) {
             info.detail(I18N.tr("Contents"), EaUnits.composition(vessel));
             info.detail(vessel.mLiquid() > 1e-6 ? I18N.tr("Water temperature") : I18N.tr("Gas temperature"), mods.eln.api.Meters.celsius(vessel.T() - Water.T0));

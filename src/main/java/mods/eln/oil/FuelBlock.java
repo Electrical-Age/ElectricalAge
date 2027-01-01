@@ -262,10 +262,11 @@ public final class FuelBlock extends LiquidBlock {
         return p != null && flame(level, p, by);
     }
 
-    /** The fuel at pos lights itself, if fire may spread to where its flame would stand. */
-    boolean lightItself(Level level, BlockPos pos) {
+    /** The fuel at pos, spilled by a vessel at from, lights itself: in the claim that stood in, else if fire may spread to
+     *  where its flame would stand. */
+    public boolean lightItself(ServerLevel level, BlockPos pos, BlockPos from) {
         BlockPos p = canBurn() ? room(level, pos) : null;
-        return p != null && spreads(level, p) && flame(level, p, null);
+        return p != null && (mods.eln.compat.Claims.sameClaim(level, p, from) || spreads(level, p)) && flame(level, p, null);
     }
 
     /** A flint and steel's or a fire charge's right-click passes through a liquid to the bed, where fire has no room: the

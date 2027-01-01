@@ -515,8 +515,8 @@ public class SteamGeneratorElement extends TransparentNodeElement implements Flu
         if (waterShare() > 0.01) info.headline(I18N.tr("Water in inlet"), Utils.plotPercent(waterShare()));
         SteamValveControl.putTurbine(info, omega, Double.NaN, I18N.tr("Power"), source.getEffectiveP(), inlet, SteamGeneratorDescriptor.BURST_PA,
             steamRate * EaUnits.KG_PER_MB_STEAM);
-        info.detail(I18N.tr("Voltage"), Utils.plotVolt("", load.getU()));
-        if (condenser != null) info.detail(I18N.tr("Exhaust"), I18N.tr("Condenser (%1$)", EaUnits.barReading(condenser.vessel.P())));
+        info.detail(I18N.tr("Voltage"), mods.eln.api.Meters.volts(load.getU()));
+        info.detail(I18N.tr("Exhaust"), condenser != null ? I18N.tr("Condenser (%1$)", EaUnits.barReading(condenser.vessel.P())) : I18N.tr("Venting"));
         if (inlet != null) info.detail(I18N.tr("Pressure efficiency"), Utils.plotPercent(pressureEfficiency()));
         info.detail(I18N.tr("Steam valve"), Utils.plotPercent(Math.min(gate, limit)));
         controls.putControl(info, limit);

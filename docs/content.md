@@ -135,7 +135,7 @@ flowing block, which dries up at its first flow tick without a source). `oil/Fue
 spreads to it (gasoline and crude at once, diesel as planks do; heavy oil and residue only burn where a flame touches),
 and burns it away: a burnt source goes, a burnt flowing block takes its source with it by `Pour.usesUp`, wherever that is (a flame outside
 a claim can use up a source inside it), and the flame goes on to the fuel beside it, so a pool lit once burns until nothing
-is left (`FuelBlock.passOn`; not in the rain). A flame no player lights (passed on, by lava, a hot spill) first asks vanilla's own spread
+is left (`FuelBlock.passOn`; not in the rain). A flame no player lights (passed on, by lava, a hot spill outside the claim its vessel stood in: `compat/Claims`) first asks vanilla's own spread
 test (`oil/mixin/FireBlockInvoker`), where claims mods stop fire: none crosses into a protected claim, and a pool inside one
 hardly burns, like wood there. A dispenser's flint and steel in a claim still lights fuel in it. A bucket burns
 for about 15 s (gasoline), 30 s (crude), 45 s (diesel), 1 min (heavy oil), 2 min (residue), measured with a player near

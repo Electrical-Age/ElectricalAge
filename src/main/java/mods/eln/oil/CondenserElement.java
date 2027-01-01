@@ -231,8 +231,8 @@ public class CondenserElement extends TransparentNodeElement implements FluidDev
             info.headline(I18N.tr("Pressure"), EaUnits.pressureLine(vessel));
             info.headline(I18N.tr("Water level"), CondenserVessel.levelLine(vessel, floodShare(), CondenserDescriptor.FLOOD));
         }
-        if (turbine != null) info.headline(I18N.tr("Thermal power"), Utils.plotPower("", Math.max(0, heatW)));
-        else info.detail(I18N.tr("Thermal power"), Utils.plotPower("", Math.max(0, heatW)));
+        if (turbine != null) info.headline(I18N.tr("Thermal power"), mods.eln.api.Meters.watts(Math.max(0, heatW)));
+        else info.detail(I18N.tr("Thermal power"), mods.eln.api.Meters.watts(Math.max(0, heatW)));
         if (vessel != null) info.detail(I18N.tr("Contents"), EaUnits.composition(vessel));
         var makeup = v.makeup;
         if (makeup != null) {

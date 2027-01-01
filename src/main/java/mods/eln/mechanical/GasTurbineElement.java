@@ -502,8 +502,8 @@ public class GasTurbineElement extends SimpleShaftElement implements FluidDevice
         double rads = getShaft().getRads();
         info.headline(I18N.tr("State"), status());
         FuelQuality.putFouling(info, foul, true);
-        info.headline(I18N.tr("Speed"), Utils.plotRads("", rads));
-        info.headline(I18N.tr("Shaft power"), Utils.plotPower("", shaftW));
+        info.headline(I18N.tr("Speed"), mods.eln.api.Meters.of(rads, "rad/s"));
+        info.headline(I18N.tr("Shaft power"), mods.eln.api.Meters.watts(shaftW));
         info.detail(I18N.tr("Fuel"), fuelIn.vessel == null ? I18N.tr("Empty") : EaUnits.composition(fuelIn.vessel) + ", "
             + EaUnits.barReading(fuelIn.vessel.P()) + ", " + mods.eln.api.Meters.watts(fuelW));
         if (fuelIn.vessel != null && fuelIn.feedId() >= 0) {
