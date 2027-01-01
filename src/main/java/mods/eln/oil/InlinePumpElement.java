@@ -268,7 +268,7 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
         info.headline(I18N.tr("Speed"), Utils.plotPercent(share) + (gasBound ? (steamBound ? " (" + I18N.tr("steam") + ")" : " (" + I18N.tr("air") + ")")
             : cavitating ? " — " + I18N.tr("CAVITATING") : ""));
         if (pump != null && inlet != null && outlet != null)
-            info.headline(I18N.tr("Head"), String.format("+%.1f bar (max %.1f bar)",
+            info.headline(I18N.tr("Head"), String.format("%+.1f bar (max %.1f bar)",
                 (FluidWorld.nodeFor(outlet).P() - FluidWorld.nodeFor(inlet).P()) / 1e5, pump.h0 / 1e5));
         info.detail(I18N.tr("Power"), mods.eln.api.Meters.watts(resistor.getP()));
         if (inlet != null) {
