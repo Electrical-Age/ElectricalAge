@@ -138,7 +138,7 @@ public final class SolidDecks {
             got = collide.apply(in);
             // (the plots are so far out that rounding leaves a hair between a wall and who stands at it: the game takes closing it
             // for a step up, and would keep them hanging at the next seam. Who gains nothing by a step makes none)
-            if (got.y > in.y && got.horizontalDistanceSqr() < 1e-12) got = collide.apply(new Vec3(0, in.y, 0));
+            if (got.y > in.y && in.horizontalDistanceSqr() > 0 && got.horizontalDistanceSqr() < 1e-12) got = collide.apply(new Vec3(0, in.y, 0));
         } finally {
             e.setBoundingBox(box);
         }
