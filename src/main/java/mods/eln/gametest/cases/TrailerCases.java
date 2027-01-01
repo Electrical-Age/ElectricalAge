@@ -429,14 +429,23 @@ public final class TrailerCases {
             for (int i = 0; i < 20; i++) e.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
             now = on(e.position());
             c.check("up a slab, to the block behind it", Math.abs(now.y - 0.5) < 1e-3 && Math.abs(now.z - 1 + half) < 1e-3, now + "");
-            // a step that only rounding makes is none: pushed on, nobody climbs to the seam between the two blocks and hangs there
-            int up = 0, walks = 200;
-            for (int k = 0; k < walks; k++) {
-                e.setPos(at((k % 20 - 10) * 0.00371, 0.5, -0.4 + k * 0.00113));
-                for (int i = 0; i < 30; i++) e.move(net.minecraft.world.entity.MoverType.SELF, back.add(0, -0.08, 0));
-                if (Math.abs(on(e.position()).y - 0.5) > 1e-3) up++;
+            // a step that only rounding makes is none: pushed on, straight or at a slant, nobody climbs to the seam between the two
+            // blocks and hangs there
+            for (int x = -1; x < 2; x += 2) {
+                l.setBlockAndUpdate(a.offset(x, 1, 0), Blocks.STONE_SLAB.defaultBlockState());
+                for (int y = 1; y < 3; y++) l.setBlockAndUpdate(a.offset(x, y, 1), Blocks.STONE.defaultBlockState());
             }
-            c.check("... and stays on the slab, wherever it comes from", up == 0, up + " of " + walks + " too high");
+            for (double side : new double[]{0, 0.003, 0.05}) {
+                Vec3 slant = at(side, 0, 0.1).subtract(at(0, 0, 0)).add(0, -0.08, 0);
+                int up = 0, walks = 100;
+                for (int k = 0; k < walks; k++) {
+                    e.setPos(at((k % 20 - 10) * 0.00371 - 9.5 * side, 0.5, -0.4 + k * 0.00113));
+                    for (int i = 0; i < 12; i++) e.move(net.minecraft.world.entity.MoverType.SELF, slant);
+                    if (Math.abs(on(e.position()).y - 0.5) > 1e-3) up++;
+                }
+                c.check("... and stays on the slab, wherever it comes from, " + side + " sideways", up == 0, up + " of " + walks + " too high");
+            }
+            for (int x = -1; x < 2; x += 2) for (int y = 1; y < 3; y++) for (int z = 0; z < 2; z++) l.setBlockAndUpdate(a.offset(x, y, z), Blocks.AIR.defaultBlockState());
             // sneaking on it
             var p = c.player();
             c.withPlayerAt(p, at(1, 0, -1.2), 0, 0, () -> {
