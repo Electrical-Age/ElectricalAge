@@ -66,9 +66,7 @@ public final class TrailerCases {
     /** The coupler, as the trailer stands. */
     static Vec3 coupler(Trailer t) {
         var d = t.deck(0, 1);
-        BlockPos a = PlotGrid.anchor(0);
-        return d.transformPosition(new Vec3(a.getX() + 0.5, a.getY() + 1 + (TrailerShape.HITCH_Y - TrailerShape.TOP) / 16.0,
-            a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0 - TrailerShape.HITCH_Z / 16.0));
+        return d.transformPosition(PlotGrid.middle(0).add(0, (TrailerShape.HITCH_Y - TrailerShape.TOP) / 16.0, -TrailerShape.HITCH_Z / 16.0));
     }
 
     static Vec3 ball(QuadBike q) {
@@ -377,14 +375,12 @@ public final class TrailerCases {
 
         /** A place by the deck: to its right, its front (blocks), over its top. */
         private Vec3 at(double right, double up, double back) {
-            BlockPos a = PlotGrid.anchor(0);
-            return t.deck(0, 1).transformPosition(new Vec3(a.getX() + 0.5 + right, a.getY() + 1 + up, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0 + back));
+            return t.deck(0, 1).transformPosition(PlotGrid.middle(0).add(right, up, back));
         }
 
         /** ... and back. */
         private Vec3 on(Vec3 p) {
-            BlockPos a = PlotGrid.anchor(0);
-            return t.deck(0, 1).transformPositionInverse(p).subtract(a.getX() + 0.5, a.getY() + 1, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0);
+            return t.deck(0, 1).transformPositionInverse(p).subtract(PlotGrid.middle(0));
         }
 
         public void build(TestContext c) {
