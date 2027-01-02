@@ -106,11 +106,6 @@ public final class PipePlacer {
         }
 
         @Override
-        boolean clientRoutes() {
-            return true;
-        }
-
-        @Override
         List<long[]> points(List<long[]> path) {
             return path;
         }

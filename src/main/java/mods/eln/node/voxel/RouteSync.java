@@ -104,7 +104,7 @@ public final class RouteSync {
 
     static PlanState stateOf(RoutePlacer.Plan p) {
         return p == null ? PlanState.NONE : new PlanState(p.id, p.revision(), kindId(p.kind), p.tier, p.spec, p.start, p.startJoin, List.copyOf(p.waypoints),
-            KitPreview.CLIENT_PREVIEW && p.kind.clientRoutes());
+            KitPreview.CLIENT_PREVIEW);
     }
 
     static byte[] planBytes(PlanState s) {

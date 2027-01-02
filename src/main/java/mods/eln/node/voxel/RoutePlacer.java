@@ -173,20 +173,11 @@ public final class RoutePlacer {
         }
 
         /** The click on hit during a route from the client's world alone, or null where only the server knows
-         *  (RouteSync.clickAt). By default it never does. */
-        Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec) {
-            return null;
-        }
+         *  (RouteSync.clickAt). */
+        abstract Click localEnd(Level level, BlockPos pos, Direction face, Vec3 hit, Vec3 eye, int tier, KitSpec spec);
 
-        /** Do clients preview this kind's routes and send them with their clicks (RoutePreviewDriver)? By default no. */
-        boolean clientRoutes() {
-            return false;
-        }
-
-        /** The points a path runs through (world voxels), of the kinds clients route (clientRoutes). */
-        List<long[]> points(P path) {
-            return List.of();
-        }
+        /** The points a path runs through (world voxels). */
+        abstract List<long[]> points(P path);
 
         /** Is a placement's search kept from aim to aim and grown between them for this kind (PlacementPreview)? By default
          *  no: each aim is routed by itself. Cables' alone so far: where it is asked (KitPreview.Job, RoutePreviewDriver)
@@ -196,26 +187,17 @@ public final class RoutePlacer {
         }
 
         /** The most bytes a client's path of this kind takes (more is refused unread: RouteSync.receiveClick). */
-        int maxPathBytes() {
-            return 0;
-        }
+        abstract int maxPathBytes();
 
-        /** A route's path on the wire (a client's route for a click, RouteSync): by default the kind has none (the
-         *  server routes it). */
-        void writePath(P path, java.io.DataOutputStream out) throws java.io.IOException {
-            throw new UnsupportedOperationException(noun + " routes are found by the server");
-        }
+        /** A route's path on the wire (a client's route for a click, RouteSync). */
+        abstract void writePath(P path, java.io.DataOutputStream out) throws java.io.IOException;
 
-        /** ... read back (bounded: a client's bytes); null: the kind takes no client routes. */
-        P readPath(java.io.DataInputStream in) throws java.io.IOException {
-            return null;
-        }
+        /** ... read back (bounded: a client's bytes). */
+        abstract P readPath(java.io.DataInputStream in) throws java.io.IOException;
 
         /** Does a client's path run from a to b (its first and last points theirs)? Else it was found for other ends
          *  than the server resolves (the client's guess, or its aim a moment before): the server routes instead. */
-        boolean endsAt(P path, CableRouter.End a, CableRouter.End b) {
-            return false;
-        }
+        abstract boolean endsAt(P path, CableRouter.End a, CableRouter.End b);
 
         /**
          * A start at a machine's or fitting's port there for a kit of tier and spec (the Toolbag's choice,
@@ -459,7 +441,7 @@ public final class RoutePlacer {
         // (the route the client found for this click, if it sent one: replayed and laid as it is, G3)
         RouteSync.Pending sent = RouteSync.takePending(player, plan, now);
         P mine = RouteSync.read(k, player, sent);
-        if (plan != null && mine == null && k.clientRoutes() && !sneak && RouteDebug.on(player))
+        if (plan != null && mine == null && !sneak && RouteDebug.on(player))
             player.sendSystemMessage(Component.literal(sent != null && sent.refusal() != null ? "[route debug] the client's preview refused this click: \"" + sent.refusal() + "\""
                 : "[route debug] no client route came with this click (" + RouteSync.LAST_DROP.getOrDefault(player.getUUID(), "none") + "): the server routes it"));
         if (sneak) return undo(player, level);

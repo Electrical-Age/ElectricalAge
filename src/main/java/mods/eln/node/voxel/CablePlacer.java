@@ -117,11 +117,6 @@ public final class CablePlacer {
         }
 
         @Override
-        boolean clientRoutes() {
-            return true;
-        }
-
-        @Override
         boolean grows() {
             return true;
         }
