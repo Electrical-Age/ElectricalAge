@@ -425,11 +425,7 @@ public final class RobotBogieCases {
         }
 
         public void build(TestContext c) {
-            var l = c.level();
-            BlockPos o = c.at(0, 0, 0).offset(0, 0, -6000);
-            in = new BlockPos((o.getX() & ~15) + 8, 200, (o.getZ() & ~15) + 8);
-            l.setChunkForced(in.getX() >> 4, in.getZ() >> 4, true);
-            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) l.getChunk((in.getX() >> 4) + x, (in.getZ() >> 4) + z);
+            in = c.forcedChunkAt(0, -6000);
             c.after(60, () -> {
                 RobotRailCases.row(c, in, Direction.EAST, 20);
                 c.floor(in.west().below());

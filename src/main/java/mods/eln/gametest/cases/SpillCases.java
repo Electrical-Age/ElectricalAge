@@ -833,9 +833,7 @@ public final class SpillCases {
         public void build(TestContext c) {
             var level = c.level();
             // (far from the other tests, whose chunks come and go: a forced chunk keeps two more loaded round it)
-            BlockPos o = c.at(0, 0, 0).offset(-3000 - 200 * row.ordinal(), 0, 0), p = new BlockPos((o.getX() & ~15) + 47, 200, (o.getZ() & ~15) + 8);
-            level.setChunkForced(o.getX() >> 4, o.getZ() >> 4, true);
-            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.getChunk((o.getX() >> 4) + x, (o.getZ() >> 4) + z);
+            BlockPos p = c.forcedChunkAt(-3000 - 200 * row.ordinal(), 0).east(39);
             c.check("the edge of the loaded chunks", level.isLoaded(p) && !level.isLoaded(p.east()), "");
             cell = p;
             for (Direction d : Direction.values()) if (d != Direction.EAST) level.setBlock(p.relative(d), Blocks.STONE.defaultBlockState(), QUIET);

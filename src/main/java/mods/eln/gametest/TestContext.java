@@ -229,6 +229,19 @@ public interface TestContext {
     /** Put a stone block at the absolute position p (support for a device outside the floor). */
     void floor(BlockPos p);
 
+    /**
+     * The middle (y 200) of a forced chunk dx, dz blocks from here, loaded with the two chunks round it each way (a chunk
+     * ticks once those are there, and the test server's ticks don't wait for them to be made). It stays forced: the case
+     * lets go of it itself if it must (setChunkForced).
+     */
+    default BlockPos forcedChunkAt(int dx, int dz) {
+        BlockPos o = at(dx, 0, dz);
+        int cx = o.getX() >> 4, cz = o.getZ() >> 4;
+        level().setChunkForced(cx, cz, true);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level().getChunk(cx + x, cz + z);
+        return new BlockPos((cx << 4) + 8, 200, (cz << 4) + 8);
+    }
+
     /** what, with devices placed into voxel blocks as on a server with voxel cables (ElnConfig [cables] convertOnLoad),
      *  the setting restored after. */
     default <T> T inVoxelBlocks(java.util.function.Supplier<T> what) {
