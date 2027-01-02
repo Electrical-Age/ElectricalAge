@@ -78,6 +78,7 @@ here.
 | A GameTest load held at a voltage without a block | `TestContext.hold(load, u)` (static; take the source out when done) | `new VoltageSource(…)` and `addElectricalComponent` by hand (`MpptCases` adds its parts as one batch) |
 | A tank or rails in a GameTest | `PlumbingCases.tank(ctx, IRON_TANK, p, front)` (`OilOnPipes.tank` turns its back somewhere); `TankCartCases.rails` (a row, round its stations) | `placeTransparent`, `front =`, `reconnect()` for a tank; a loop setting `Blocks.RAIL` |
 | A robot rail's feeder in a GameTest | `RobotRailCases.feeder(c, rail, side)` (its front against the rail; `RobotBogieCases.feeder`: that on 400 V) | `placeTransparent`, `front =`, `reconnect()` for a feeder |
+| The chunk border claims start at in a GameTest | `ClaimsCases.border(c)` (x) | `+ 15) & ~15` in each case |
 | Fit a valve, a sensor or another part on a laid pipe | `VoxelNode.notOnPipe` (the checks) and `addFitted` (the tail); the point: `VoxelNode.fittingPoint` (also `PipePlacer.joinPoint`), does the pipe run straight there: `PipePart.straightAt` | the checks and the change notice copied per fitting; another scan of the pipe's points |
 | A voxel part's boxes in world voxels | `VoxelPart.worldBoxes(pos, out)` | shifting `boxes()` by 16 x the block by hand |
 | How close a liquid is to a mixture (crude, gasoline ...) | `EaUnits.overlap(kg, ids, shares)`; a node's layer: `layerOverlap` | the sum of minima written out again |

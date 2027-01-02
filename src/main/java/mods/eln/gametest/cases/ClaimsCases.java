@@ -21,6 +21,11 @@ public final class ClaimsCases {
     private ClaimsCases() {
     }
 
+    /** The first chunk border from x 10 on: claims begin there. */
+    static int border(TestContext c) {
+        return (c.at(10, 0, 0).getX() + 15) & ~15;
+    }
+
     public static void addTo(List<TestCase> cases) {
         if (!net.neoforged.fml.ModList.get().isLoaded("openpartiesandclaims")) return;
         for (var l : PourCases.Liquid.values()) if (l.burns > 0) cases.add(new Border(l));
@@ -72,7 +77,7 @@ public final class ClaimsCases {
         }
 
         public void build(TestContext c) {
-            int border = (c.at(10, 0, 0).getX() + 15) & ~15;
+            int border = border(c);
             inside = new BlockPos(border + 8, c.at(0, 1, 0).getY(), c.at(0, 0, 8).getZ());
             claim(c, inside);
             in = TrailerBedCases.spawn(c, inside, 30);
@@ -148,7 +153,7 @@ public final class ClaimsCases {
         }
 
         public void measure(TestContext c) {
-            int border = (c.at(10, 0, 0).getX() + 15) & ~15;
+            int border = border(c);
             BlockPos in = new BlockPos(border + 8, c.at(0, 1, 0).getY(), c.at(0, 0, 8).getZ()), out = in.west(12);
             claim(c, in);
             c.check("the owner's machine in the claim", breaks(c, OWNER, in), "");
@@ -224,7 +229,7 @@ public final class ClaimsCases {
         }
 
         public void measure(TestContext c) {
-            int border = (c.at(10, 0, 0).getX() + 15) & ~15, next = border + 16;
+            int border = border(c), next = border + 16;
             BlockPos in = new BlockPos(border, c.at(0, 1, 0).getY(), c.at(0, 0, 8).getZ()), other = new BlockPos(next, in.getY(), in.getZ());
             row(c, border, new UUID(1, 2));
             row(c, next, new UUID(3, 4));
@@ -289,7 +294,7 @@ public final class ClaimsCases {
 
         public void build(TestContext c) {
             var level = c.level();
-            border = (c.at(10, 0, 0).getX() + 15) & ~15;
+            border = border(c);
             int k = border - c.at(0, 0, 0).getX();
             for (int z = 0; z <= 41; z++) claim(c, new BlockPos(border, 1, c.at(0, 0, z).getZ()));
             // the spill first, looked at at once
