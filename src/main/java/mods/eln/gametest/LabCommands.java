@@ -1289,15 +1289,14 @@ public final class LabCommands {
         var level = src.getLevel();
         var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
         int lv = mods.eln.node.voxel.CablePart.tierOf("Low Voltage Cable");
+        var ctx = new WorldTestContext(level, pos);
         for (int row = 0; row < 2; row++) {
             BlockPos o = pos.offset(0, 0, 3 * row);
             var feed = (mods.eln.sixnode.electricalsource.ElectricalSourceElement) host(level, player, 3 << 6, o);
             volts(feed, mods.eln.Eln.LVU);
             for (int x : new int[]{1, 3, 5})
-                for (var part : mods.eln.node.voxel.CablePart.arms(lv, 0, 4, 5)) {   // (on the floor, west to east)
-                    String err = mods.eln.node.voxel.Laying.place(level, o.offset(x, 0, 0), part, null);
-                    if (err != null) throw new IllegalStateException("cable at " + o.offset(x, 0, 0) + ": " + err);
-                }
+                for (var part : mods.eln.node.voxel.CablePart.arms(lv, 0, 4, 5))   // (on the floor, west to east)
+                    ctx.place(o.offset(x, 0, 0), part);
             if (row == 0) {
                 var b = (mods.eln.sixnode.electricalbreaker.ElectricalBreakerElement) host(level, player, sixId("Electrical Breaker"), o.offset(2, 0, 0));
                 orient(b, l -> l, mods.eln.misc.Direction.XN);

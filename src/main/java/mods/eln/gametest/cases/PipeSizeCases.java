@@ -319,10 +319,8 @@ public final class PipeSizeCases {
                 for (int y = 1; y < height(); y++)
                     for (int z = 0; z < depth(); z++) if (c.voxelByEntity(c.at(x, y, z)) != null) c.level().removeBlock(c.at(x, y, z), false);
             int endX = where.equals("face") ? 16 : 8;
-            for (int b = 2; b <= 5; b++) {
-                String err = Laying.place(c.level(), c.at(b, 1, Z), new PipePart(new PipeSpec(old, false, false), new int[]{b == 2 ? 8 : 0, 4, 8, b == 5 ? endX : 16, 4, 8}), null);
-                if (err != null) throw new IllegalStateException("old pipe: " + err);
-            }
+            for (int b = 2; b <= 5; b++)
+                c.place(c.at(b, 1, Z), new PipePart(new PipeSpec(old, false, false), new int[]{b == 2 ? 8 : 0, 4, 8, b == 5 ? endX : 16, 4, 8}));
             double r = old / 2 / 16;
             boolean end = where.equals("end") || where.equals("face"), top = where.equals("top");
             BlockPos run = c.at(end ? 5 : 3, 1, Z), far = end ? c.at(8, 0, Z) : top ? c.at(3, 2, 1) : c.at(3, 0, 7);

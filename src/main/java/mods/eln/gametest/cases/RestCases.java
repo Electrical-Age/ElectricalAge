@@ -3,7 +3,6 @@ package mods.eln.gametest.cases;
 import mods.eln.Eln;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
-import mods.eln.node.voxel.Laying;
 import mods.eln.node.voxel.CableKitItem;
 import mods.eln.node.voxel.CableLinks;
 import mods.eln.node.voxel.CableKnees;
@@ -71,10 +70,10 @@ public final class RestCases {
 
         public void build(TestContext c) {
             for (int x = 1; x <= 7; x++) {
-                place(c, c.at(x, 1, 2), new PipePart(x % 3, new int[]{0, 4 + 4 * (x % 3 == 2 ? 0 : 1), 8, 16, 4 + 4 * (x % 3 == 2 ? 0 : 1), 8}));
-                place(c, c.at(x, 1, 4), new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                c.place(c.at(x, 1, 2), new PipePart(x % 3, new int[]{0, 4 + 4 * (x % 3 == 2 ? 0 : 1), 8, 16, 4 + 4 * (x % 3 == 2 ? 0 : 1), 8}));
+                c.place(c.at(x, 1, 4), new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
             }
-            for (int z = 1; z <= 5; z++) if (z != 2 && z != 4) place(c, c.at(4, 1, z), new CablePart(VHV, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
+            for (int z = 1; z <= 5; z++) if (z != 2 && z != 4) c.place(c.at(4, 1, z), new CablePart(VHV, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
             BlockPos a = c.at(1, 1, 1), b = c.at(7, 1, 5);
             var ea = new CableRouter.End(a.getX() * 16L + 4, a.getY() * 16L, a.getZ() * 16L + 4, 0, -1);
             var eb = new CableRouter.End(b.getX() * 16L + 12, b.getY() * 16L, b.getZ() * 16L + 12, 0, -1);
@@ -131,11 +130,6 @@ public final class RestCases {
             CablePlacer.forget(player.getUUID());
             Rests.enabled = was;
         }
-    }
-
-    static void place(TestContext c, BlockPos p, VoxelPart part) {
-        String err = Laying.place(c.level(), p, part, null);
-        if (err != null) throw new IllegalStateException("at " + p.toShortString() + ": " + err);
     }
 
     /** The cable pieces of tier in these blocks (with their block). */
@@ -203,7 +197,7 @@ public final class RestCases {
                         // a short LV cable (one pad, in its middle) along an iron pipe's top, then a relay clicked over its
                         // middle: a device never cuts or trims a cable on pads (DevicePlacer: a cut could take its pads and
                         // leave its pieces in mid-air), so no plan cuts it, and placed, the cable is whole and resting
-                        place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+                        c.place(p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
                         String e = lay(c, p, LV, new int[]{4, 10, 8}, new int[]{12, 10, 8}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                         VoxelNode v = c.voxelByEntity(p);
@@ -238,10 +232,10 @@ public final class RestCases {
                         }
                         CablePart support = new CablePart(VHV, null, 0, new int[]{14, 14, 0, 14, 14, 16});
                         if (air) {   // (held itself: on a pad over a pipe)
-                            place(c, under, new PipePart(0, new int[]{14, 12, 0, 14, 12, 16}));
+                            c.place(under, new PipePart(0, new int[]{14, 12, 0, 14, 12, 16}));
                             support.rests = new int[]{12, 13, 8, 16, 14, 10, 1};
                         }
-                        place(c, under, support);
+                        c.place(under, support);
                         String e = lay(c, p, LV, new int[]{-8, 0, 8}, new int[]{24, 0, 8}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                         if (topped) {
@@ -250,12 +244,12 @@ public final class RestCases {
                             // the cut keeps: any cable whose own pads the cut would undermine is in the device's way)
                             CablePart sig = new CablePart(SIG, null, 0, new int[]{14, 2, 2, 14, 2, 14});
                             sig.rests = new int[]{13, 1, 8, 14, 2, 9, 1};
-                            place(c, p, sig);
+                            c.place(p, sig);
                         }
                         if (holding) {   // a signal cable below it, hanging on it in a channel of its own, where the relay goes
                             CablePart hung = new CablePart(SIG, null, 1, new int[]{8, 16, 0, 8, 16, 16});
                             hung.rests = new int[]{7, 16, 7, 8, 17, 9, 0};
-                            place(c, under, hung);
+                            c.place(under, hung);
                         }
                         List<CablePart> hanging = pieces(c, SIG, under);
                         check(!holding || hanging.stream().anyMatch(CablePart::resting), "the hung cable is there");
@@ -310,10 +304,10 @@ public final class RestCases {
                                 net.minecraft.core.Direction.NORTH, 2, mods.eln.node.voxel.ChiselBrush.Shape.TUNNEL, true);
                             if (e != null) throw new IllegalStateException("carve: " + e);
                         }
-                        place(c, p, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                        c.place(p, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
                         CablePart hung = new CablePart(VHV, null, 1, new int[]{8, 16, 0, 8, 16, 16});
                         hung.rests = new int[]{6, 16, 7, 10, 17, 9, 0};
-                        place(c, under, hung);
+                        c.place(under, hung);
                         check(!pieces(c, LV, p).get(0).resting() && pieces(c, VHV, under).get(0).resting(), "an ordinary cable, the VHV resting on it");
                         List<CablePart> laid = pieces(c, LV, p);
                         String err = c.voxelByEntity(p).placeAnywhere(VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0.03, 0.5, c.player());
@@ -331,10 +325,10 @@ public final class RestCases {
                                 net.minecraft.core.Direction.NORTH, 2, mods.eln.node.voxel.ChiselBrush.Shape.TUNNEL, true);
                             if (e != null) throw new IllegalStateException("carve: " + e);
                         }
-                        place(c, under, new CablePart(VHV, null, 0, new int[]{10, 14, 0, 10, 14, 16}));
+                        c.place(under, new CablePart(VHV, null, 0, new int[]{10, 14, 0, 10, 14, 16}));
                         CablePart over = new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8});
                         over.rests = new int[]{8, -1, 7, 16, 0, 9, 0};
-                        place(c, p, over);
+                        c.place(p, over);
                         check(pieces(c, LV, p).equals(List.of(over)) && over.resting(), "the LV rests on the VHV cable");
                         String err = c.voxelByEntity(p).placeAnywhere(VoxelDeviceCases.desc("Low Voltage Relay").newItemStack(), mods.eln.misc.Direction.YN, 0.5, 0.03, 0.5, c.player());
                         note += err;
@@ -344,9 +338,9 @@ public final class RestCases {
                     case "cut_near_a_lost_rest" -> {
                         // a signal cable beside whose rest had lost its support already (not settled yet) doesn't refuse a cut
                         // that takes nothing from it
-                        place(c, p, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                        c.place(p, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
                         CablePart sig = new CablePart(SIG, null, 0, new int[]{2, 0, 2, 14, 0, 2});
-                        place(c, q, sig);
+                        c.place(q, sig);
                         sig.rests = new int[]{4, -1, 1, 6, 0, 3, 0};
                         try {
                             check(c.voxelByEntity(p).lostRestsForTests() == 1, "the signal cable has lost its rest");
@@ -359,10 +353,10 @@ public final class RestCases {
                     case "cut_flush_inside" -> {
                         // a VHV cable flush on another inside the block (2 voxels up), any device clicked along it: its
                         // pins lie on the floor, so it can't join the cable, and nothing is cut; then an LV and a signal cable
-                        place(c, p, new CablePart(VHV, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
+                        c.place(p, new CablePart(VHV, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
                         CablePart top = new CablePart(VHV, null, 0, new int[]{0, 2, 8, 16, 2, 8});
                         top.rests = new int[]{6, 1, 6, 10, 2, 10, 0};
-                        place(c, p, top);
+                        c.place(p, top);
                         check(top.resting() && top.pads().isEmpty() && pieces(c, VHV, p).size() == 2, "it lies flush on the other");
                         for (int tier : new int[]{VHV, LV, SIG}) {
                             if (tier != VHV) {
@@ -370,7 +364,7 @@ public final class RestCases {
                                 v.removePart(v.parts.indexOf(top), false);
                                 top = new CablePart(tier, null, 0, new int[]{0, 2, 8, 16, 2, 8});
                                 top.rests = new int[]{6, 1, tier == LV ? 7 : 8, 10, 2, 9, 0};
-                                place(c, p, top);
+                                c.place(p, top);
                             }
                             check(top.resting() && top.pads().isEmpty() && c.voxelByEntity(p).parts.contains(top), "it lies flush on the other");
                             int tried = 0;
@@ -386,7 +380,7 @@ public final class RestCases {
                     }
                     case "lay_pipe", "break_player_pipe", "break_nobody_pipe", "break_creative_pipe", "break_whole_block", "keep_other_part", "refuse_into_pad", "refuse_tee_through_rest", "break_chain", "off_no_rest" -> {
                         // an iron pipe along x through the middle of the block, an LV cable laid along its top
-                        place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+                        c.place(p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
                         String e = lay(c, p, LV, new int[]{2, 10, 8}, new int[]{14, 10, 8}, !row.equals("off_no_rest"));
                         if (row.equals("off_no_rest")) {
                             check(e != null || pieces(c, LV, p).stream().noneMatch(CablePart::resting), "with cableRests off nothing is laid resting: " + e);
@@ -446,7 +440,7 @@ public final class RestCases {
                             }
                             case "keep_other_part" -> {
                                 // a cable on the floor of the same block taken away: nothing rests on it
-                                place(c, p, new CablePart(LV, null, 0, new int[]{0, 0, 2, 16, 0, 2}));
+                                c.place(p, new CablePart(LV, null, 0, new int[]{0, 0, 2, 16, 0, 2}));
                                 int i = -1;
                                 for (int k = 0; k < v.parts.size(); k++) if (v.parts.get(k) instanceof CablePart cp && cp.onBlockFace()) i = k;
                                 v.removePart(i, false);
@@ -472,7 +466,7 @@ public final class RestCases {
                     }
                     case "lay_cross_cable", "break_support_cable" -> {
                         // a floor cable along x through three blocks; an LV cable laid across it, over it
-                        for (BlockPos b : new BlockPos[]{r, p, q}) place(c, b, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                        for (BlockPos b : new BlockPos[]{r, p, q}) c.place(b, new CablePart(LV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
                         List<CablePart> support = pieces(c, LV, r, p, q);
                         String e = lay(c, p, LV, new int[]{8, 0, 2}, new int[]{8, 0, 14}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
@@ -500,8 +494,8 @@ public final class RestCases {
                     case "break_air_neighbour" -> {
                         // two pipes a block apart; a cable along the first's top, across the air, onto the second's
                         BlockPos far = q.east();
-                        place(c, p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
-                        place(c, far, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+                        c.place(p, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
+                        c.place(far, new PipePart(0, new int[]{0, 8, 8, 16, 8, 8}));
                         String e = lay(c, p, LV, new int[]{6, 10, 8}, new int[]{32 + 10, 10, 8}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                         check(pieces(c, LV, p).stream().anyMatch(CablePart::resting), "resting on the first pipe");
@@ -518,7 +512,7 @@ public final class RestCases {
                     case "edge_turn_lv", "edge_turn_lv_north", "edge_turn_signal", "edge_turn_signal_north", "edge_turn_hv" -> {
                         // a large alloy pipe low along x; a cable along the edge of its top, then off its side to the floor
                         // beside it (AdventurAgent 2026-12-04: refused as crossing itself, todo #708)
-                        for (int x = 2; x <= 6; x++) place(c, c.at(x, 1, 1), new PipePart(2, new int[]{0, 4, 8, 16, 4, 8}));
+                        for (int x = 2; x <= 6; x++) c.place(c.at(x, 1, 1), new PipePart(2, new int[]{0, 4, 8, 16, 4, 8}));
                         boolean north = row.endsWith("north");
                         int tier = row.contains("signal") ? SIG : row.contains("hv") ? CablePart.tierOf("High Voltage Cable") : LV;
                         String e = lay(c, p, tier, true, new int[]{0, 7, north ? 10 : 6}, new int[]{21, 7, north ? 6 : 10}, new int[]{34, 0, north ? 4 : 12}, new int[]{34, 0, north ? 4 : 12});
@@ -534,14 +528,14 @@ public final class RestCases {
                         // an HV cable (4 wide) over a block and across one, an old signal cable's end just outside either
                         // corner it may turn at: the bend's outer square would lie on it, so it turns elsewhere (the
                         // router didn't look there, and the lay refused its route: todo #757)
-                        place(c, p.east(), new CablePart(SIG, null, 0, new int[]{8, 0, 6, 16, 0, 6}));
-                        place(c, p.south(), new CablePart(SIG, null, 0, new int[]{0, 0, 8, 8, 0, 8}));
+                        c.place(p.east(), new CablePart(SIG, null, 0, new int[]{8, 0, 6, 16, 0, 6}));
+                        c.place(p.south(), new CablePart(SIG, null, 0, new int[]{0, 0, 8, 8, 0, 8}));
                         String e = lay(c, p, CablePart.tierOf("High Voltage Cable"), new int[]{8, 0, 8}, new int[]{24, 0, 24}, false);
                         check(e == null, "the route the router finds is laid: " + e + ", " + mods.eln.node.voxel.KitPreview.lastNoteForTests(c.player().getUUID()));
                     }
                     case "lay_flush" -> {
                         // a VHV cable (2 high) on the floor through three blocks, another laid across it: flush on it, no pad
-                        for (BlockPos b : new BlockPos[]{r, p, q}) place(c, b, new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
+                        for (BlockPos b : new BlockPos[]{r, p, q}) c.place(b, new CablePart(VHV, null, 0, new int[]{0, 0, 8, 16, 0, 8}));
                         String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 14}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                         List<CablePart> laid = new ArrayList<>(pieces(c, VHV, p));
@@ -553,7 +547,7 @@ public final class RestCases {
                         // the VHV run against the block's high face (z 12-16), another laid across it into the next block:
                         // the climb comes down on the face (AdventurAgent 2026-12-03: a sag and a band there). (Against the
                         // low face the router climbs elsewhere and spans the air instead: todo.)
-                        for (int x = 0; x <= 5; x++) place(c, c.at(x, 1, 1), new CablePart(VHV, null, 0, new int[]{0, 0, 14, 16, 0, 14}));
+                        for (int x = 0; x <= 5; x++) c.place(c.at(x, 1, 1), new CablePart(VHV, null, 0, new int[]{0, 0, 14, 16, 0, 14}));
                         String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 26}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                     }
@@ -561,7 +555,7 @@ public final class RestCases {
                         // rests across a block face (Baughn 2026-12-04): the run against the low face of the block south of
                         // p (z 0-4), crossed from p: the climb's riser stands on the face in p, resting on the run across it
                         // (#702: the router used to climb elsewhere and span the air)
-                        for (int x = 0; x <= 5; x++) place(c, c.at(x, 1, 2), new CablePart(VHV, null, 0, new int[]{0, 0, 2, 16, 0, 2}));
+                        for (int x = 0; x <= 5; x++) c.place(c.at(x, 1, 2), new CablePart(VHV, null, 0, new int[]{0, 0, 2, 16, 0, 2}));
                         String e = lay(c, p, VHV, new int[]{8, 0, 4}, new int[]{8, 0, 28}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                         List<CablePart> riser = new ArrayList<>();
@@ -588,7 +582,7 @@ public final class RestCases {
                     case "lay_flush_past_edge" -> {
                         // the run 4 voxels past the face (z 2-6 of the next block): the climb's riser stands just past the
                         // face, against the floor piece before it across the face (AdventurAgent 2026-12-03: bands there)
-                        for (int x = 0; x <= 5; x++) place(c, c.at(x, 1, 2), new CablePart(VHV, null, 0, new int[]{0, 0, 4, 16, 0, 4}));
+                        for (int x = 0; x <= 5; x++) c.place(c.at(x, 1, 2), new CablePart(VHV, null, 0, new int[]{0, 0, 4, 16, 0, 4}));
                         String e = lay(c, p, VHV, new int[]{8, 0, 2}, new int[]{8, 0, 26}, true);
                         if (e != null) throw new IllegalStateException("lay: " + e);
                     }

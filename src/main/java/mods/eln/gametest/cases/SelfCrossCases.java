@@ -303,7 +303,8 @@ public final class SelfCrossCases {
                 if (row.equals("back_in_its_joins_block")) {
                     BlockPos b = c.at(1, 1, 1);
                     long x = b.getX() * 16L, y = b.getY() * 16L + 4, z = b.getZ() * 16L + 40;
-                    RouteClientClickCases.req(PipePlacer.lay(c.level(), tier, List.of(new long[]{x + 40, y, z}, new long[]{x + 104, y, z}), null));
+                    String err = PipePlacer.lay(c.level(), tier, List.of(new long[]{x + 40, y, z}, new long[]{x + 104, y, z}), null);
+                    if (err != null) throw new IllegalStateException(err);
                 }
                 for (int i = port() ? 1 : 0; i + 1 < clicks.length; i++) Loop.click(c, p, kit, clicks[i]);
                 aim = preview(c, kit, last);
@@ -454,7 +455,7 @@ public final class SelfCrossCases {
             p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, CableKitItem.kit(tier, 1024));
             var kit = KitSupply.of(p.getMainHandItem());
             try {
-                if (signal) for (int z = 0; z <= 8; z++) RestCases.place(c, c.at(5, 1, z), new CablePart(SIG, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
+                if (signal) for (int z = 0; z <= 8; z++) c.place(c.at(5, 1, z), new CablePart(SIG, null, 0, new int[]{8, 0, 0, 8, 0, 16}));
                 if (row.endsWith("_trench"))
                     for (int x = 0; x < 10; x++) for (int z : new int[]{1, 2, 4, 5}) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 for (int[] at : clicks) click(c, p, kit, at);

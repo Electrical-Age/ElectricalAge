@@ -524,10 +524,8 @@ public final class CableAirCases {
                 logger.front = mods.eln.misc.LRDU.fromInt(2);   // (its input east, as at 211 72 212)
                 logger.sixNode.reconnect();
                 for (Object[] pp : new Object[][]{{p.east(), new int[]{4, 4, 0, 4, 4, 4, 4, 0, 4}}, {p.north(), new int[]{8, 4, 0, 8, 4, 8, 8, 0, 8}},
-                    {p.east().below(), new int[]{4, 16, 4, 4, 4, 4}}}) {
-                    String pe = mods.eln.node.voxel.Laying.place(c.level(), (BlockPos) pp[0], new mods.eln.node.voxel.PipePart(0, (int[]) pp[1]), null);
-                    if (pe != null) throw new IllegalStateException("pipe: " + pe);
-                }
+                    {p.east().below(), new int[]{4, 16, 4, 4, 4, 4}}})
+                    c.place((BlockPos) pp[0], new mods.eln.node.voxel.PipePart(0, (int[]) pp[1]));
                 // from the port (started there), down the stone's east face, north along it
                 var a = mods.eln.node.voxel.CablePlacer.deviceEnd(voxel(c, p), p, Direction.YN.getInt(), new double[]{0.98, 0.02, 0.5}, true, SIGNAL);
                 BlockPos e = p.east().below();

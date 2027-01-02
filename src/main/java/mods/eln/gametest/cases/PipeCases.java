@@ -105,8 +105,7 @@ public final class PipeCases {
     }
 
     static void lay(TestContext ctx, BlockPos p, mods.eln.node.voxel.PipeSpec spec, int... pts) {
-        String err = Laying.place(ctx.level(), p, new PipePart(spec, pts), null);
-        if (err != null) throw new IllegalStateException("pipe at " + p + ": " + err);
+        ctx.place(p, new PipePart(spec, pts));
     }
 
     /**
@@ -2095,8 +2094,7 @@ public final class PipeCases {
             for (int y = 1; y <= 4; y++) {
                 PipePart p = new PipePart(0, new int[]{8, 0, 8, 8, 16, 8});
                 p.burst = y == 1;
-                err = Laying.place(ctx.level(), ctx.at(1, y, 1), p, null);
-                if (err != null) throw new IllegalStateException(err);
+                ctx.place(ctx.at(1, y, 1), p);
             }
             err = PlumbingCases.Breather.stub(ctx, ctx.at(1, 5, 1));
             var run = mods.eln.fluid.FluidWorld.nodeFor(pipe(ctx).fluid);

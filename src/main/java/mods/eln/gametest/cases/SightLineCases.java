@@ -247,10 +247,7 @@ public final class SightLineCases {
     static void imitating(Scene s, BlockPos p, net.minecraft.world.level.block.state.BlockState state, mods.eln.node.voxel.VoxelPart... parts) {
         s.c.level().removeBlock(p, false);
         s.c.level().setBlockAndUpdate(p, state);
-        for (var part : parts) {
-            String err = mods.eln.node.voxel.Laying.place(s.c.level(), p, part, null);
-            if (err != null) throw new IllegalStateException("at " + p + ": " + err);
-        }
+        for (var part : parts) s.c.place(p, part);
         if (((VoxelNodeEntity) s.c.level().getBlockEntity(p)).host() == null) throw new IllegalStateException("imitates nothing at " + p);
     }
 

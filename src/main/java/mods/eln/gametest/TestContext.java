@@ -233,6 +233,12 @@ public interface TestContext {
         }
     }
 
+    /** Lay a cable or pipe piece (any voxel part) in the block at the absolute position p; throws, saying where and why, if it doesn't fit. */
+    default void place(BlockPos p, mods.eln.node.voxel.VoxelPart part) {
+        String err = mods.eln.node.voxel.Laying.place(level(), p, part, null);
+        if (err != null) throw new IllegalStateException(part.getClass().getSimpleName() + " at " + p.toShortString() + ": " + err);
+    }
+
     /** Place a six-node device (1.12 id) at p on its floor face (as a player clicking the block below). */
     default mods.eln.node.six.SixNodeElement placeSix(int damage, BlockPos p) {
         return placeSix(damage, p, mods.eln.misc.Direction.YN);
