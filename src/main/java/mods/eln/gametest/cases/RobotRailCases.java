@@ -14,7 +14,6 @@ import mods.eln.robotics.rail.RailGraphData;
 import mods.eln.robotics.rail.RailNet;
 import mods.eln.robotics.rail.RobotRailBlock;
 import mods.eln.server.PlayerKeys;
-import mods.eln.sim.IProcess;
 import mods.eln.sim.mna.component.VoltageSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -378,7 +377,6 @@ public final class RobotRailCases {
         Rider r1, r2;
         BlockPos rail;
         BusPort pc = new BusPort();
-        IProcess watch;
         double fromA, fromB;
 
         public String id() {
@@ -415,7 +413,7 @@ public final class RobotRailCases {
             pc.setAddress(20);
             pc.listen(true);
             r1.ask = 400;
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            c.watch(dt -> {
                 for (Rider r : new Rider[]{r1, r2}) if (r.ask > 0) r.got = net.take(r.rail, r.ask);
             });
             double rated = a.machine.ratedJoulesPerTick();
@@ -469,7 +467,6 @@ public final class RobotRailCases {
             RailNet net = RailNet.of(c.level());
             c.check("overvoltage: the feeder trips, and feeds nothing", !a.isBurnt() && net.feeders(rail)[1] == 0 && net.supply(rail) == 0 && net.take(rail, 100) == 0,
                 a.machine.state() + ", burnt " + a.isBurnt());
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             mods.eln.Eln.simulator.removeElectricalComponent(sa);
             mods.eln.Eln.simulator.removeElectricalComponent(sb);
             net.leave(r1);

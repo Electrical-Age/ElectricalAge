@@ -104,7 +104,6 @@ public final class ComputerCases {
         byte asleep = -1;
         boolean onBus, up;
         int upAt = -1, typedAt = -1;
-        mods.eln.sim.IProcess watch;
         int tick;
 
         public String id() {
@@ -142,7 +141,7 @@ public final class ComputerCases {
             // a bus kit from its bus pin (right flank, floor edge, right end), as a player lays one (AdventurAgent:
             // "No connector there" when the flank had nothing but the bus)
             kitCable(ctx, p, c.front.right(), -4, mods.eln.node.voxel.CablePart.BUS);
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 ComputerElement e = at(ctx, p);
                 if (e == null) return;
@@ -173,7 +172,6 @@ public final class ComputerCases {
         }
 
         public void measure(TestContext ctx) {
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             ComputerElement c = at(ctx, p);
             ctx.line("computer: " + c.getWaila() + " terminal " + afterTyping.replace("\n", "|"));
             ctx.check("computer: boots to Janet's REPL", afterBoot.contains("Janet 1.41.2 on Electrical Age") && up, afterBoot);
@@ -194,7 +192,6 @@ public final class ComputerCases {
         String ta = "", tb = "";
         int tick, upAt = -1;
         boolean spun;
-        mods.eln.sim.IProcess watch;
 
         public String id() {
             return "computers_talk_in_data_packets";
@@ -239,7 +236,7 @@ public final class ComputerCases {
             pb = ctx.at(7, 1, 3);
             janet(ctx, pa, 40, new ItemStack(Robotics.APPLICATIONS_DISK.get()));
             janet(ctx, pb, 41, null);
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 ComputerElement a = at(ctx, pa), b = at(ctx, pb);
                 if (a == null || b == null) return;
@@ -259,7 +256,6 @@ public final class ComputerCases {
         }
 
         public void measure(TestContext ctx) {
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             ComputerElement a = at(ctx, pa);
             ctx.line("data: A " + ta.replace("\n", "|") + " B " + tb.replace("\n", "|"));
             ctx.check("applications floppy: its menu opened at boot", ta.contains("Running A:/startup.janet")
@@ -297,7 +293,7 @@ public final class ComputerCases {
             c.getInventory().setItem(1, new ItemStack(Robotics.RAM_CHIP.get()));
             c.getInventory().setItem(2, new ItemStack(Robotics.RAM_CHIP.get()));
             c.getInventory().setChanged();
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 ComputerElement e = at(ctx, p);
                 if (e == null) return;
@@ -316,7 +312,6 @@ public final class ComputerCases {
 
         @Override
         public void measure(TestContext ctx) {
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             ctx.line("computer power: screen " + after.replace("\n", "|"));
             ctx.check("computer power: off while the line is dead", cut == ComputerElement.OFF, "" + cut);
             ctx.check("computer power: goes on where it was (x still 99)", after.contains("> (+ x 1)\n100\n"), after);
@@ -354,7 +349,7 @@ public final class ComputerCases {
             java.util.List<Object> lines = new java.util.ArrayList<>();
             for (int i = 0; i < 500; i++) lines.add(String.format("%-63d", i));
             var save = new mods.eln.robotics.computer.screen.Form.Symbol("save");
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 ComputerElement e = at(ctx, p);
                 if (e == null) return;
@@ -383,7 +378,6 @@ public final class ComputerCases {
 
         @Override
         public void measure(TestContext ctx) {
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             ctx.line("computer oom: before " + before.replace("\n", "|") + " after " + after.replace("\n", "|") + " phase " + phase);
             ctx.check("computer oom: halted, saying it ran out of memory",
                 halted == ComputerElement.HALTED && before.contains("janet out of memory"), before);
@@ -431,7 +425,7 @@ public final class ComputerCases {
             var above = new mods.eln.misc.Coordonate(p.above(), ctx.level());
             ghostAbove = mods.eln.Eln.ghostManager.getGhost(above) != null
                 && ctx.level().getBlockState(p.above()).getBlock() instanceof mods.eln.ghost.GhostBlock;
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 ComputerElement e = at(ctx, p);
                 if (e == null) return;
@@ -472,7 +466,6 @@ public final class ComputerCases {
 
         @Override
         public void measure(TestContext ctx) {
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             goneAfterBreak = mods.eln.node.NodeManager.instance.getNodeFromCoordonate(new mods.eln.misc.Coordonate(p, ctx.level())) == null;
             ctx.line("computer monitor: ghost " + ghostAbove + " scene " + sceneW + "x" + sceneH + " gone " + goneAfterBreak + " shell " + shellTitle + " moved " + shellMoved + " terminal " + size.replace("\n", "|"));
             ctx.check("computer monitor: a ghost stands in the block above", ghostAbove, "");

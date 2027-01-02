@@ -233,12 +233,14 @@ public final class ElnGameTests {
         try {
             c.build(ctx);
         } catch (RuntimeException e) {
+            ctx.unwatch();
             ctx.check(c.id() + " build", false, e.toString());
             cleanUp(helper, ctx);
             ctx.finish();
             return;
         }
         helper.runAfterDelay(c.ticks(), () -> {
+            ctx.unwatch();
             try {
                 c.measure(ctx);
             } catch (RuntimeException e) {

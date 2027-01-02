@@ -550,7 +550,6 @@ public final class RobotBogieCases {
         RobotBogie r;
         BlockPos a, pc;
         boolean asked;
-        mods.eln.sim.IProcess watch;
 
         public String id() {
             return "robot_driven_by_a_program";
@@ -570,7 +569,7 @@ public final class RobotBogieCases {
             r.commands.port.setAddress(70);
             ComputerCases.TalkInDataPackets.janet(c, pc, 40, null);
             var f = (RailFeederElement) ((mods.eln.node.transparent.TransparentNode) c.nodeAt(a.west())).element;
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            c.watch(dt -> {
                 var e = ComputerCases.at(c, pc);
                 if (e == null || asked) return;
                 if (e.port.bus() == null || e.port.bus() != f.port().bus()) BusNet.link(e.port, f.port());
@@ -581,7 +580,6 @@ public final class RobotBogieCases {
         }
 
         public void measure(TestContext c) {
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             String log = ComputerCases.terminal(ComputerCases.at(c, pc));
             c.check("the program saw it all", log.contains("(:east :ok :ok :no-rail)"), log);
             c.check("it is at the station, facing north", r.rail().equals(a.east(3)) && r.facing() == Direction.NORTH, at(c, r));

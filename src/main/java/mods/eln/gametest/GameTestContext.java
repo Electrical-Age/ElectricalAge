@@ -15,6 +15,7 @@ public final class GameTestContext implements TestContext {
     private final GameTestHelper helper;
     private final String id;
     final List<String> failures = new ArrayList<>();
+    private final List<mods.eln.sim.IProcess> watching = new ArrayList<>();
     int passes;
 
     public GameTestContext(GameTestHelper helper, String id) {
@@ -40,6 +41,18 @@ public final class GameTestContext implements TestContext {
     @Override
     public void after(int ticks, Runnable r) {
         helper.runAfterDelay(ticks, r);
+    }
+
+    @Override
+    public void watch(mods.eln.sim.IProcess p) {
+        watching.add(p);
+        mods.eln.Eln.simulator.addSlowProcess(p);
+    }
+
+    /** The case's watch()es end. */
+    void unwatch() {
+        for (var p : watching) mods.eln.Eln.simulator.removeSlowProcess(p);
+        watching.clear();
     }
 
     @Override

@@ -383,6 +383,11 @@ public interface TestContext {
         throw new UnsupportedOperationException("this context can't schedule (only game tests can)");
     }
 
+    /** p on every slow tick from now until the case is measured (or its build throws): taken out again by the harness. */
+    default void watch(mods.eln.sim.IProcess p) {
+        throw new UnsupportedOperationException("this context can't watch (only game tests can)");
+    }
+
     void line(String text);
 
     void check(String what, boolean ok, String detail);

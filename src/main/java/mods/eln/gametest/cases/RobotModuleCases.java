@@ -397,7 +397,6 @@ public final class RobotModuleCases {
         RobotBogie r;
         BlockPos a, pc, foot;
         boolean asked;
-        mods.eln.sim.IProcess watch;
 
         public String id() {
             return "robot_tree_farm_by_a_program";
@@ -427,7 +426,7 @@ public final class RobotModuleCases {
             for (int y = 0; y < 3; y++) l.setBlock(foot.above(y), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_ALL);
             ComputerCases.TalkInDataPackets.janet(c, pc, 40, null);
             var f = (mods.eln.robotics.rail.RailFeederElement) ((mods.eln.node.transparent.TransparentNode) c.nodeAt(a.west())).element;
-            mods.eln.Eln.simulator.addSlowProcess(watch = dt -> {
+            c.watch(dt -> {
                 var e = ComputerCases.at(c, pc);
                 if (e == null || asked) return;
                 if (e.port.bus() == null || e.port.bus() != f.port().bus()) mods.eln.bus.BusNet.link(e.port, f.port());
@@ -438,7 +437,6 @@ public final class RobotModuleCases {
         }
 
         public void measure(TestContext c) {
-            mods.eln.Eln.simulator.removeSlowProcess(watch);
             String log = ComputerCases.terminal(ComputerCases.at(c, pc));
             c.check("the program saw it all", log.contains("(:ok :ok :ok 3 :ok :nothing-there [:mast :saw :crate])"), log);
             var b = (net.minecraft.world.Container) c.level().getBlockEntity(a.east(3).above().south());

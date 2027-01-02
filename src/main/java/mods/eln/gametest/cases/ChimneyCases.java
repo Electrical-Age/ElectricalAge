@@ -6,7 +6,6 @@ import mods.eln.misc.Direction;
 import mods.eln.oil.ChimneyElement;
 import mods.eln.oil.ChimneySectionBlock;
 import mods.eln.oil.Oil;
-import mods.eln.sim.IProcess;
 import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.Water;
 import mods.eln.transparentnode.FuelHeatFurnaceElement;
@@ -60,16 +59,7 @@ public final class ChimneyCases {
             return 9;
         }
 
-        IProcess clock;
         int tick;
-
-        void watch(IProcess p) {
-            mods.eln.Eln.simulator.addSlowProcess(clock = p);
-        }
-
-        void unwatch() {
-            if (clock != null) mods.eln.Eln.simulator.removeSlowProcess(clock);
-        }
     }
 
     /**
@@ -94,7 +84,7 @@ public final class ChimneyCases {
             low = chimney(ctx, ctx.at(2, 1, 4), 0);
             tall = chimney(ctx, ctx.at(5, 1, 4), 7);
             cold = chimney(ctx, ctx.at(8, 1, 4), 3);
-            watch(dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 for (var c : new ChimneyElement[]{low, tall})   // (hot gas once: its walls cool it over a minute or so)
                     if (c.vessel != null && tick == 2) c.vessel.fill(0, Water.P_ATM, 600);
@@ -110,7 +100,6 @@ public final class ChimneyCases {
         }
 
         public void measure(TestContext ctx) {
-            unwatch();
             ctx.line("chimney draught: 1 block " + dLow + " Pa, 8 blocks " + dTall + " Pa, cold " + dCold + " Pa; tall vessel " + pTall + " Pa, outlet " + outTall);
             ctx.check("chimney: hot gas in a 1-block stack draws a little", dLow > 1 && dLow < 10, "" + dLow);
             ctx.check("chimney: its stack is the 8 blocks built", tall.height == 8, "" + tall.height);
@@ -148,7 +137,7 @@ public final class ChimneyCases {
             bricks = chimney(ctx, ctx.at(5, 1, 4), BRICK, net.minecraft.world.level.block.Blocks.BRICKS, 3);
             cut = chimney(ctx, ctx.at(8, 1, 4), 5);
             clicked = chimney(ctx, ctx.at(5, 1, 7), STEEL, Oil.STEEL_CHIMNEY_SECTION.get(), 0);
-            watch(dt -> {
+            ctx.watch(dt -> {
                 if (++tick == 30) {
                     cutBefore = cut.height;
                     ctx.level().removeBlock(ctx.at(8, 4, 4), false);
@@ -175,7 +164,6 @@ public final class ChimneyCases {
         }
 
         public void measure(TestContext ctx) {
-            unwatch();
             ctx.check("chimney stacks: steel counts its 3 steel sections, not the brick one", steel.height == 4, "" + steel.height);
             ctx.check("chimney stacks: the top steel section and the brick one are crowned", crowns(ctx, 2, 2, 5).equals("ssCC"), crowns(ctx, 2, 2, 5));
             ctx.check("chimney stacks: plain bricks make no stack", bricks.height == 1, "" + bricks.height);
@@ -198,7 +186,7 @@ public final class ChimneyCases {
 
         public void build(TestContext ctx) {
             c = chimney(ctx, ctx.at(4, 1, 4), 2);
-            watch(dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 if (tick == 3 && c.vessel != null) {
                     int id = mods.eln.fluid.FluidSpecies.of(Oil.Cut.DIESEL.source.get()).id();
@@ -215,7 +203,6 @@ public final class ChimneyCases {
         }
 
         public void measure(TestContext ctx) {
-            unwatch();
             ctx.line("chimney liquid: diesel " + kg0 + " -> " + kg1 + " kg, vented " + vented + " kg/s");
             ctx.check("chimney: no liquid goes up it", Math.abs(kg1 - kg0) < 1e-6 * Math.max(1, kg0), kg0 + " -> " + kg1);
             ctx.check("chimney: its float shut, nothing vents", vented < 1e-5, "" + vented);
@@ -245,7 +232,7 @@ public final class ChimneyCases {
             cLow = chimney(ctx, ctx.at(2, 2, 4), 0);
             cTall = chimney(ctx, ctx.at(7, 2, 4), 9);
             fOpen = CombustionCases.furnace(ctx, ctx.at(5, 1, 7), Direction.XN, Oil.Cut.DIESEL, 1500, true);   // (its own open stack)
-            watch(dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 if (tick > 150) {
                     airLow += fLow.getDraughtKgS();
@@ -261,7 +248,6 @@ public final class ChimneyCases {
         }
 
         public void measure(TestContext ctx) {
-            unwatch();
             double a = airLow / Math.max(1, nLow), b = airTall / Math.max(1, nTall), o = airOpen / Math.max(1, nLow);
             ctx.line("chimney on a furnace: draught air " + a + " kg/s (1 block) vs " + b + " kg/s (10 blocks), open stack " + o
                 + ", stack draught " + draught + " Pa");
@@ -292,7 +278,7 @@ public final class ChimneyCases {
         public void build(TestContext ctx) {
             c = chimney(ctx, ctx.at(4, 1, 4), 9);
             int smoke = mods.eln.sim.fluid.SpeciesRegistry.get().id("eln:flue_gas");
-            watch(dt -> {
+            ctx.watch(dt -> {
                 tick++;
                 if (c.vessel == null) return;
                 if (tick > 100) {
@@ -305,7 +291,6 @@ public final class ChimneyCases {
         }
 
         public void measure(TestContext ctx) {
-            unwatch();
             double u = under / Math.max(1, n), d = draught / Math.max(1, n);
             ctx.line("chimney big fire: draught " + d + " Pa, its foot " + u + " Pa under the air (" + n + " ticks)");
             ctx.check("chimney: hot smoke draws", d > 60, "" + d);
