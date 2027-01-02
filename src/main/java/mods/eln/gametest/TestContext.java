@@ -242,6 +242,11 @@ public interface TestContext {
         return new BlockPos((cx << 4) + 8, 200, (cz << 4) + 8);
     }
 
+    /** Stone from (x0, y0, z0) to (x1, y1, z1), both in it, relative to the structure. */
+    default void fill(int x0, int y0, int z0, int x1, int y1, int z1) {
+        for (BlockPos p : BlockPos.betweenClosed(at(x0, y0, z0), at(x1, y1, z1))) floor(p.immutable());
+    }
+
     /** what, with devices placed into voxel blocks as on a server with voxel cables (ElnConfig [cables] convertOnLoad),
      *  the setting restored after. */
     default <T> T inVoxelBlocks(java.util.function.Supplier<T> what) {

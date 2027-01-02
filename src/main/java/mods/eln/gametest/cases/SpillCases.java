@@ -345,7 +345,7 @@ public final class SpillCases {
 
         public void build(TestContext c) {
             // everything solid up to y 6 but what is dug out
-            PourCases.stone(c, 0, 1, 0, 20, 6, 20);
+            c.fill(0, 1, 0, 20, 6, 20);
             var air = Blocks.AIR.defaultBlockState();
             // a cell of 3 x 3 with the vessel in its middle, a shaft 4 deep beside it: the shaft first, then the floor
             for (int x = 2; x <= 4; x++) for (int z = 2; z <= 4; z++) c.level().setBlock(c.at(x, 5, z), air, 2);
@@ -481,10 +481,10 @@ public final class SpillCases {
         }
 
         public void build(TestContext c) {
-            PourCases.stone(c, 0, 1, 0, 57, 3, 0);
-            PourCases.stone(c, 0, 1, 41, 57, 3, 41);
-            PourCases.stone(c, 0, 1, 0, 0, 3, 41);
-            PourCases.stone(c, 57, 1, 0, 57, 3, 41);
+            c.fill(0, 1, 0, 57, 3, 0);
+            c.fill(0, 1, 41, 57, 3, 41);
+            c.fill(0, 1, 0, 0, 3, 41);
+            c.fill(57, 1, 0, 57, 3, 41);
             c.floor(c.at(20, 1, 20));
             c.floor(c.at(30, 1, 20));
             c.after(2, () -> {
@@ -575,7 +575,7 @@ public final class SpillCases {
         public void build(TestContext c) {
             var water = Blocks.WATER.defaultBlockState();
             var full = net.minecraft.world.level.block.state.properties.BlockStateProperties.LEVEL_FLOWING;
-            PourCases.stone(c, 0, 1, 0, 20, 1, 20);
+            c.fill(0, 1, 0, 20, 1, 20);
             // a lake 8 x 9 in the floor, the vessel on its shore
             set(c, 6, 0, 13, 8, 1, water);
             c.floor(c.at(5, 2, 4));
@@ -742,12 +742,12 @@ public final class SpillCases {
         }
 
         public void build(TestContext c) {
-            PourCases.stone(c, 0, 1, 0, 57, 3, 0);
-            PourCases.stone(c, 0, 1, 41, 57, 3, 41);
-            PourCases.stone(c, 0, 1, 0, 0, 3, 41);
-            PourCases.stone(c, 57, 1, 0, 57, 3, 41);
+            c.fill(0, 1, 0, 57, 3, 0);
+            c.fill(0, 1, 41, 57, 3, 41);
+            c.fill(0, 1, 0, 0, 3, 41);
+            c.fill(57, 1, 0, 57, 3, 41);
             // 5 x 5, the vessel in its middle: 24 a layer
-            PourCases.stone(c, 2, 1, 2, 8, 3, 8);
+            c.fill(2, 1, 2, 8, 3, 8);
             for (BlockPos p : BlockPos.betweenClosed(c.at(3, 1, 3), c.at(7, 3, 7))) c.level().setBlock(p, Blocks.AIR.defaultBlockState(), 2);
             for (int y = 1; y <= 2; y++) c.floor(c.at(5, y, 5));
             c.floor(c.at(30, 1, 20));

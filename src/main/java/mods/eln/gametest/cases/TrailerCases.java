@@ -102,8 +102,8 @@ public final class TrailerCases {
         }
 
         public void build(TestContext c) {
-            for (int x = 7; x < 16; x++) for (int z = 0; z < EDGE; z++) c.level().setBlockAndUpdate(c.at(x, 5, z), Blocks.STONE.defaultBlockState());
-            for (int x = 8; x < 15; x++) for (int z = EDGE - 1; z < 22; z++) c.level().setBlockAndUpdate(c.at(x, 2, z), Blocks.STONE.defaultBlockState());
+            c.fill(7, 5, 0, 15, 5, EDGE - 1);
+            c.fill(8, 2, EDGE - 1, 14, 2, 21);
             t = TrailerBedCases.spawn(c, c.at(11, 6, 3), 0);
             q = QuadBikeCases.spawn(c, c.at(11, 6, 8));
             c.after(10, () -> {
@@ -150,7 +150,7 @@ public final class TrailerCases {
             t = TrailerBedCases.spawn(c, c.at(6, 1, 7), 0);
             alone = TrailerBedCases.spawn(c, c.at(16, 5, 8), 0);
             // over a wall, which would be in its way as high as its bike
-            for (int x = 16; x < 19; x++) for (int z = 20; z < 23; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            c.fill(16, 1, 20, 18, 1, 22);
             high = QuadBikeCases.spawn(c, c.at(17, 2, 21));
             over = TrailerBedCases.spawn(c, c.at(17, 1, 16), 0);
             c.after(10, () -> {
@@ -215,7 +215,7 @@ public final class TrailerCases {
             t = TrailerBedCases.spawn(c, c.at(12, 1, 6), 0);
             q = QuadBikeCases.spawn(c, c.at(12, 1, 11));
             // a step up across the way
-            for (int x = 0; x < 24; x++) for (int z = 17; z < 24; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            c.fill(0, 1, 17, 23, 1, 23);
             c.after(20, () -> {
                 BlockPos a = PlotGrid.anchor(t.carried().bed().plot);
                 on = a.above();
@@ -289,9 +289,9 @@ public final class TrailerCases {
         public void build(TestContext c) {
             var l = c.level();
             // a block under one corner; and an edge three deep
-            for (int x = 10; x < 14; x++) for (int z = 4; z < 7; z++) l.setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            c.fill(10, 1, 4, 13, 1, 6);
             t = TrailerBedCases.spawn(c, c.at(10, 1, 7), 0);
-            for (int x = 14; x < 24; x++) for (int z = 14; z < 24; z++) for (int y = 1; y < 4; y++) l.setBlockAndUpdate(c.at(x, y, z), Blocks.STONE.defaultBlockState());
+            c.fill(14, 1, 14, 23, 3, 23);
             cliff = TrailerBedCases.spawn(c, c.at(14, 4, 18), 0);
             // by its item, on the flat
             Vec3 at = Vec3.atBottomCenterOf(c.at(4, 1, 17));
@@ -595,7 +595,7 @@ public final class TrailerCases {
             a = TrailerBedCases.spawn(c, c.at(14, 1, 16), 0);
             b = TrailerBedCases.spawn(c, c.at(18, 1, 16), 25);
             // under a ceiling one block up, room over that
-            for (int x = 14; x < 22; x++) for (int z = 2; z < 9; z++) c.level().setBlockAndUpdate(c.at(x, 2, z), Blocks.STONE.defaultBlockState());
+            c.fill(14, 2, 2, 21, 2, 8);
             below = SolidDeck.stand(c, Vec3.atBottomCenterOf(c.at(18, 1, 5)));
             low = TrailerBedCases.spawn(c, c.at(18, 1, 5), 0);
         }
@@ -645,7 +645,7 @@ public final class TrailerCases {
             q.discard();
             c.check("a bike that is gone lets its trailer go", !t.hitched(), "");
             // parked behind a bike that stands a block higher
-            for (int x = 5; x < 8; x++) for (int z = 20; z < 23; z++) l.setBlockAndUpdate(c.at(x, 1, z), Blocks.STONE.defaultBlockState());
+            c.fill(5, 1, 20, 7, 1, 22);
             QuadBike high = QuadBikeCases.spawn(c, c.at(6, 2, 21));
             Trailer behind = TrailerBedCases.spawn(c, c.at(6, 1, 16), high.getYRot());
             behind.hitch(high);

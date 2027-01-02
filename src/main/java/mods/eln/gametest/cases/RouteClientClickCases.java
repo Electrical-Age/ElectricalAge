@@ -143,7 +143,7 @@ public final class RouteClientClickCases {
                 // (stone south-west of the start: the first leg goes east, then turns south down the furnace's column, which
                 // the last leg comes back up: it runs over the first leg's corner)
                 if (crossing)
-                    for (int x = 1; x <= 3; x++) for (int z = 5; z <= 7; z++) c.level().setBlockAndUpdate(c.at(x, 1, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    c.fill(1, 1, 5, 3, 1, 7);
                 BlockPos s = c.at(2, 0, 4), w = c.at(4, 0, 7);
                 c.kitClick(p, kit, s, up, TestContext.top(s), false);
                 c.kitClick(p, kit, w, up, TestContext.top(w), false);

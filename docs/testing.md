@@ -72,7 +72,7 @@ there and replayed first), `eln.guiDir` (LayoutTest, HubSlotsTest), `-PfluidCase
 
 - `TestCase`: `id()`/`name()`, `width()=8`, `height()=4`, `depth()=3`, `floorDepth()=min(3, depth)`, `ticks()=40`,
   `build(ctx)`, `measure(ctx)`. The 26.x form of the 1.12 selftest's SelfTestCase.
-- `TestContext`: `at(dx,dy,dz)` (relative to the structure; y=0 floor, devices at y=1), `floor(p)`, `place(p, part)` (a voxel cable or pipe piece, throws if it doesn't fit), `placeSix(id, p[, side])`,
+- `TestContext`: `at(dx,dy,dz)` (relative to the structure; y=0 floor, devices at y=1), `floor(p)`, `fill(x0,y0,z0,x1,y1,z1)` (a box of stone), `place(p, part)` (a voxel cable or pipe piece, throws if it doesn't fit), `placeSix(id, p[, side])`,
   `placeTransparent(id, p)` (as a FakePlayer click; `placeByPlayer(id, p, yaw)` facing it, null if it doesn't fit), `stream(writer)` (GUI packet bytes), `listener()` (a fake player
   that records its chat and action-bar messages apart), `player()` (the level's shared fake player) and
   `holding(stack, p -> ...)` (with the stack in its hand, emptied after), `nodeAt(p)` / `voxelAt(p)` (the node

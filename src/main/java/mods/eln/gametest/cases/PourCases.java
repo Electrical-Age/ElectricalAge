@@ -104,11 +104,6 @@ public final class PourCases {
         return at(c, p).is(net.minecraft.tags.BlockTags.FIRE);
     }
 
-    /** Stone from (x0, y0, z0) to (x1, y1, z1), of the structure. */
-    static void stone(TestContext c, int x0, int y0, int z0, int x1, int y1, int z1) {
-        for (BlockPos p : BlockPos.betweenClosed(c.at(x0, y0, z0), c.at(x1, y1, z1))) c.floor(p.immutable());
-    }
-
     static int count(TestContext c, int w, int h, int d, java.util.function.Predicate<BlockState> what) {
         int n = 0;
         for (BlockPos p : BlockPos.betweenClosed(c.at(0, 0, 0), c.at(w - 1, h - 1, d - 1))) if (what.test(at(c, p))) n++;
@@ -144,7 +139,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 12, 1, 6);
+            c.fill(0, 1, 0, 12, 1, 6);
             for (Liquid l : Liquid.values()) {
                 String tank = roundTrip((BucketItem) l.bucket()), id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(l.bucket()).toString();
                 if (!tank.equals("drained 1000: 1 minecraft:bucket, filled 1000: 1 " + id)) wrong.append(l).append(" with a tank: ").append(tank).append("; ");
@@ -259,7 +254,7 @@ public final class PourCases {
             for (int i = 0; i < ROWS.length; i++) {
                 int z = 1 + 7 * i;
                 // a trough: a shelf at y 3 (x 1-3), then a pond 3 deep (x 4-8)
-                stone(c, 0, 1, z - 1, 9, 4, z + 1);
+                c.fill(0, 1, z - 1, 9, 4, z + 1);
                 for (int x = 1; x <= 8; x++) {
                     c.level().setBlock(c.at(x, 4, z), Blocks.AIR.defaultBlockState(), 3);
                     if (x >= 4) for (int y = 1; y <= 3; y++) c.level().setBlock(c.at(x, y, z), Blocks.WATER.defaultBlockState(), 3);
@@ -307,7 +302,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 8, 1, 2);
+            c.fill(0, 1, 0, 8, 1, 2);
             Block[] in = {Blocks.AIR, Blocks.WATER, Blocks.FIRE, Blocks.STONE};
             for (int i = 0; i < in.length; i++) {
                 BlockPos p = c.at(1 + 2 * i, 1, 1);
@@ -419,7 +414,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 4, 10, 2);
+            c.fill(0, 1, 0, 4, 10, 2);
             for (int x = 1; x <= 3; x++) c.level().setBlock(c.at(x, 10, 1), Blocks.AIR.defaultBlockState(), 3);
             for (int y = 1; y <= 10; y++) c.level().setBlock(c.at(4, y, 1), Blocks.AIR.defaultBlockState(), 3);
             c.level().setBlock(c.at(1, 10, 1), Liquid.GASOLINE.source(), 3);
@@ -471,7 +466,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 8, 1, 2);
+            c.fill(0, 1, 0, 8, 1, 2);
             Liquid[] in = {Liquid.GASOLINE, Liquid.RESIDUE, Liquid.LATEX, Liquid.CRUDE};
             for (int i = 0; i < 4; i++) c.level().setBlock(c.at(1 + 2 * i, 1, 1), in[i].source(), 3);
             got.append(use(c, 1, Items.FLINT_AND_STEEL)).append(use(c, 3, Items.FIRE_CHARGE)).append(use(c, 5, Items.FLINT_AND_STEEL));
@@ -507,7 +502,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 15, 1, 2);
+            c.fill(0, 1, 0, 15, 1, 2);
             c.floor(c.at(14, 2, 1));
             for (int i = 0; i < 4; i++) {
                 BlockPos p = c.at(1 + 4 * i, 1, 1);
@@ -570,7 +565,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 9, 2, 9);
+            c.fill(0, 1, 0, 9, 2, 9);
             for (int x = 2; x <= 4; x++)
                 for (int z = 2; z <= 4; z++) for (int y = 1; y <= 2; y++) c.level().setBlock(c.at(x, y, z), l.source(), 3);
             pig = EntityTypes.PIG.create(c.level(), EntitySpawnReason.COMMAND);
@@ -624,8 +619,8 @@ public final class PourCases {
 
         public void build(TestContext c) {
             if (fall) {
-                stone(c, 10, 13, 10, 10, 13, 10);
-                for (int[] d : new int[][]{{9, 10}, {10, 9}, {10, 11}}) stone(c, d[0], 14, d[1], d[0], 14, d[1]);
+                c.fill(10, 13, 10, 10, 13, 10);
+                for (int[] d : new int[][]{{9, 10}, {10, 9}, {10, 11}}) c.fill(d[0], 14, d[1], d[0], 14, d[1]);
             }
             c.level().setBlock(source(c), l.source(), 3);
             int lit = l.ticks * ((fall ? 16 : 0) + l.reach + 2);
@@ -682,7 +677,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 11, 1, 2);
+            c.fill(0, 1, 0, 11, 1, 2);
             for (int i = 0; i < 3; i++) {
                 int x = 1 + 3 * i, k = i;
                 c.level().setBlock(c.at(x, 1, 1), Blocks.LAVA.defaultBlockState(), 3);
@@ -741,7 +736,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 20, deep, 20);
+            c.fill(0, 1, 0, 20, deep, 20);
             for (int i = 0; i < 9; i++) {
                 for (BlockPos p : BlockPos.betweenClosed(corner(c, i), corner(c, i).offset(2, deep - 1, 2))) c.level().setBlock(p, l.source(), 2);
                 c.level().setBlock(corner(c, i).above(deep), Blocks.FIRE.defaultBlockState(), 3);
@@ -787,13 +782,13 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 2 * PITS, 2, 3);
+            c.fill(0, 1, 0, 2 * PITS, 2, 3);
             for (int i = 0; i < PITS; i++) {
                 c.level().setBlock(pit(c, i), Liquid.RESIDUE.source(), 2);
                 c.level().setBlock(pit(c, i).south(), Blocks.FIRE.defaultBlockState().setValue(net.minecraft.world.level.block.FireBlock.AGE, 15), 3);
             }
             // a flame over a flow that nothing feeds, two blocks from a source
-            stone(c, 0, 0, 5, 6, 1, 7);
+            c.fill(0, 0, 5, 6, 1, 7);
             BlockPos flow = c.at(1, 1, 6), source = flow.east(2);
             for (int x = 0; x <= 2; x++) c.level().setBlock(flow.east(x), Blocks.AIR.defaultBlockState(), 2);
             c.level().setBlock(source, Liquid.RESIDUE.source(), 3);
@@ -806,7 +801,7 @@ public final class PourCases {
             });
             c.after(8, () -> late = fire(c, source.above()) ? 1 : 0);
             // a trench: a source, a flow, a source and its flow, which burns until its source is used up
-            stone(c, 9, 0, 5, 14, 1, 7);
+            c.fill(9, 0, 5, 14, 1, 7);
             BlockPos far = c.at(10, 1, 6), used = far.east(2), lit = far.east(3);
             for (int x = 0; x < 4; x++) c.level().setBlock(far.east(x), x % 2 == 0 ? Liquid.RESIDUE.source()
                 : Liquid.RESIDUE.fluid().getFlowing(4, false).createLegacyBlock(), 2);
@@ -848,7 +843,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 4, 4, 2);
+            c.fill(0, 1, 0, 4, 4, 2);
             BlockPos top = c.at(1, 3, 1);
             for (BlockPos p : new BlockPos[]{top.below(), top, top.east()}) c.level().setBlock(p, Liquid.GASOLINE.source(), 2);
             c.level().setBlock(top.above(), Blocks.AIR.defaultBlockState(), 2);
@@ -883,8 +878,8 @@ public final class PourCases {
 
         public void build(TestContext c) {
             // three floors 7 wide, two blocks up, that end at z = 10
-            stone(c, 0, 1, 0, 20, 2, 10);
-            for (int x : new int[]{0, 6, 7, 13, 14, 20}) stone(c, x, 3, 0, x, 3, 10);
+            c.fill(0, 1, 0, 20, 2, 10);
+            for (int x : new int[]{0, 6, 7, 13, 14, 20}) c.fill(x, 3, 0, x, 3, 10);
             c.level().setBlock(spot(c, 0), Blocks.WATER.defaultBlockState(), 3);
             c.level().setBlock(spot(c, 1), Liquid.GASOLINE.source(), 3);
             c.level().setBlock(spot(c, 2), Liquid.CRUDE.source(), 3);
@@ -926,7 +921,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 12, 2, 2);
+            c.fill(0, 1, 0, 12, 2, 2);
             for (int i = 0; i < 6; i++) {
                 c.level().setBlock(c.at(1 + 2 * i, 1, 1), Liquid.values()[i / 2 * 2 + 1].source(), 3);
                 c.level().setBlock(c.at(1 + 2 * i, 2, 1), (i % 2 == 0 ? Blocks.WATER : Blocks.LAVA).defaultBlockState(), 3);
@@ -961,7 +956,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 8, 1, 2);
+            c.fill(0, 1, 0, 8, 1, 2);
             BlockPos pool = c.at(1, 1, 1), hot = c.at(5, 1, 1);
             java.util.function.Consumer<net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent> no = e -> {
                 if (e.getPos().equals(pool.above())) {
@@ -1008,7 +1003,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 6, 1, 2);
+            c.fill(0, 1, 0, 6, 1, 2);
             c.floor(c.at(5, 3, 1));
             AmbientCases.DesertAndSnow.fillBiome(c, c.at(-1, 0, -1), c.at(7, 4, 3), net.minecraft.world.level.biome.Biomes.PLAINS);
             c.after(30, () -> {   // (the sky's light is there by then)
@@ -1054,7 +1049,7 @@ public final class PourCases {
         }
 
         public void build(TestContext c) {
-            stone(c, 0, 1, 0, 4, 1, 2);
+            c.fill(0, 1, 0, 4, 1, 2);
             c.level().setBlock(c.at(2, 1, 1), Liquid.GASOLINE.source(), 3);
             c.level().setBlock(c.at(1, 2, 1), Blocks.TORCH.defaultBlockState(), 3);
             c.level().setBlock(c.at(3, 2, 1), Blocks.FURNACE.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true), 3);

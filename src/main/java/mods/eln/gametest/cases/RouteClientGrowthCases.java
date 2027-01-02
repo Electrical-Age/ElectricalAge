@@ -12,7 +12,6 @@ import mods.eln.node.voxel.RoutePreviewDriver;
 import mods.eln.node.voxel.RouteSync;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -103,7 +102,7 @@ public final class RouteClientGrowthCases {
             d.sliceMs = 60_000;   // (a slice is its 20000 states, however slow the machine)
             try {
                 // a wall across the floor with a gap at its far end, so the far aim isn't straight on
-                for (int z = 0; z < 20; z++) for (int y = 1; y <= 2; y++) level.setBlockAndUpdate(c.at(10, y, z), Blocks.STONE.defaultBlockState());
+                c.fill(10, 1, 0, 10, 2, 19);
                 BlockPos s = c.at(3, 0, 3);
                 Vec3 hs = TestContext.top(s);
                 if (branch) {   // (an old cable along x through the start's block: the start is a branch, on its join)

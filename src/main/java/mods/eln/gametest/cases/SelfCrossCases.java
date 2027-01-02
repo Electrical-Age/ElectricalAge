@@ -296,7 +296,7 @@ public final class SelfCrossCases {
                 int[] last = clicks[clicks.length - 1];
                 if (port()) {
                     // (against a wall: it would go round behind the pump, along the floor)
-                    for (int z = 0; z < 10; z++) for (int y = 1; y < 4; y++) c.level().setBlockAndUpdate(c.at(0, y, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                    c.fill(0, 1, 0, 0, 3, 9);
                     OilCases.pumpFacingEast(c, 0 + (81 << 6), pump(c));
                     c.kitClick(p, kit, pump(c), Direction.EAST, Loop.hit(c, clicks[0]), false);
                 }
