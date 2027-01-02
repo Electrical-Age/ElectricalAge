@@ -35,6 +35,14 @@ public final class RobotRailCases {
     /** Set blocks as an editor may: no neighbour told, no hook run. */
     static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
 
+    /** A rail feeder on the rail's side, its front against it. */
+    static RailFeederElement feeder(TestContext c, BlockPos rail, Direction side) {
+        var f = (RailFeederElement) c.placeTransparent(Feeders.FEEDER, rail.relative(side));
+        f.front = mods.eln.misc.Direction.fromEnumFacing(side.getOpposite());
+        f.reconnect();
+        return f;
+    }
+
     public static void addTo(List<TestCase> cases) {
         cases.add(new Placing());
         cases.add(new Wrench());
@@ -385,18 +393,11 @@ public final class RobotRailCases {
             return 90;
         }
 
-        RailFeederElement feeder(TestContext c, BlockPos p, mods.eln.misc.Direction front) {
-            var f = (RailFeederElement) c.placeTransparent(FEEDER, p);
-            f.front = front;
-            f.reconnect();
-            return f;
-        }
-
         public void build(TestContext c) {
             var l = c.level();
             rail = c.at(4, 1, 1);
             row(c, rail, Direction.SOUTH, 5);
-            a = feeder(c, rail.north(), mods.eln.misc.Direction.ZP);
+            a = feeder(c, rail, Direction.NORTH);
             BlockPos beside = rail.south(2).east();
             var turned = (RailFeederElement) c.placeTransparent(FEEDER, beside);
             c.check("placed beside a rail it faces it", turned.rail().equals(beside.west()), turned.front + "");
@@ -409,7 +410,7 @@ public final class RobotRailCases {
             }
             c.check("the wrench turns it", !turned.rail().equals(beside.west()), turned.front + "");
             l.setBlockAndUpdate(beside, Blocks.AIR.defaultBlockState());
-            b = feeder(c, rail.south(5), mods.eln.misc.Direction.ZN);
+            b = feeder(c, rail.south(4), Direction.SOUTH);
             sa = TestContext.hold(a.machine.powerLoad(), 400);
             sb = TestContext.hold(b.machine.powerLoad(), 340);
             RailNet net = RailNet.of(l);

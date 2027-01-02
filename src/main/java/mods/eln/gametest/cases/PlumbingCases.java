@@ -1193,7 +1193,7 @@ public final class PlumbingCases {
     }
 
     /** An Iron or Alloy Tank (damage: IRON_TANK, ALLOY_TANK) at p, turned to front (its sight glass there, low side ports on the other sides). */
-    static TankElement tank(TestContext ctx, int damage, BlockPos p, Direction front) {
+    public static TankElement tank(TestContext ctx, int damage, BlockPos p, Direction front) {
         TankElement t = (TankElement) ctx.placeTransparent(damage, p);
         t.front = front;
         t.reconnect();

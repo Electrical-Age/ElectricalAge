@@ -4,6 +4,7 @@ import mods.eln.Eln;
 import mods.eln.gametest.TestCase;
 import mods.eln.gametest.TestContext;
 import mods.eln.gametest.cases.Ids;
+import mods.eln.gametest.cases.PlumbingCases;
 import mods.eln.misc.Direction;
 import mods.eln.sixnode.energymeter.EnergyMeterElement;
 import net.minecraft.core.BlockPos;
@@ -47,11 +48,7 @@ public final class BugReportCases implements TestCase {
             o.writeByte(EnergyMeterElement.clientPasswordId);
             o.writeUTF(PASSWORD);
         }));
-        for (int x = 4; x <= 5; x++) {
-            var t = c.placeTransparent(Ids.transparent("Iron Tank"), c.at(x, 1, 1));
-            t.front = Direction.XP;
-            t.reconnect();
-        }
+        for (int x = 4; x <= 5; x++) PlumbingCases.tank(c, Ids.transparent("Iron Tank"), c.at(x, 1, 1), Direction.XP);
     }
 
     public void measure(TestContext c) {

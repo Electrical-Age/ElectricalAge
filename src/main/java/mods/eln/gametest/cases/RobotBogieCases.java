@@ -54,10 +54,7 @@ public final class RobotBogieCases {
 
     /** A feeder on its own 400 V, its front against rail from `side`. */
     static VoltageSource feeder(TestContext c, BlockPos rail, Direction side) {
-        var f = (RailFeederElement) c.placeTransparent(RobotRailCases.Feeders.FEEDER, rail.relative(side));
-        f.front = mods.eln.misc.Direction.fromEnumFacing(side.getOpposite());
-        f.reconnect();
-        return TestContext.hold(f.machine.powerLoad(), 400);
+        return TestContext.hold(RobotRailCases.feeder(c, rail, side).machine.powerLoad(), 400);
     }
 
     static RobotBogie robot(TestContext c, BlockPos rail, Direction facing) {
