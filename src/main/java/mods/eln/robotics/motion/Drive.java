@@ -3,19 +3,15 @@ package mods.eln.robotics.motion;
 /**
  * A drive's electrics and what its energy pays for. Its top speed follows the line
  * voltage, so a sagging supply makes the axis slow and below the stall share it holds; and it never moves further in a
- * tick than the energy it got pays for: moving against the net force (the load less the counterweight) costs the work
+ * tick than the energy it got pays for: moving against the net force costs the work
  * over the efficiency, moving with it costs nothing (idle losses are the machine's own draw, not counted here). Pure
  * numbers: positions in metres, segment speeds in m/tick.
- * <p>
- * ratedLoadKg is the net load (over the counterweight) it lifts at full speed on its rated power; heavier, it gets
- * no more power and goes slower.
  * <p>
  * A robot's axes (Baughn: 400 V): a run up or down carries its weight, a level one its wheels' friction, a turn a fixed
  * energy per kg (travelForce, turnTorque; a turn's positions are radians, its force a torque). Getting up to speed isn't
  * billed.
  */
-public record Drive(double nominalVolts, double vmaxNominal, double accel, double idleWatts, double efficiency,
-                    double ratedLoadKg) {
+public record Drive(double vmaxNominal, double accel, double idleWatts, double efficiency) {
     /**
      * Below this share of nominal voltage the motor can't hold and stalls; it runs again once the line has been over
      * RESUME_SHARE for RESUME_TICKS (so a line hovering at the stall share doesn't start and stop it every tick).
@@ -47,11 +43,6 @@ public record Drive(double nominalVolts, double vmaxNominal, double accel, doubl
         return vmaxNominal * Math.min(OVERSPEED, voltageRatio);
     }
 
-    /** The most it draws, W: idle plus lifting its rated load at full speed. */
-    public double ratedWatts() {
-        return idleWatts + G * ratedLoadKg * vmaxNominal / efficiency;
-    }
-
     /**
      * The energy (J) to move dx metres along the axis against forceN (the force it must hold along the axis: positive
      * when a net weight pulls back along it), over the efficiency; 0 when the net weight does the work.
@@ -72,18 +63,16 @@ public record Drive(double nominalVolts, double vmaxNominal, double accel, doubl
      * The motion after the tick from t0 on seg when the move got joules against forceN. Paid in full: seg itself.
      * Short: the axis went only as far as the joules pay for (a lift whose motor can't hold it is braked by its
      * load, harder than its acceleration limit), and a new segment starts there at t0 + 1 toward the same target, at
-     * the speed paid for, or what it had braked to if that is less (continuous in position; the speed steps down). Its top speed is what the supply keeps
-     * paying for, sustainJoules a tick (the line's delivery less the idle draw; a tick's shortfall may only be an
-     * empty buffer), but at least the speed paid and at most seg's; with neither, it goes on from rest with seg's
-     * limits (it stood still, waiting for the energy it asked for).
+     * the speed paid for, or what it had braked to if that is less (continuous in position; the speed steps down). Its top speed is the speed paid
+     * for; with none, it goes on from rest with seg's limits (it stood still, waiting for the energy it asked for). What the
+     * supply keeps paying for is the caller's to know (RobotDriver).
      */
-    public Segment afterPaying(Segment seg, long t0, double forceN, double joules, double sustainJoules) {
+    public Segment afterPaying(Segment seg, long t0, double forceN, double joules) {
         double dt = t0 - seg.startTick();
         double p = seg.position(dt), dx = seg.position(dt + 1) - p;
         double paid = paidMetres(dx, forceN, joules);
         if (paid == dx) return seg;
-        double sustain = Math.abs(paidMetres(dx, forceN, Math.max(0, sustainJoules)));
-        double vmax = Math.min(seg.vmax(), Math.max(Math.abs(paid), sustain));
+        double vmax = Math.min(seg.vmax(), Math.abs(paid));
         // (braking, it is slower at the tick's end than it was on the whole: with the tick's speed it would overshoot)
         double way = Math.signum(paid), v = way * Math.max(0, Math.min(Math.abs(paid), way * seg.velocity(dt + 1)));
         return new Segment(t0 + 1, p + paid, v, seg.to(), vmax > 0 ? vmax : seg.vmax(), seg.accel());

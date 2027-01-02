@@ -178,14 +178,19 @@ public final class RobotModules {
         java.util.Arrays.fill(footprints, null);
     }
 
+    /** Where one of them is with the mast so far out (the robot's own frame): the one on the mast's end goes along. */
+    public Vec3i at(RobotModule m, int out) {
+        return m == tip() ? m.at.relative(mast().facing, out) : m.at;
+    }
+
     /** The blocks it takes up with its mast so far out: the tubes', and what is on their end. */
     public Footprint footprint(int out) {
         if (all.isEmpty()) return Footprint.CORE;
         out = Math.clamp(out, 0, MAST_REACH);
         if (footprints[out] != null) return footprints[out];
         List<Vec3i> cells = new ArrayList<>(List.of(Vec3i.ZERO));
-        RobotModule mast = mast(), tip = tip();
-        for (RobotModule m : all.values()) cells.add(m == tip ? m.at.relative(mast.facing, out) : m.at);
+        RobotModule mast = mast();
+        for (RobotModule m : all.values()) cells.add(at(m, out));
         if (mast != null) for (int i = 1; i <= out; i++) cells.add(mast.at.relative(mast.facing, i));
         return footprints[out] = new Footprint(cells);
     }

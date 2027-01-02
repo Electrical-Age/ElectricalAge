@@ -256,8 +256,7 @@ public class RobotBogie extends VehicleEntity implements RailNet.Member, RobotDr
 
     /** The block this one of its is in, at rest. */
     private BlockPos cell(RobotModule m) {
-        Vec3i at = m == modules.tip() ? m.at.relative(modules.mast().facing(), driver.motion().mast()) : m.at;
-        return rail().offset(Footprint.turned(at, facing()));
+        return rail().offset(Footprint.turned(modules.at(m, driver.motion().mast()), facing()));
     }
 
     @Override

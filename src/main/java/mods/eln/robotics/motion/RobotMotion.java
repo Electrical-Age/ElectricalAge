@@ -17,7 +17,7 @@ import net.minecraft.core.Direction;
  * @param segment how far it has gone (a run: metres from the middle of `from`; a turn: radians; a mast: blocks; always from 0 up)
  * @param mast   how far its mast was out when it started, blocks
  */
-public record RobotMotion(BlockPos from, Direction facing, Kind kind, Direction way, int quarters, Segment segment, int mast) implements MotionFrame {
+public record RobotMotion(BlockPos from, Direction facing, Kind kind, Direction way, int quarters, Segment segment, int mast) {
     public enum Kind {
         REST, RUN, TURN, MAST;
 
@@ -77,7 +77,7 @@ public record RobotMotion(BlockPos from, Direction facing, Kind kind, Direction 
         return kind == Kind.REST || segment.arrived(t - segment.startTick());
     }
 
-    @Override
+    /** Where it is at t, ticks, whole or not. */
     public Pose pose(double t) {
         double s = kind == Kind.REST ? 0 : segment.position(t - segment.startTick());
         double run = kind == Kind.RUN ? s : 0, turn = kind == Kind.TURN ? Math.signum(quarters) * s : 0;

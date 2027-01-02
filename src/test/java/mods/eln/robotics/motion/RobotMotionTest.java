@@ -55,7 +55,7 @@ class RobotMotionTest {
 
     @Test
     void whatItRunsAgainst() {
-        Drive d = new Drive(400, 3, 1.5, 100, 0.8, 200);
+        Drive d = new Drive(3, 1.5, 100, 0.8);
         double level = Drive.travelForce(200, Direction.EAST);
         assertEquals(200 * 9.81 * 0.03, level, 1e-9);
         assertTrue(d.joules(1, Drive.travelForce(200, Direction.UP)) > 30 * d.joules(1, level), "up costs its weight");

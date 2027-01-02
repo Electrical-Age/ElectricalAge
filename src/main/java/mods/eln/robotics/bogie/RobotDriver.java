@@ -29,8 +29,8 @@ import java.util.function.IntFunction;
  */
 public final class RobotDriver {
     /** A run, and a turn (positions in radians). 400 V (Baughn 2026-12-27); a lift at full speed takes 7.4 kW of a feeder's 10. */
-    public static final Drive RUN = new Drive(400, 3, 1.5, 20, 0.82, 200), TURN = new Drive(400, 1.6, 3, 20, 0.82, 200),
-        MAST = new Drive(400, 1.5, 1.5, 20, 0.82, 200);
+    public static final Drive RUN = new Drive(3, 1.5, 20, 0.82), TURN = new Drive(1.6, 3, 20, 0.82),
+        MAST = new Drive(1.5, 1.5, 20, 0.82);
     /** This long without power and the command under way is over (LOW_POWER). */
     public static final int GIVE_UP_TICKS = 100;
     /** The least ticks between two changes of speed, after a tick that wasn't paid in full too; and how much of a change counts. */
@@ -108,7 +108,6 @@ public final class RobotDriver {
     private @Nullable Result ended;
     private boolean stalled;
     private int resumeTicks, stalledTicks, sinceChange, sinceShort = RETRY_TICKS;
-    private double speed;
 
     public static final Codec<RobotDriver> CODEC = RecordCodecBuilder.create(i -> i.group(
         RobotMotion.CODEC.fieldOf("motion").forGetter(d -> d.motion),
@@ -148,11 +147,6 @@ public final class RobotDriver {
     /** Held where it is for want of power. */
     public boolean stalled() {
         return stalled;
-    }
-
-    /** Its speed over the last tick, m/s (radians/s in a turn). */
-    public double speed() {
-        return speed;
     }
 
     private double unit() {
@@ -271,7 +265,6 @@ public final class RobotDriver {
         BlockPos rail = rail(t);
         double share = g.supply(rail);
         g.take(rail, RUN.idleWatts() / 20);
-        speed = 0;
         if (share < Drive.STALL_SHARE) {
             stalled = true;
             resumeTicks = 0;
@@ -335,7 +328,7 @@ public final class RobotDriver {
         double dx = next.position(t + 1 - next.startTick()) - p, joules = drive.joules(dx, force);
         if (joules > 0) {
             double got = g.take(rail, joules);
-            Segment paid = drive.afterPaying(next, t, force, got, 0);
+            Segment paid = drive.afterPaying(next, t, force, got);
             if (paid != next) {
                 // (on at the speed the rail can keep up, not this tick's: a feeder just switched on has little in store)
                 double keeps = Math.min(next.vmax(), g.grant(rail, drive.joules(next.vmax(), force)) * drive.efficiency() / force);
@@ -349,7 +342,6 @@ public final class RobotDriver {
             sinceChange = 0;
         }
         double p1 = at(t + 1);
-        speed = (p1 - p) * 20;
         if (goal * unit - p1 < EPS && motion.segment().arrived(t + 1 - motion.segment().startTick())) {
             RobotMotion m = motion.with(Segment.rest(t + 1, goal * unit));
             motion = RobotMotion.rest(t + 1, m.end(), m.endFacing(), m.endMast());

@@ -89,17 +89,17 @@ public final class Protocol {
 
     /** A way as the robot sees it: ahead, back, left, right, up, down (MOVE_REL's first argument). */
     public enum Way {
-        FORWARD, BACK, LEFT, RIGHT, UP, DOWN;
+        FORWARD(Direction.NORTH), BACK(Direction.SOUTH), LEFT(Direction.WEST), RIGHT(Direction.EAST), UP(Direction.UP), DOWN(Direction.DOWN);
+
+        /** As a direction of the robot's own (RobotModules.toWorld). */
+        private final Direction own;
+
+        Way(Direction own) {
+            this.own = own;
+        }
 
         public Direction of(Direction facing) {
-            return switch (this) {
-                case FORWARD -> facing;
-                case BACK -> facing.getOpposite();
-                case LEFT -> facing.getCounterClockWise();
-                case RIGHT -> facing.getClockWise();
-                case UP -> Direction.UP;
-                case DOWN -> Direction.DOWN;
-            };
+            return mods.eln.robotics.module.RobotModules.toWorld(own, facing);
         }
     }
 
