@@ -158,6 +158,14 @@ public interface TestContext {
         return p;
     }
 
+    /** A new entity of this type (a vehicle, say) standing in the middle of block p, facing yaw. */
+    default <T extends net.minecraft.world.entity.Entity> T spawn(net.minecraft.world.entity.EntityType<T> type, BlockPos p, float yaw) {
+        T e = type.create(level(), net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        e.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, yaw, 0);
+        level().addFreshEntity(e);
+        return e;
+    }
+
     /** The entity as it saves now (its tag as a chunk save writes it, without the id). */
     default net.minecraft.nbt.CompoundTag saved(net.minecraft.world.entity.Entity e) {
         var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(net.minecraft.util.ProblemReporter.DISCARDING, level().registryAccess());

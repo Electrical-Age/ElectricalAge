@@ -382,11 +382,7 @@ public final class BikeCases {
     }
 
     static ElectricBike spawn(TestContext ctx, BlockPos p, float yaw, mods.eln.bike.BikeType type) {
-        ServerLevel w = ctx.level();
-        ElectricBike b = type.entityType().create(w, EntitySpawnReason.TRIGGERED);
-        b.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, yaw, 0);
-        w.addFreshEntity(b);
-        return b;
+        return ctx.spawn(type.entityType(), p, yaw);
     }
 
     /**

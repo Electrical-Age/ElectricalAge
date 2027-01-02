@@ -35,10 +35,7 @@ public final class TrailerBedCases {
 
     /** A trailer standing here, its plot loaded (tests run faster than chunks load). */
     static Trailer spawn(TestContext c, BlockPos at, float yaw) {
-        Trailer t = ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get().create(c.level(), EntitySpawnReason.COMMAND);
-        Vec3 p = Vec3.atBottomCenterOf(at);
-        t.snapTo(p.x, p.y, p.z, yaw, 0);
-        c.level().addFreshEntity(t);
+        Trailer t = c.spawn(ElnRegistry.QUAD_BIKE_TRAILER_ENTITY.get(), at, yaw);
         c.after(5, () -> {
             var chunk = PlotGrid.chunk(t.carried().bed().plot);
             c.level().getChunk(chunk.x(), chunk.z());

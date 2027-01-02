@@ -39,10 +39,7 @@ public final class QuadCases {
     }
 
     static Quadcopter spawn(TestContext ctx, BlockPos p) {
-        Quadcopter q = ElnRegistry.QUADCOPTER_ENTITY.get().create(ctx.level(), EntitySpawnReason.TRIGGERED);
-        q.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0);
-        ctx.level().addFreshEntity(q);
-        return q;
+        return ctx.spawn(ElnRegistry.QUADCOPTER_ENTITY.get(), p, 0);
     }
 
     /** A bucket of species key's liquid. */

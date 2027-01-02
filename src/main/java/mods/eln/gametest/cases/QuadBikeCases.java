@@ -87,10 +87,7 @@ public final class QuadBikeCases {
     }
 
     static QuadBike spawn(TestContext ctx, BlockPos p) {
-        QuadBike q = ElnRegistry.QUAD_BIKE_ENTITY.get().create(ctx.level(), EntitySpawnReason.TRIGGERED);
-        q.snapTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0);
-        ctx.level().addFreshEntity(q);
-        return q;
+        return ctx.spawn(ElnRegistry.QUAD_BIKE_ENTITY.get(), p, 0);
     }
 
     static void use(QuadBike q, Player p, ItemStack held) {
