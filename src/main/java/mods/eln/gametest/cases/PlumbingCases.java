@@ -1407,7 +1407,7 @@ public final class PlumbingCases {
         boolean sawBackground, sawWaiting, injected, back;
         String note;
         int maxSpan;
-        String dumped;
+        String dumped, dumpedToo;
         double water0, movedInBackground;
         static final double INJECTED = 0.01;
 
@@ -1486,7 +1486,10 @@ public final class PlumbingCases {
                     }
                     if (net != null && net.pending()) {
                         sawWaiting = true;
-                        if (dumped == null && net.dumpWanted == null) net.dumpWanted = t -> dumped = t;   // (/elnlab fluiddump mid-step)
+                        if (dumped == null && net.dumpWanted == null) {   // (/elnlab fluiddump mid-step, and a bug report beside it)
+                            net.dumpNowOrNext(t -> dumped = t);
+                            net.dumpNowOrNext(t -> dumpedToo = t);
+                        }
                         if (!injected) {   // (a device's write while a background step runs: a cup of cold water into B)
                             injected = true;
                             b.vessel.mWater += INJECTED;
@@ -1532,6 +1535,7 @@ public final class PlumbingCases {
                     String.format("moved %.6f kg, flows sum to %.9f kg, at most %.3g kg from the core's", booksMoved, flowPeak, booksOff) + ", core built " + buildsSeen + " times");
                 ctx.check("background steps: a dump asked for mid-step is written as the next step starts", dumped != null && !dumped.isBlank(),
                     dumped == null ? "none" : dumped.length() + " chars");
+                ctx.check("background steps: two who ask for a dump both get it", dumped != null && dumped.equals(dumpedToo), "" + (dumpedToo == null));
                 ctx.check("background steps: Jade says it is a heavy network", note != null && note.contains("Heavy pipe network"), "" + note);
                 ctx.check("background steps: the pump moved water while in the background", movedInBackground > 0.001, String.format("%.4f kg", movedInBackground));
                 ctx.check("background steps: water put in while a step ran is kept, none made or lost", injected && Math.abs(w - water0 - INJECTED) < 1e-9 * water0,

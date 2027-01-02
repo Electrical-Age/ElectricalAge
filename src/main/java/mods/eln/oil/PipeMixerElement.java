@@ -15,7 +15,6 @@ import mods.eln.sim.fluid.EaUnits;
 import mods.eln.sim.fluid.FluidDevice;
 import mods.eln.sim.fluid.FluidEdge;
 import mods.eln.sim.fluid.FluidNode;
-import mods.eln.sim.fluid.Water;
 import mods.eln.sim.nbt.NbtElectricalGateInput;
 import net.minecraft.nbt.CompoundTag;
 

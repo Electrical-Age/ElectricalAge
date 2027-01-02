@@ -294,14 +294,13 @@ final class Collector {
         List<String> names = FluidWorld.nodeNames(n);
         for (int k = 0; k < names.size(); k++) map.append("node ").append(k).append(": ").append(names.get(k)).append('\n');
         texts.put(file + ".map.txt", map.toString());
-        awaited.add(n);
+        boolean[] later = {false};
         var when = n.dumpNowOrNext(t -> {
-            if (awaited.remove(n)) texts.put(file + ".txt", t);
+            if (!later[0] || awaited.remove(n)) texts.put(file + ".txt", t);   // (too late: the report has gone without it)
         });
-        if (when == FluidNetwork.DumpTime.NEVER) {
-            awaited.remove(n);
-            notes.add(file + ": not stepped yet");
-        }
+        later[0] = true;
+        if (when == FluidNetwork.DumpTime.NEXT) awaited.add(n);
+        else if (when == FluidNetwork.DumpTime.NEVER) notes.add(file + ": not stepped yet");
     }
 
     private void spikes() {

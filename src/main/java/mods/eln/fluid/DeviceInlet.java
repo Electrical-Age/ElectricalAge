@@ -104,7 +104,6 @@ public final class DeviceInlet {
     public void make(double y, double flangeY, double ambientK) {
         FluidNode v = new FluidNode(vesselM3, y, 1.0, false);
         FluidNode s = new FluidNode(STUB_VOLUME, flangeY, 0.1, false);
-        s.fill(0, Water.P_ATM, ambientK);
         if (loaded != null) {
             FluidSaves.restore(v, loaded);
             v.update();
@@ -129,10 +128,7 @@ public final class DeviceInlet {
                 v.update();
             }
         }
-        if (loadedStub != null) {
-            FluidSaves.restore(s, loadedStub);
-            s.update();
-        }
+        FluidSaves.restoreOrAir(s, loadedStub, ambientK);
         s.lumpable = true;   // (it merges into the pipe on its flange)
         s.resistance = 1 / PORT_K;
         loaded = loadedStub = null;

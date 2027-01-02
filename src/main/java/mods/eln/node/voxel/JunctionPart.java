@@ -1,7 +1,6 @@
 package mods.eln.node.voxel;
 
 import mods.eln.sim.fluid.FluidNode;
-import mods.eln.sim.fluid.Water;
 import net.minecraft.nbt.CompoundTag;
 
 import java.io.DataInputStream;

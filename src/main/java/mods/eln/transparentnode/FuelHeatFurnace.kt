@@ -193,7 +193,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         /** Its relief valve on top (the breather's gas side): opens at RELIEF_PA gauge, fully at 1.1 x; lets anything out. */
         const val RELIEF_PA = 3e5
         // (as its flange: a gas line on the flange holds it near 3 bar up to ~7 bar in the line; past ~13 bar it bursts)
-        const val RELIEF_K = 6e-11
+        const val RELIEF_K = PORT_K
         /** It isn't built for pressure: past BURST_PA gauge the tank bursts. */
         const val BURST_PA = 6e5
         /**
@@ -820,11 +820,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         val fn = flue.node ?: return
         val y = node!!.coordonate.y.toDouble()
         val w = mods.eln.sim.fluid.FluidNode(WINDBOX_M3, y + 0.35, 0.3, false)
-        val saved = loadedWindbox
-        if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(w, saved)
-            w.update()
-        } else w.fill(0.0, mods.eln.sim.fluid.Water.P_ATM, amb)
+        mods.eln.fluid.FluidSaves.restoreOrAir(w, loadedWindbox, amb)
         loadedWindbox = null
         windbox = w
         val air = mods.eln.sim.fluid.FluidNode(1.0, fn.z, fn.height, true)
