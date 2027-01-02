@@ -3,6 +3,7 @@ package mods.eln.vehicle;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -90,6 +91,18 @@ public abstract class RiddenVehicle extends OwnedVehicle implements HasCustomInv
     @Override
     public @Nullable LivingEntity getControllingPassenger() {
         return getFirstPassenger() instanceof Player p ? p : null;
+    }
+
+    /** Get on, if nobody is on it. */
+    protected InteractionResult mount(Player player) {
+        if (isVehicle()) return InteractionResult.PASS;
+        if (!level().isClientSide() && !player.startRiding(this)) return InteractionResult.PASS;
+        return InteractionResult.SUCCESS;
+    }
+
+    /** Its speed over the ground in the last tick, blocks a tick. */
+    public double groundSpeed() {
+        return Math.hypot(getX() - xo, getZ() - zo);
     }
 
     /** The rider faces the way the vehicle does. */

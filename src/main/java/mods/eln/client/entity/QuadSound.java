@@ -19,7 +19,7 @@ public class QuadSound extends VehicleSound<Quadcopter> {
 
     /** Its ground speed, as a share of its top speed (1 at most). */
     double speed() {
-        return Math.min(1, Math.hypot(vehicle.getX() - vehicle.xo, vehicle.getZ() - vehicle.zo) * 20 / QuadPhysics.VMAX_SPORT);
+        return Math.min(1, vehicle.groundSpeed() * 20 / QuadPhysics.VMAX_SPORT);
     }
 
     @Override

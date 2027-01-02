@@ -305,8 +305,6 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         InteractionResult sup = super.interact(player, hand, location);
         if (sup != InteractionResult.PASS) return sup;
-        InteractionResult dyed = dye(player, hand);
-        if (dyed != InteractionResult.PASS) return dyed;   // (SUCCESS painted; FAIL: a dye in hand, nothing to paint)
         if (mode() == Mode.FALLEN) {   // stand it back up
             if (!level().isClientSide()) {
                 setMode(Mode.PARKED);
@@ -318,9 +316,7 @@ public class ElectricBike extends mods.eln.vehicle.RiddenVehicle implements Play
             openCustomInventoryScreen(player);
             return InteractionResult.SUCCESS;
         }
-        if (isVehicle()) return InteractionResult.PASS;
-        if (!level().isClientSide() && !player.startRiding(this)) return InteractionResult.PASS;
-        return InteractionResult.SUCCESS;
+        return mount(player);
     }
 
     @Override

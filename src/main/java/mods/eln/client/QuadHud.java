@@ -33,7 +33,7 @@ public final class QuadHud {
             return;
         }
         float a = dt.getGameTimeDeltaPartialTick(false);
-        double v = Math.hypot(q.getX() - q.xo, q.getZ() - q.zo) * 20, climb = (q.getY() - q.yo) * 20;
+        double v = q.groundSpeed() * 20, climb = (q.getY() - q.yo) * 20;
         shownSpeed += (float) (v - shownSpeed) * 0.15f;
         shownClimb += (float) (climb - shownClimb) * 0.15f;
         int w = g.guiWidth(), h = g.guiHeight(), cx = w / 2, cy = h / 2;
@@ -58,8 +58,7 @@ public final class QuadHud {
         float fuel = q.fuelFill();
         g.fill(x, y, x + 50, y + 5, SHADE);
         g.fill(x, y, x + Math.round(50 * fuel), y + 5, fuel < 0.1f ? RED : GREEN);
-        long s = Math.round(q.secondsLeft(shownSpeed));
-        g.text(font, Component.translatable("hud.eln.quadcopter.fuel", s / 60, String.format(java.util.Locale.ROOT, "%02d", s % 60)), x, y + 8, GREEN, true);
+        g.text(font, VehicleHud.fuelLeft(q.secondsLeft(shownSpeed)), x, y + 8, GREEN, true);
         Component key = ClientKeys.FLIGHT_MODE.getTranslatedKeyMessage();
         g.text(font, Component.translatable("hud.eln.quadcopter.mode." + q.mode().name().toLowerCase(java.util.Locale.ROOT)).append(" [").append(key).append("]"),
             x, y + 18, GREEN, true);

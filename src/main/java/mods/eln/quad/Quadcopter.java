@@ -541,8 +541,6 @@ public class Quadcopter extends RiddenVehicle {
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         InteractionResult sup = super.interact(player, hand, location);
         if (sup != InteractionResult.PASS) return sup;
-        InteractionResult dyed = dye(player, hand);
-        if (dyed != InteractionResult.PASS) return dyed;
         ItemStack held = player.getItemInHand(hand);
         if (FuelTank.accepts(held)) {
             if (!level().isClientSide() && pour(held) && !player.getAbilities().instabuild)
@@ -553,19 +551,14 @@ public class Quadcopter extends RiddenVehicle {
         // wool on a fouled engine cleans it, and the wool is used; what came off gives carbon black (as the Fuel
         // Generator's); only with the engine stopped
         if (!st.running() && fouling() > 0.01 && held.is(net.minecraft.tags.ItemTags.WOOL)) {
-            if (!level().isClientSide() && FuelQuality.cleanWithWool(player, held, tank.foul)) {
-                tank.foul = 0;
-                syncFuel();
-            }
+            if (!level().isClientSide() && tank.clean(player, held)) syncFuel();
             return InteractionResult.SUCCESS;
         }
         if (player.isSecondaryUseActive() || !(st == State.WAITING)) {
             openCustomInventoryScreen(player);   // (the flight panel: fuel, start and stop, the trunk)
             return InteractionResult.SUCCESS;
         }
-        if (isVehicle()) return InteractionResult.PASS;
-        if (!level().isClientSide() && !player.startRiding(this)) return InteractionResult.PASS;
-        return InteractionResult.SUCCESS;
+        return mount(player);
     }
 
     @Override

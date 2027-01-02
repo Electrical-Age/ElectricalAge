@@ -26,7 +26,7 @@ public final class BikeHud {
             return;
         }
         // the bike's horizontal speed, smoothed (b/s)
-        double v = Math.hypot(bike.getX() - bike.xo, bike.getZ() - bike.zo) * 20;
+        double v = bike.groundSpeed() * 20;
         shownSpeed += (float) (v - shownSpeed) * 0.15f;
         double top = BikePhysics.VMAX_POWERED * 20 * 3.6;   // km/h
         double kmh = shownSpeed * 3.6;
@@ -45,7 +45,7 @@ public final class BikeHud {
             int red = 0xFFE03030;
             g.fill(x + 2, y - 2, x + bw - 2, y, red);
             g.fill(x, y, x + bw, y + bh, red);
-            g.fill(x + 1, y + 1, x + bw - 1, y + bh - 1, 0xFF15181C);
+            g.fill(x + 1, y + 1, x + bw - 1, y + bh - 1, mods.eln.client.gui.EaGauge.INSIDE);
             for (int i = 0; i < bh - 2; i++) VehicleHud.dot(g, x + 1 + (bw - 3) * (1 - i / (float) (bh - 3)), y + 1 + i, red);
             return;
         }

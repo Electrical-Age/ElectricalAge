@@ -552,8 +552,6 @@ public class Trailer extends OwnedVehicle implements BedCarrier {
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         InteractionResult sup = super.interact(player, hand, location);
         if (sup != InteractionResult.PASS) return sup;
-        InteractionResult dyed = dye(player, hand);
-        if (dyed != InteractionResult.PASS) return dyed;
         if (hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty()
             || lookedAt(player.getEyePosition(), player.getViewVector(1), 1).what() != TrailerShape.HITCH) return InteractionResult.PASS;
         if (player instanceof ServerPlayer p) toggle(p);

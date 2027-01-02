@@ -214,6 +214,13 @@ public final class FuelTank {
         if (total > most) keep(most / total);
     }
 
+    /** Wool in hand cleans the stopped engine (FuelQuality.cleanWithWool); server. True if it did. */
+    public boolean clean(net.minecraft.world.entity.player.Player player, ItemStack wool) {
+        if (!FuelQuality.cleanWithWool(player, wool, foul)) return false;
+        foul = 0;
+        return true;
+    }
+
     /** Burn j joules of heat, from every fuel in it by its share. */
     public void burn(double j) {
         double total = joules();

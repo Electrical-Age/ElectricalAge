@@ -15,7 +15,7 @@ public class BikeSound extends VehicleSound<ElectricBike> {
     }
 
     static double speed(ElectricBike bike) {
-        return Math.hypot(bike.getX() - bike.xo, bike.getZ() - bike.zo) / BikePhysics.VMAX_POWERED;
+        return bike.groundSpeed() / BikePhysics.VMAX_POWERED;
     }
 
     static boolean running(ElectricBike bike) {

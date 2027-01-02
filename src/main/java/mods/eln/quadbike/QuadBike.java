@@ -633,8 +633,6 @@ public class QuadBike extends RiddenVehicle {
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
         InteractionResult sup = super.interact(player, hand, location);
         if (sup != InteractionResult.PASS) return sup;
-        InteractionResult dyed = dye(player, hand);
-        if (dyed != InteractionResult.PASS) return dyed;
         ItemStack held = player.getItemInHand(hand);
         if (accepts(held)) {
             if (!level().isClientSide()) {
@@ -660,10 +658,7 @@ public class QuadBike extends RiddenVehicle {
         }
         // (as the quadcopter's and the Fuel Generator's: wool cleans the stopped engine)
         if (!engineRunning() && fouling() > 0.01 && held.is(net.minecraft.tags.ItemTags.WOOL)) {
-            if (!level().isClientSide() && FuelQuality.cleanWithWool(player, held, tank.foul)) {
-                tank.foul = 0;
-                syncFuel();
-            }
+            if (!level().isClientSide() && tank.clean(player, held)) syncFuel();
             return InteractionResult.SUCCESS;
         }
         if (player.isSecondaryUseActive()) {

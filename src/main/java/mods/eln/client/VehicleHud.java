@@ -35,7 +35,7 @@ final class VehicleHud {
         int cx = dialX(g), cy = dialY(g);
         // face: a dark disc with a light rim
         disc(g, cx, cy, R + 1, mods.eln.client.gui.EaGauge.RIM);
-        disc(g, cx, cy, R, 0xFF15181C);
+        disc(g, cx, cy, R, mods.eln.client.gui.EaGauge.INSIDE);
         // ticks every tenth, longer every half
         for (int i = 0; i <= 10; i++) {
             float a = angle(i / 10f);
@@ -49,6 +49,12 @@ final class VehicleHud {
         // readout, in the open bottom of the dial
         String s = String.valueOf(Math.round(kmh));
         g.text(font, s, cx - font.width(s) / 2, cy + 5, 0xFFFFFFFF, false);
+    }
+
+    /** About how long the fuel lasts. */
+    static net.minecraft.network.chat.Component fuelLeft(double seconds) {
+        long s = Math.round(seconds);
+        return net.minecraft.network.chat.Component.translatable("hud.eln.quadcopter.fuel", s / 60, String.format(java.util.Locale.ROOT, "%02d", s % 60));
     }
 
     /** Dial angle (radians, maths convention) for a share of top speed. */

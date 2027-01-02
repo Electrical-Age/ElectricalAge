@@ -147,8 +147,15 @@ public abstract class OwnedVehicle extends VehicleEntity {
         }
     }
 
+    /** A click: the game's own (a lead), then a dye (SUCCESS painted; FAIL: a dye in hand, nothing to paint); PASS: for the vehicle itself to say. */
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, net.minecraft.world.phys.Vec3 location) {
+        InteractionResult sup = super.interact(player, hand, location);
+        return sup != InteractionResult.PASS ? sup : dye(player, hand);
+    }
+
     /** A dye on the part the player looks at: that group takes its colour (one dye, unless creative). */
-    protected InteractionResult dye(Player player, InteractionHand hand) {
+    private InteractionResult dye(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
         net.minecraft.world.item.DyeColor dye = held.get(DataComponents.DYE);
         if (dye == null) return InteractionResult.PASS;
