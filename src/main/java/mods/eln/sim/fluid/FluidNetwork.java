@@ -144,6 +144,25 @@ public final class FluidNetwork {
      */
     public java.util.function.Consumer<String> dumpWanted;
 
+    /**
+     * Its dump (dump(0.05)) to this: now, or while a background step runs with the next one (dumpWanted; after whoever asked
+     * before). NOW, NEXT, or NEVER: it hasn't stepped yet.
+     */
+    public DumpTime dumpNowOrNext(java.util.function.Consumer<String> to) {
+        String now = dump(0.05);
+        if (now != null) {
+            to.accept(now);
+            return DumpTime.NOW;
+        }
+        if (!pending()) return DumpTime.NEVER;
+        dumpWanted = dumpWanted == null ? to : dumpWanted.andThen(to);
+        return DumpTime.NEXT;
+    }
+
+    public enum DumpTime {
+        NOW, NEXT, NEVER
+    }
+
     /** Its topology's hash, as in the recorded steps (SpikeCapture), or 0 before its first step. */
     public long topoHash() {
         return core == null ? 0 : core.topoHash;

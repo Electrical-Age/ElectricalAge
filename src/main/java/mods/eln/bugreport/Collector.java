@@ -294,16 +294,14 @@ final class Collector {
         List<String> names = FluidWorld.nodeNames(n);
         for (int k = 0; k < names.size(); k++) map.append("node ").append(k).append(": ").append(names.get(k)).append('\n');
         texts.put(file + ".map.txt", map.toString());
-        String dump = n.dump(0.05);
-        if (dump != null) texts.put(file + ".txt", dump);
-        else if (n.pending()) {
-            awaited.add(n);
-            var other = n.dumpWanted;   // (/elnlab fluiddump's)
-            n.dumpWanted = t -> {
-                if (other != null) other.accept(t);
-                if (awaited.remove(n)) texts.put(file + ".txt", t);
-            };
-        } else notes.add(file + ": not stepped yet");
+        awaited.add(n);
+        var when = n.dumpNowOrNext(t -> {
+            if (awaited.remove(n)) texts.put(file + ".txt", t);
+        });
+        if (when == FluidNetwork.DumpTime.NEVER) {
+            awaited.remove(n);
+            notes.add(file + ": not stepped yet");
+        }
     }
 
     private void spikes() {

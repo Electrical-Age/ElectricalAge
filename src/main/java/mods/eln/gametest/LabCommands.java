@@ -245,7 +245,6 @@ public final class LabCommands {
                         return 0;
                     }
                     var net = mods.eln.fluid.FluidWorld.networkOf(d.fluidPorts().get(0).node());
-                    String text = net == null ? null : net.dump(0.05);
                     var src = c.getSource();
                     java.util.function.Consumer<String> write = t -> {
                         try {
@@ -258,17 +257,14 @@ public final class LabCommands {
                             src.sendFailure(Component.literal("could not write: " + ex));
                         }
                     };
-                    if (text == null && net != null && net.pending()) {
-                        // (a heavy network steps in the background, nearly always mid-step: dump its next step as it starts)
-                        net.dumpWanted = write;
-                        src.sendSuccess(() -> Component.literal("a background step is running: the next one is dumped as it starts (lost if the network is rebuilt meanwhile)"), false);
-                        return 1;
-                    }
-                    if (text == null) {
+                    // (a heavy network steps in the background, nearly always mid-step: its next step is dumped as it starts)
+                    var when = net == null ? mods.eln.sim.fluid.FluidNetwork.DumpTime.NEVER : net.dumpNowOrNext(write);
+                    if (when == mods.eln.sim.fluid.FluidNetwork.DumpTime.NEVER) {
                         src.sendFailure(Component.literal("no network stepped there yet"));
                         return 0;
                     }
-                    write.accept(text);
+                    if (when == mods.eln.sim.fluid.FluidNetwork.DumpTime.NEXT)
+                        src.sendSuccess(() -> Component.literal("a background step is running: the next one is dumped as it starts (lost if the network is rebuilt meanwhile)"), false);
                     return 1;
                 })))
                 .then(Commands.literal("fluidstats").executes(c -> {
