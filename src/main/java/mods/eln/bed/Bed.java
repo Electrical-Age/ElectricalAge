@@ -37,9 +37,9 @@ public final class Bed implements ClientSubLevelAccess {
 
     /** The pose of a deck whose middle, on top of its floor, is here. */
     public static Pose3d pose(int plot, Vec3 at, float yaw, float pitch) {
-        BlockPos a = PlotGrid.anchor(plot);
+        Vec3 m = PlotGrid.middle(plot);
         return new Pose3d(new Vector3d(at.x, at.y, at.z), new Quaterniond().rotateY(Math.toRadians(-yaw)).rotateX(Math.toRadians(pitch)),
-            new Vector3d(a.getX() + 0.5, a.getY() + 1, a.getZ() + (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0), new Vector3d(1));
+            new Vector3d(m.x, m.y, m.z), new Vector3d(1));
     }
 
     /** Whose it is from now on (saved with the next change of the beds). */

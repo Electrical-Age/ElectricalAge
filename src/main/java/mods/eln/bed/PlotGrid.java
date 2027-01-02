@@ -54,6 +54,14 @@ public final class PlotGrid {
         return new BlockPos((c.x() << 4) + 8, DECK_Y, (c.z() << 4) + 8);
     }
 
+    /** The deck's middle, on top of its floor, from the anchor. */
+    public static final net.minecraft.world.phys.Vec3 MIDDLE = new net.minecraft.world.phys.Vec3(0.5, 1, (MIN_Z + MAX_Z + 1) / 2.0);
+
+    /** ... in the level. */
+    public static net.minecraft.world.phys.Vec3 middle(int plot) {
+        return net.minecraft.world.phys.Vec3.atLowerCornerOf(anchor(plot)).add(MIDDLE);
+    }
+
     /** The room on the deck: what a trailer carries is here. */
     public static Iterable<BlockPos> room(int plot) {
         BlockPos a = anchor(plot);

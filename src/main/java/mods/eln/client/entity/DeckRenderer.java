@@ -140,7 +140,7 @@ public final class DeckRenderer {
     }
 
     private static void at(PoseStack pose, State s, BlockPos p) {
-        pose.translate(p.getX() - s.anchor.getX() - 0.5, p.getY() - s.anchor.getY() - 1, p.getZ() - s.anchor.getZ() - (PlotGrid.MIN_Z + PlotGrid.MAX_Z + 1) / 2.0);
+        pose.translate(p.getX() - s.anchor.getX() - PlotGrid.MIDDLE.x, p.getY() - s.anchor.getY() - PlotGrid.MIDDLE.y, p.getZ() - s.anchor.getZ() - PlotGrid.MIDDLE.z);
     }
 
     /** From the deck's middle. */
