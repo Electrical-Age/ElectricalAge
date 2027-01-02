@@ -183,12 +183,7 @@ public final class PipePart extends VoxelPart {
         fluid = new FluidNode(volume, z, heightVoxels() / 16.0, false);
         fluid.lumpable = true;
         fluid.resistance = 1 / (spec.kPerBlock() * 16.0 / Math.max(1, length()));
-        boolean healed = false;
-        if (saved != null) {
-            healed = mods.eln.fluid.FluidSaves.restore(fluid, saved);
-            fluid.update();
-        } else fluid.fill(0, Water.P_ATM, T);
-        return healed;
+        return mods.eln.fluid.FluidSaves.restoreOrAir(fluid, saved, T);
     }
 
     /** The ends on the block's boundary, as ports (face and spot), for the block at pos. */

@@ -109,6 +109,25 @@ public final class FluidSaves {
         return false;
     }
 
+    /**
+     * A node as it starts: its saved contents (restore), or, new (saved null), air at the ambient. Solved. True if corrupt
+     * contents were healed. The ambient is asked for only when it is needed: in an unloaded chunk it takes the world generator.
+     */
+    public static boolean restoreOrAir(FluidNode n, double[] saved, java.util.function.DoubleSupplier ambientK) {
+        if (saved == null) {
+            n.fill(0, mods.eln.sim.fluid.Water.P_ATM, ambientK.getAsDouble());
+            return false;
+        }
+        boolean healed = restore(n, saved);
+        n.update();
+        return healed;
+    }
+
+    /** ... with the ambient at hand. */
+    public static boolean restoreOrAir(FluidNode n, double[] saved, double ambientK) {
+        return restoreOrAir(n, saved, () -> ambientK);
+    }
+
     /** Where the node being loaded on this thread is (NodeManager sets it around a node's load), for heal's warning. */
     private static final ThreadLocal<java.util.function.Supplier<Object>> LOADING = new ThreadLocal<>();
 

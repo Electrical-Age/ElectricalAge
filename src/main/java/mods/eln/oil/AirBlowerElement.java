@@ -132,10 +132,7 @@ public class AirBlowerElement extends TransparentNodeElement implements FluidDev
         outlet = new FluidNode(InlinePumpElement.NODE_VOLUME, node.coordonate.y, 0.25, false);
         outlet.lumpable = true;
         outlet.resistance = 1 / InlinePumpElement.PORT_K;
-        if (loadedOut != null) {
-            mods.eln.fluid.FluidSaves.restore(outlet, loadedOut);
-            outlet.update();
-        } else outlet.fill(0, Water.P_ATM, amb);
+        mods.eln.fluid.FluidSaves.restoreOrAir(outlet, loadedOut, amb);
         blower = new Link(intake, 0.5, outlet, 0.5, InlinePumpElement.PORT_K).gasPump(AirBlowerDescriptor.FREE_M3_S, AirBlowerDescriptor.SHUTOFF_PA);
         // (the core's work, flow x rise at the inlet's density, is already ~1.45 x isentropic at 1.6 bar: no further loss in the air)
         blower.eta = 1.0;

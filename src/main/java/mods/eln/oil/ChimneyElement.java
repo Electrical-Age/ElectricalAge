@@ -40,9 +40,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
     /** Its vessel (m^3: the stack's throat, small so it takes the flue's heat quickly) and height in the block (m); the flange half way up. */
     static final double VESSEL_M3 = 0.05, VESSEL_H = 1.0, FLANGE_Y = 0.5;
     /** Its flange's conductance (the flare's), and the stack's (a furnace's open stack), its way down for air too. */
-    static final double PORT_K = 6e-11, STACK_K = mods.eln.fluid.Flue.STACK_K;
-    /** The liquid share of the vessel at which the stack's float has shut (it closes over the 2 % under it). */
-    static final double FLOAT_SHUT = 0.97;
+    static final double PORT_K = mods.eln.fluid.PortBridge.PORT_K, STACK_K = mods.eln.fluid.Flue.STACK_K;
     /** The tallest stack it reads (blocks, its own counted). */
     public static final int MAX_STACK = 32;
     static final double G = 9.81;
@@ -136,11 +134,6 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         return Math.max(0, G * height * (rhoAir - rhoGas));
     }
 
-    /** The stack's float: 1 open, 0 shut as the liquid nears the top. */
-    double floatOpen(FluidNode v) {
-        return FluidDevice.Vent.floatOpen(v, FLOAT_SHUT);
-    }
-
     /**
      * The air outside where the stack ends (K): at its top (the foot, under its own stack, read as underground and
      * colder: review), read by the terrain's height where its chunk isn't loaded.
@@ -163,7 +156,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         // (to 0.01 Pa: a cooling stack's last trembling would keep its network from sleeping)
         draughtPa = Math.round(100 * draught(vessel, height, amb)) / 100.0;
         outletPa = Water.P_ATM - draughtPa;
-        double fl = floatOpen(vessel);
+        double fl = FluidDevice.Vent.floatOpen(vessel);
         stack.open = fl;
         stack.boost = draughtPa;   // (the stack's gas is lighter than the air by this much, foot to top)
         // (air down the stack once the foot is BREAKER_BAND under the pull's hold: a check valve inside the step; an
@@ -252,10 +245,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         height = readHeight();
         double amb = ambient();
         FluidNode v = new FluidNode(VESSEL_M3, node.coordonate.y, VESSEL_H, false);
-        if (loaded != null) {
-            mods.eln.fluid.FluidSaves.restore(v, loaded);
-            v.update();
-        } else v.fill(0, Water.P_ATM, amb);
+        mods.eln.fluid.FluidSaves.restoreOrAir(v, loaded, amb);
         loaded = null;
         vessel = v;
         stack = new FluidDevice.Vent(v, 1.0, STACK_K);
@@ -294,7 +284,7 @@ public class ChimneyElement extends TransparentNodeElement implements FluidDevic
         info.headline(I18N.tr("Draught"), String.format(height == 1 ? I18N.tr("%.0f Pa (1 block of stack)") : I18N.tr("%.0f Pa (%d blocks of stack)"), draughtPa, height));
         if (vessel != null) {
             info.headline(I18N.tr("Contents"), EaUnits.composition(vessel));
-            if (floatOpen(vessel) < 1) info.headline(I18N.tr("Blocked"), I18N.tr("liquid in it: a chimney takes gas only"));
+            if (FluidDevice.Vent.floatOpen(vessel) < 1) info.headline(I18N.tr("Blocked"), I18N.tr("liquid in it: a chimney takes gas only"));
         }
         return info;
     }

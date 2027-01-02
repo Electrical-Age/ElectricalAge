@@ -191,10 +191,7 @@ public class PlantCondenserElement extends TransparentNodeElement implements Flu
         var c = node.coordonate;
         v.initialize(c.y, mods.eln.sim.Ambient.kelvin(c));
         tubes = new mods.eln.sim.fluid.FluidNode(TUBES_VOLUME, c.y, 0.25, false);
-        if (loadedTubes != null) {
-            mods.eln.fluid.FluidSaves.restore(tubes, loadedTubes);
-            tubes.update();
-        } else tubes.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(c));
+        mods.eln.fluid.FluidSaves.restoreOrAir(tubes, loadedTubes, () -> mods.eln.sim.Ambient.kelvin(c));
         tubesLink = new FluidDevice.Link(v.vessel, 0.5, tubes, 0.5, 0);
         tubesLink.conductance = TUBES_UA;
         remakePorts();

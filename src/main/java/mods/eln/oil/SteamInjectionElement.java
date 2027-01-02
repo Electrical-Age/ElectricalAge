@@ -148,10 +148,7 @@ public class SteamInjectionElement extends TransparentNodeElement implements Flu
     @Override
     public void initialize() {
         inlet = new FluidNode(INLET_VOLUME, node.coordonate.y, 1.0, false);
-        if (loaded != null) {
-            mods.eln.fluid.FluidSaves.restore(inlet, loaded);
-            inlet.update();
-        } else inlet.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        mods.eln.fluid.FluidSaves.restoreOrAir(inlet, loaded, () -> mods.eln.sim.Ambient.kelvin(node.coordonate));
         down = new Flow(inlet, 0, false);
         flows = List.of(down);
         connect();

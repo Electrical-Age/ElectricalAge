@@ -43,9 +43,7 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
      * tip's: a relief vent holding the vessel at the air's pressure plus BREATHE_PA inside the fluid step, wide enough for
      * a plant's flues (300 Pa over passes some 20 g/s of flue gas).
      */
-    static final double PORT_K = 6e-11, TIP_K = 1e-11, TIP_RELIEF_K = 1e-9;
-    /** The liquid share of the vessel at which the gas vent's float has shut (it closes over the 2 % under it). */
-    static final double FLOAT_SHUT = 0.97;
+    static final double PORT_K = mods.eln.fluid.PortBridge.PORT_K, TIP_K = 1e-11, TIP_RELIEF_K = 1e-9;
 
     public FluidNode vessel;
     private FluidDevice.Vent tip, airIn;
@@ -107,7 +105,7 @@ public class FlareStackElement extends TransparentNodeElement implements FluidDe
      */
     private void setTip(FluidNode v) {
         double dp = v.P() - Water.P_ATM;
-        tip.open = FluidDevice.Vent.floatOpen(v, FLOAT_SHUT);
+        tip.open = FluidDevice.Vent.floatOpen(v);
         tip.setPa = Water.P_ATM + FluidDevice.Vent.BREATHE_PA;
         airIn.open = FluidDevice.Vent.breatheIn(dp);
     }

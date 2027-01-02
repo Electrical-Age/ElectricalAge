@@ -53,10 +53,7 @@ public final class PortBridge {
     /** Make the stub at height z (m) in a block, restoring what was saved. */
     public void make(double z, double ambientK) {
         stub = new FluidNode(STUB_VOLUME, z, 0.1, false);
-        if (loaded != null) {
-            FluidSaves.restore(stub, loaded);
-            stub.update();
-        } else stub.fill(0, Water.P_ATM, ambientK);
+        FluidSaves.restoreOrAir(stub, loaded, ambientK);
         stub.lumpable = true;   // (it merges into the pipe on its flange)
         stub.resistance = 1 / PORT_K;
     }

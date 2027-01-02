@@ -40,8 +40,6 @@ public final class DeviceOutlet {
      * for the solver (Baughn 2026-12-21); the pump's sump prevents that vacuum now.
      */
     public static final double WALL_UA = 0.25;
-    /** The vent's float's shut level (liquid share), as the furnace's breather (its dead band: FluidDevice.Vent.BREATHE_PA). */
-    static final double FLOAT_SHUT = 0.97;
 
     final String outletKey;
     private String vesselKey = "vessel", oldTankKey = "tank";
@@ -168,10 +166,7 @@ public final class DeviceOutlet {
             }
         }
         FluidNode o = new FluidNode(OUTLET_VOLUME, flangeY, 0.1, false);
-        if (loadedOut != null) {
-            FluidSaves.restore(o, loadedOut);
-            o.update();
-        } else o.fill(0, Water.P_ATM, ambientK);
+        FluidSaves.restoreOrAir(o, loadedOut, ambientK);
         o.lumpable = true;   // (it merges into the pipe on its flange)
         o.resistance = 1 / PORT_K;
         loaded = loadedOut = null;
@@ -270,7 +265,7 @@ public final class DeviceOutlet {
         if (gasLine != null) gasLine.open = piped ? 1 : 0;
         if (tip != null) {
             double dp = vessel.P() - Water.P_ATM;
-            double fl = FluidDevice.Vent.floatOpen(vessel, FLOAT_SHUT);
+            double fl = FluidDevice.Vent.floatOpen(vessel);
             tip.open = (open || !piped ? 1 : 0) * fl * FluidDevice.Vent.breatheOut(dp);
             if (airIn != null) airIn.open = FluidDevice.Vent.breatheIn(dp);
         }

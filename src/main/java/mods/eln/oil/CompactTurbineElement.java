@@ -231,10 +231,7 @@ public class CompactTurbineElement extends TransparentNodeElement implements Flu
     }
 
     private void restore(FluidNode n, double[] saved) {
-        if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(n, saved);
-            n.update();
-        } else n.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        mods.eln.fluid.FluidSaves.restoreOrAir(n, saved, () -> mods.eln.sim.Ambient.kelvin(node.coordonate));
     }
 
     /** A water bucket fills it by hand. */

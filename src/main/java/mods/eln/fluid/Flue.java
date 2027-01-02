@@ -91,10 +91,7 @@ public final class Flue {
     /** Make its node at height z (m), restoring what was saved. */
     public void make(double z, double ambientK) {
         node = new FluidNode(VOLUME, z, 0.25, false);
-        if (loaded != null) {
-            FluidSaves.restore(node, loaded);
-            node.update();
-        } else node.fill(0, Water.P_ATM, ambientK);
+        FluidSaves.restoreOrAir(node, loaded, ambientK);
         int id = SpeciesRegistry.get().id("eln:flue_gas");
         if (chamber) {
             flow = FluidDevice.Flow.source(node, 0.5, id >= 2 ? id : SpeciesRegistry.AIR, SMOKE_K);

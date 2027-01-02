@@ -156,10 +156,7 @@ public class SubmersiblePumpElement extends TransparentNodeElement implements Fl
         desc.cable.applyTo(load);
         var c = node.coordonate;
         outlet = new FluidNode(OUTLET_VOLUME, c.y + 0.5, 0.5, false);
-        if (loaded != null) {
-            mods.eln.fluid.FluidSaves.restore(outlet, loaded);
-            outlet.update();
-        } else outlet.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        mods.eln.fluid.FluidSaves.restoreOrAir(outlet, loaded, () -> mods.eln.sim.Ambient.kelvin(node.coordonate));
         outlet.lumpable = true;   // (it merges into the pipe on its flange)
         outlet.resistance = 1 / PORT_K;
         sump = FluidNode.sump(c.y, mods.eln.sim.Ambient.kelvin(c));

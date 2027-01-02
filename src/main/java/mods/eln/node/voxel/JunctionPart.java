@@ -65,10 +65,7 @@ public final class JunctionPart extends VoxelPart {
         double h = bore() / 16.0;
         fluid = new FluidNode(BLOCKS * spec.volumePerBlock(), blockY + (y - bore() / 2.0) / 16.0, h, false);
         fluid.lumpable = false;
-        if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(fluid, saved);
-            fluid.update();
-        } else fluid.fill(0, Water.P_ATM, T);
+        mods.eln.fluid.FluidSaves.restoreOrAir(fluid, saved, T);
     }
 
     void wallBefore(double ambientK) {

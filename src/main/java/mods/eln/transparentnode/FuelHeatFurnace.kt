@@ -151,7 +151,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         const val AIR_Y = 8
         const val AIR_Z = 8
         /** Its flange's conductance (as the oil devices' ports) and its breather's on top (small: a vent, not an opening). */
-        const val PORT_K = 6e-11
+        const val PORT_K = mods.eln.fluid.PortBridge.PORT_K
         /** Its ports' names (the HUD line; fluidPorts builds them on every call). */
         val FUEL_LABEL: String = I18N.tr("Fuel inlet")
         val AIR_LABEL: String = I18N.tr("Air inlet")
@@ -194,8 +194,6 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
         const val RELIEF_PA = 3e5
         // (as its flange: a gas line on the flange holds it near 3 bar up to ~7 bar in the line; past ~13 bar it bursts)
         const val RELIEF_K = 6e-11
-        /** The liquid share of the tank at which the gas vent's float has shut (it closes over the 2 % under it). */
-        const val FLOAT_SHUT = 0.97
         /** It isn't built for pressure: past BURST_PA gauge the tank bursts. */
         const val BURST_PA = 6e5
         /**
@@ -324,7 +322,7 @@ class FuelHeatFurnaceElement(transparentNode: TransparentNode, descriptor: Trans
      */
     private fun setBreather(v: mods.eln.sim.fluid.FluidNode) {
         val dp = v.P() - mods.eln.sim.fluid.Water.P_ATM
-        val float = mods.eln.sim.fluid.FluidDevice.Vent.floatOpen(v, FLOAT_SHUT)
+        val float = mods.eln.sim.fluid.FluidDevice.Vent.floatOpen(v)
         breather?.open = float * Math.max(0.0, Math.min(1.0, (dp - BREATHER_DEADBAND_PA) / BREATHER_DEADBAND_PA))
         relief?.open = Math.max(0.0, Math.min(1.0, (dp - RELIEF_PA) / (0.1 * RELIEF_PA)))
         airIn?.open = Math.max(0.0, Math.min(1.0, (-dp - BREATHER_DEADBAND_PA) / BREATHER_DEADBAND_PA))

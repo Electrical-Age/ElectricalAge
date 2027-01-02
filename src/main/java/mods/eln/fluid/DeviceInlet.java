@@ -175,7 +175,7 @@ public final class DeviceInlet {
         valve.open = valve.edge == null ? 0 : Vessels.fillOpening(valve.edge, vessel, dt);
         if (tip != null) {
             double dp = vessel.P() - Water.P_ATM;
-            double fl = FluidDevice.Vent.floatOpen(vessel, DeviceOutlet.FLOAT_SHUT);
+            double fl = FluidDevice.Vent.floatOpen(vessel);
             tip.open = fl * FluidDevice.Vent.breatheOut(dp);
             airIn.open = FluidDevice.Vent.breatheIn(dp);
         }

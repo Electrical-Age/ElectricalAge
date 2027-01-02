@@ -43,7 +43,7 @@ public class BoilerElement extends TransparentNodeElement implements FluidDevice
     public final NbtThermalLoad thermal = new NbtThermalLoad("thermal");
     public final BoilerTanks tanks;
     public static final double VOLUME = 0.008, SHELL_C = 700, SHELL_TO_WATER_K_PER_W = 0.005;
-    public static final double BURST_PA = 350e5, PORT_K = 6e-11;
+    public static final double BURST_PA = 350e5, PORT_K = mods.eln.fluid.PortBridge.PORT_K;
     /** Its ports' names (the HUD line; feedPort is built on every fluidPorts call). */
     static final String FEED_LABEL = I18N.tr("Feed water inlet"), STEAM_LABEL = I18N.tr("Steam outlet");
     /** The vessel (built in initialize, where the block's height is known). */

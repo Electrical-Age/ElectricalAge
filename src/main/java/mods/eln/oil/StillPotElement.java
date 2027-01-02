@@ -448,10 +448,7 @@ public class StillPotElement extends TransparentNodeElement implements FluidDevi
     }
 
     static FluidNode restored(FluidNode n, double[] saved, double kelvin) {
-        if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(n, saved);
-            n.update();
-        } else n.fill(0, Water.P_ATM, kelvin);
+        mods.eln.fluid.FluidSaves.restoreOrAir(n, saved, kelvin);
         return n;
     }
 

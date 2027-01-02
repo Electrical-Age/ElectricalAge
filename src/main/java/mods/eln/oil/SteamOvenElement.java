@@ -220,10 +220,7 @@ public class SteamOvenElement extends TransparentNodeElement implements FluidDev
         fan.setR(mods.eln.Eln.LVU * mods.eln.Eln.LVU / SteamOvenDescriptor.FAN_W);
         var c = node.coordonate;
         inlet = new FluidNode(2 * SteamOvenDescriptor.maxSteamKgPerS() / INLET_RHO, c.y, 1.0, false);
-        if (loaded != null) {
-            mods.eln.fluid.FluidSaves.restore(inlet, loaded);
-            inlet.update();
-        } else inlet.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        mods.eln.fluid.FluidSaves.restoreOrAir(inlet, loaded, () -> mods.eln.sim.Ambient.kelvin(node.coordonate));
         show();
         ports = List.of(new FluidPort(inlet, c.pos().asLong(), 1, 0.5, SteamGeneratorElement.PORT_K).labelled(I18N.tr("Steam inlet")));   // the inlet on top
         connect();

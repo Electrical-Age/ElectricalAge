@@ -182,10 +182,7 @@ public class InlinePumpElement extends TransparentNodeElement implements FluidDe
         FluidNode n = new FluidNode(NODE_VOLUME, node.coordonate.y, 0.25, false);
         n.lumpable = true;
         n.resistance = 1 / PORT_K;
-        if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(n, saved);
-            n.update();
-        } else n.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        mods.eln.fluid.FluidSaves.restoreOrAir(n, saved, () -> mods.eln.sim.Ambient.kelvin(node.coordonate));
         return n;
     }
 

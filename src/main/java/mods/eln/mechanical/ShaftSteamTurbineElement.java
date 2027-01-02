@@ -443,10 +443,7 @@ public class ShaftSteamTurbineElement extends SimpleShaftElement implements Flui
     }
 
     private static void load(FluidNode n, double[] saved, double T) {
-        if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(n, saved);
-            n.update();
-        } else n.fill(0, Water.P_ATM, T);   // (new, or the old capability turbine: its tank is dropped)
+        mods.eln.fluid.FluidSaves.restoreOrAir(n, saved, T);   // (new, or the old capability turbine: its tank is dropped)
     }
 
     @Override

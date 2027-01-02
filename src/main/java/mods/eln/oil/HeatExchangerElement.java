@@ -439,10 +439,7 @@ public class HeatExchangerElement extends TransparentNodeElement implements Flui
             if (vented[1] > 1e-6) mods.eln.Eln.LOG.info("Electrical Age: heat exchanger at {} resized to {} L a side: vented {} kg ({} kg water) at {} bar, {} C",
                 node.coordonate, String.format("%.4f", desc.sideVolume * 1000), String.format("%.3f", old.mass() - n.mass()),
                 String.format("%.3f", old.mWater - n.mWater), String.format("%.2f", old.P() / 1e5), String.format("%.0f", old.T() - Water.T0));
-        } else if (saved != null) {
-            mods.eln.fluid.FluidSaves.restore(n, saved);
-            n.update();
-        } else n.fill(0, Water.P_ATM, mods.eln.sim.Ambient.kelvin(node.coordonate));
+        } else mods.eln.fluid.FluidSaves.restoreOrAir(n, saved, () -> mods.eln.sim.Ambient.kelvin(node.coordonate));
         return n;
     }
 
